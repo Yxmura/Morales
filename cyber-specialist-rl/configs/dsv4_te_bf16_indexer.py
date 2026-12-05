@@ -47,7 +47,7 @@ class IndexerConfig:
     cache_dir: str = "${CYBER_INDEX_CACHE:-/tmp/cyber-index}"
     offline: bool = True
     allow_network: bool = False
-    # Bible 5.1: keep the indexer's linear weight projection in BF16.
+    # Design note 5.1: keep the indexer's linear weight projection in BF16.
     te_precision_scope: str = "*.self_attention.indexer.linear_weights_proj"
     indexer_linear_weights_proj_dtype: str = "bfloat16"
 
@@ -95,7 +95,7 @@ class IndexerConfig:
     def to_te_precision_yaml(self) -> str:
         """Emit the Transformer-Engine precision file for Miles train.py.
 
-        Bible Section 5.1 requires `*.self_attention.indexer.linear_weights_proj`
+        The design requires `*.self_attention.indexer.linear_weights_proj`
         to stay in BF16 while the rest of the indexer uses the configured dtype.
         The emitted mapping is JSON (valid YAML 1.2) and contains no weights.
         """

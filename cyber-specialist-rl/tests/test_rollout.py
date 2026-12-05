@@ -1,4 +1,4 @@
-"""SDPO rollout and teacher-logprob contract (Bible Section 5.3)."""
+"""SDPO rollout and teacher-logprob contract."""
 
 import asyncio
 import sys

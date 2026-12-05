@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Exact Miles v0.2.0 `train.py --colocate` launch for the public research scaffold.
 #
-# Source: "Complete Master Execution Bible v15.0", Section 5.2.
 # This is infrastructure only. It contains NO weights, NO training JSONL, and
 # NO credentials. Every private input is mounted/read at runtime from a path
 # that is configured here but never bundled. DRY_RUN=1 prints the resolved
@@ -44,7 +43,7 @@ die() { printf '[miles-launch] ERROR: %s\n' "$*" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
 [[ -f "$MILES_ROOT/train.py" ]] || log "train.py not present at $MILES_ROOT (dry run only)"
 
-# Generate the inline TE BF16 indexer config before launch (Bible 5.1).
+# Generate the inline TE BF16 indexer config before launch (design note 5.1).
 if [[ "${DRY_RUN:-0}" == "1" ]]; then
   TE_CONFIG="/tmp/opencode/dsv4_te_bf16_indexer.yaml"
 fi
@@ -53,11 +52,19 @@ python3 "$REPO_ROOT/configs/dsv4_te_bf16_indexer.py" \
   --te-precision --output "$TE_CONFIG" >/dev/null 2>&1 || \
   log "could not write TE config to $TE_CONFIG (continuing)"
 
-# `set -f` is required so the model-args string is not glob-expanded (Bible trap 8).
-set -f
-DSV4_MODEL_ARGS_RAW="$(python3 "$MILES_ROOT/utils/external_utils/model_args_utils.py" deepseek-v4-flash 2>/dev/null || true)"
-read -ra DSV4_MODEL_ARGS <<< "$DSV4_MODEL_ARGS_RAW"
-set +f
+# `set -f` is required so the model-args string is not glob-expanded (trap 8).
+MODEL_ARGS_UTILS="$MILES_ROOT/utils/external_utils/model_args_utils.py"
+if [[ -f "$MODEL_ARGS_UTILS" ]]; then
+  set -f
+  DSV4_MODEL_ARGS_RAW="$(python3 "$MODEL_ARGS_UTILS" deepseek-v4-flash)"
+  read -ra DSV4_MODEL_ARGS <<< "$DSV4_MODEL_ARGS_RAW"
+  set +f
+elif [[ "${DRY_RUN:-0}" == "1" ]]; then
+  DSV4_MODEL_ARGS=()
+  log "model_args_utils.py not present (dry run); model-shape flags omitted"
+else
+  die "model_args_utils.py not found under $MILES_ROOT; refusing to launch without model-shape flags"
+fi
 
 CMD=(
   python3 "$MILES_ROOT/train.py" "${DSV4_MODEL_ARGS[@]}" --colocate
@@ -114,7 +121,7 @@ CMD=(
   --custom-reward-post-process-path my_cyber.rewards.pprs_brier_post_process
 )
 
-# Stage 2 FC-SWE resumes from step 60 with --num-rollout 80 (Bible Section 4).
+# Stage 2 FC-SWE resumes from step 60 with --num-rollout 80 (design note 4).
 if [[ -n "$RESUME_STEP" ]]; then
   CMD+=(--resume "$RESUME_STEP" --num-rollout "$NUM_ROLLOUT_STAGE2")
 fi

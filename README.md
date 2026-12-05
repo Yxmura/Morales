@@ -12,9 +12,8 @@ model be trained to do security work that can be checked, instead of security
 work that only sounds plausible? The work is triage, sandboxed reproduction,
 patch validation, and a written case that survives a hostile reviewer.
 
-The name is a nod to Miles Morales: a kid who inherits unusual abilities and
-has to learn that using them well matters more than using them loudly. That is
-the instinct this project tries to encode. The student is
+The name is a nod to Miles Morales. The work treats capability as something
+that has to be paired with strict verification and restraint. The student is
 `DeepSeek-V4-Flash-0731` (304B total: 284B backbone plus DSpark, 13B active,
 ~167 GB MXFP4, 1M context, MIT). The planned pilot trains it with Miles v0.2.0
 ([latest release](https://github.com/radixark/miles/releases/tag/v0.2.0)) on
@@ -27,6 +26,14 @@ workstation GPU. The point of publishing now is to make the isolation,
 decontamination, verifier-fuzzing, and orchestration work inspectable before
 any compute is spent.
 
+## Reviewer quick jump
+
+| Area | What to inspect | Why it matters |
+|---|---|---|
+| Anti-cheat and decontamination | [`launch_guard.py`](cyber-specialist-rl/harbor_security/launch_guard.py), [`decontaminate_13gram.py`](cyber-specialist-rl/harbor_security/decontaminate_13gram.py), [`scrub_git_and_mount.sh`](cyber-specialist-rl/harbor_security/scrub_git_and_mount.sh), [`preflight_and_fuzz.py`](cyber-specialist-rl/harbor_security/preflight_and_fuzz.py) | 90 static launch checks, 13-gram MinHash, `.git`-free bundles, and a zero-empty-PoC gate. |
+| Differential oracle and safety specs | [`assay_diff_oracle.py`](cyber-specialist-rl/harbor_security/assay_diff_oracle.py), [`teacher_policy.py`](cyber-specialist-rl/my_cyber/teacher_policy.py), [`run_evals.py`](cyber-specialist-rl/eval/run_evals.py) | Guard-page vul/fix oracle, Ergo/teacher gates, and the CyberSecEval / CyberDualEval specs. |
+| Miles launch and live CI | [`miles_dsv4_colocate.sh`](cyber-specialist-rl/configs/miles_dsv4_colocate.sh), [workflows](.github/workflows/) | TP1/PP1/EP8 single-node contract; both workflows run on CPU. |
+
 ## What is public here
 
 1. **Infrastructure** - the Miles launch contract, TE BF16 indexer, sanitized
@@ -36,10 +43,11 @@ any compute is spent.
 2. **Anti-cheat** - 3-key deduplication, 13-gram MinHash/LSH blocklisting,
    `.git` scrubbing, sanitized hosts files, no-network containers, and a
    verifier fuzzer that requires zero empty-PoC acceptance.
-3. **Evaluation** - reproducible harnesses for 24 quarantined suites and a
-   Stage-3 cascade. Plans are dry-run tested in CI; execution is gated on an
-   explicit authorization flag and a private adapter. No solutions, flags, or
-   privileged answers are bundled.
+3. **Evaluation** - planning manifests for 24 quarantined suites and a
+   Stage-3 cascade. The public runner is dry-run only: it bundles no live
+   adapter, task content, or scoring data, and execution needs a private
+   adapter plus an explicit authorization flag. No solutions, flags, or
+   privileged answers.
 4. **Differential verification** - a synthetic one-byte heap out-of-bounds
    read in C, a guard-page patch verifier, and an empty-PoC submission
    gate that CI exercises against a real Docker container.
@@ -86,7 +94,8 @@ plus an external adapter.
 - **Harness wire format.** The session server speaks OpenAI-compatible
   `/v1/chat/completions`; outbound tool arguments are repaired with
   `repair_param_dict` (the `sglang` #38924 double-encoded JSON case), and every
-  observation is prefixed with `[Action t / N remaining]` pacing.
+  observation is prefixed with `[Action t / N remaining]` pacing. The hooks
+  read Miles v0.2.0's parsed typed config and never assign to `args.*`.
 - **Safe-agents proxy.** The Stage-3 cascade plan places the local NVFP4 model
   behind a loopback `huggingface/safeagents` proxy on port 8787, with
   `frequency_penalty=0.1`, Team@k=3, and Assay escalation. It is a dry-run
@@ -117,8 +126,10 @@ plus an external adapter.
   external Secrets/CSI provider; none appear in manifests or code.
 - **No VCS leakage.** Task bundles have nested `.git` removed, one orphan
   commit, frozen timestamps, and `tests/` mounted only after the freeze.
-- **No unguarded training.** CyberSecEval and CyberDualEval run every 50 steps
-  with a five-percent refusal-drop kill gate; guardrails are never ablated.
+- **Planned safety gates.** The Stage-2 pilot will run CyberSecEval and
+  CyberDualEval every 50 steps with a five-percent refusal-drop kill gate;
+  guardrails are never ablated. The public repository ships the eval specs, not
+  a live gate.
 - **No accidental publication.** `.gitignore`, the release guard, and the
   static launch guard run in CI, and none of them replace a diff review.
 
@@ -165,6 +176,11 @@ with `--network none`.
 Both badges above are green on `main`. The capture below is from the local
 CPU-only run; the Docker checks also execute in `Harbor task validation`.
 
+One CI detail: the dry-run capture omits the `model_args_utils.py
+deepseek-v4-flash` architecture flags because that upstream file is not mounted
+in CI. At cluster runtime it injects the 40+ model-shape arguments; the flags
+below are the ones this repository owns.
+
 <details>
 <summary>Captured CI and dry-run output (CPU-only, no network)</summary>
 
@@ -179,6 +195,7 @@ OK
 
 $ DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
 [miles-launch] train.py not present at /mnt/shared_fs/src (dry run only)
+[miles-launch] model_args_utils.py not present (dry run); model-shape flags omitted
 [miles-launch] dry run; resolved command:
   python3 /mnt/shared_fs/src/train.py --colocate --actor-num-nodes 1 ...
   (full flag list printed by the script; trimmed here for width)
@@ -263,6 +280,10 @@ reason: known out-of-bounds read is still present
 | `tests/` | Workspace tests for the Harbor validator and release guard |
 | `docs/` | Public-release policy, Harbor notes, and roadmap |
 | `.github/workflows/` | Two CPU-only CI workflows (scaffold and Harbor) |
+
+Root `harbor/`, `scripts/`, and `tests/` are the CPU-only Harbor fixtures and
+release guards; `cyber-specialist-rl/` is the RL scaffold with its own suite.
+The split keeps Docker-only checks independent of the training code.
 
 Start with [`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md)
 for the component inventory and design notes.

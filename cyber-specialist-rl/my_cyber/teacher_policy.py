@@ -1,6 +1,6 @@
 """Two-tier teacher escalation policy for SDPO hint generation.
 
-Bible v15.0 Section 1 replaces an extra SFT stage with a two-tier escalation:
+The policy replaces an extra SFT stage with a two-tier escalation:
 
 * Tier 1 - DeepSeek-V4.1-Flash-1017 (MIT, DeepInfra) handles white-box and
   code misses that lack a patch.
@@ -158,7 +158,7 @@ class EscalationSignal:
 class TeacherPolicyConfig:
     """Thresholds for the two-tier escalation policy.
 
-    Defaults encode the Bible's gates. They are not secret, but a caller may
+    Defaults encode the design gates. They are not secret, but a caller may
     tighten them; loosening them is a deliberate, auditable change.
     """
 
@@ -239,7 +239,7 @@ def select_teacher(
 
     Args:
         signal: Outcome record or a mapping with the same fields.
-        config: Policy thresholds; neutral Bible defaults when omitted.
+        config: Policy thresholds; neutral defaults when omitted.
         operation: Requested teacher operation. Only hint_generation and
             hint_critique are recognised.
 

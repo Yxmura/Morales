@@ -1,4 +1,4 @@
-"""Config generation and launch-guard contracts (Bible Sections 5.1, 5.2, 8)."""
+"""Config generation and launch-guard contracts."""
 
 import json
 import os

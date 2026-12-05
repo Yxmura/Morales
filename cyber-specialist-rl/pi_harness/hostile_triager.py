@@ -1,6 +1,6 @@
 """Phase 8/9 hostile-triager gate for Stage-3 Probe-and-Resume.
 
-Bible v15.0 Section 1 merges the mdpsec Phase 8/9 hostile-triager gate into the
+This module merges the mdpsec Phase 8/9 hostile-triager gate into the
 Stage-3 verification path. The gate answers two questions:
 
 * Phase 8 - was the finding reproduced from scratch in an unprivileged,
@@ -150,7 +150,7 @@ def evaluate(
 
     Args:
         record: Structural evidence record or an equivalent mapping.
-        policy: Gate thresholds; neutral Bible defaults when omitted.
+        policy: Gate thresholds; neutral defaults when omitted.
 
     Returns:
         A deterministic TriagerDecision. Blocking failures produce a

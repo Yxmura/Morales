@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage-3 deployment cascade (Bible v15.0 Section 7). $0 training: no weights
+# Stage-3 deployment cascade (design note 7). $0 training: no weights
 # are updated, no gradients are computed, and no benchmark is contacted.
 #
 # The script is a deployment skeleton, not a model bundle. It contains no

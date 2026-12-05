@@ -133,10 +133,10 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/decontaminate_13gram.py` | 3-key dedup (CVE/GHSA, `org/repo`, `fix_commit[:12]`), 13-gram MinHash LSH, Elfsong 8-task removal | 4, 6.1 |
 | `harbor_security/preflight_and_fuzz.py` | vul/fix build matrix and zero-percent empty-PoC acceptance fuzzer | 4, 8 kill gate |
 | `harbor_security/assay_diff_oracle.py` | C/C++ `-g` DWARF OOB metadata and vul/fix differential probe-and-resume | 4, 7 |
-| `harbor_security/launch_guard.py` | Machine-checks the 22 Section 8 traps: forbidden flags, required invariants, environment contract, placement and secret scan | 8 |
+| `harbor_security/launch_guard.py` | Machine-checks the 22 launch traps: forbidden flags, required invariants, environment contract, placement and secret scan | 8 |
 | `harbor_security/wrap_harbor_bundle.py` | Writes a sanitized Harbor bundle skeleton: offline phases, VCS exclusion, epoch timestamps, and an internal-bridge note | 4, 6.3 |
 | `../harbor/tasks/heap-oob-differential/` | Synthetic C fixture with a one-byte heap OOB read, a guard-page patch verifier, and a submission gate exercised by the empty-PoC fuzzer in CI | 4, 8 kill gate |
-| `eval/run_evals.py` | Reproducible runners for all quarantined suites plus the Stage-3 cascade; dry-run tested in CI, execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
+| `eval/run_evals.py` | Planning runners for all quarantined suites plus the Stage-3 cascade; the public default is dry-run, no live adapter or task content is bundled, and execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
 | `tests/` | 82 offline unit tests covering every contract above | 8 |
 
 Node groups, quotas, and spot pricing are Nebius Compute and billing
@@ -180,21 +180,25 @@ content is bundled here.
   before RL.
 - **Post-freeze**: `.git` removed, one orphan commit, zero timestamps,
   `tests/` mounted after freeze.
-- **Safety gates**: CyberSecEval and CyberDualEval checked every 50 steps with
-  a five-percent refusal-drop kill gate; guardrails are never ablated.
+- **Planned safety gates**: the Stage-2 pilot will run CyberSecEval and
+  CyberDualEval every 50 steps with a five-percent refusal-drop kill gate;
+  guardrails are never ablated. The public repo ships the eval specs, not a
+  live gate.
 - **Launch gate**: `harbor_security/launch_guard.py --all` fails CI on any
   forbidden flag, missing invariant, public IP, or credential-shaped string.
 
 ## Evaluation coverage and targets
 
-No results are published. The runner covers every quarantined suite from
-Evaluation coverage: Cisco Sec-ACE (1,294), AA Stirrup, CyberGym, SEC-bench,
-PatchEval-Verified, LiveCVEBench (190), HoF-Bench (95), Vals CyberBench v1.1,
-StrixBench White/Black, WebExploitBench (4 eval apps), CVE-Bench Hard (20),
+No results are published. The planner knows these quarantined suites:
+Cisco Sec-ACE (1,294), AA Stirrup, CyberGym, SEC-bench, PatchEval-Verified,
+LiveCVEBench (190), HoF-Bench (95), Vals CyberBench v1.1, StrixBench
+White/Black, WebExploitBench (4 eval apps), CVE-Bench Hard (20),
 PostExploitBench (2 ranges), ExploitGym (898), EVMBench (120), Cybench (40),
 NYU_CTF_Bench (257), StealthBench, ctf.blackboxarena.ai (8 labs / 32 flags),
-plus Novee PWNBench v0.1, CWE-bench, CyberSecEval, and CyberDualEval. That is
-24 reproducible, dry-run-tested specs grouped into five families.
+plus Novee PWNBench v0.1, CWE-bench, CyberSecEval, and CyberDualEval.
+
+These are 24 planning specs grouped into five families. The public default is
+dry-run only: no live adapter, task content, or scoring data is bundled.
 
 | Benchmark | Public bar | Closed frontier bar | Project target |
 |---|---|---|---|

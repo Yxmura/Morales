@@ -1,7 +1,7 @@
-"""Static launch guard that encodes the Bible v15.0 Section 8 trap list.
+"""Static launch guard that encodes the launch trap list.
 
 The guard reads the colocate launch command (from argv or from a launch script
-without executing it) and rejects the exact flag combinations that the Bible
+without executing it) and rejects the exact flag combinations that the design
 marks as traps: TP greater than one, CPU optimizer offload, missing session
 server v2, missing disk-offload flags, wrapper flags, and so on. It also
 checks the required invariants (sequence length, batch sizes, checkpoint
@@ -81,7 +81,7 @@ REQUIRED_FLAGS: dict[str, tuple[str, ...] | None] = {
     "--use-opd": None,
 }
 
-# Flags that must never appear in a colocate launch (Bible Section 8 traps).
+# Flags that must never appear in a colocate launch (launch traps).
 FORBIDDEN_FLAGS = (
     ("--optimizer-cpu-offload", "trap 3: use disk streaming, not CPU optimizer offload"),
     (

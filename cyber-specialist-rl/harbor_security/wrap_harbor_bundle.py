@@ -1,8 +1,8 @@
 """Create a sanitized Harbor bundle skeleton from an authorized local tree.
 
-Bible v15.0 Section 4 wraps private task archives into Harbor bundles by
-removing nested VCS metadata, freezing timestamps, blocking the hosts file,
-and mounting tests only after the freeze. This module publishes the *wrapper*,
+This module wraps private task archives into Harbor bundles by removing
+nested VCS metadata, freezing timestamps, blocking the hosts file, and
+mounting tests only after the freeze. This module publishes the *wrapper*,
 never the wrapped tasks: a public dry run creates no directories, and a real
 run reads a source tree that the operator supplies locally.
 
