@@ -12,9 +12,9 @@ Morales studies whether an open-weight model can be trained to produce
 validation, and evidence that survives a hostile triager - instead of
 plausible-sounding text. The student is `DeepSeek-V4-Flash-0731` (304B total:
 284B backbone plus DSpark, 13B active, ~167 GB MXFP4, 1M context, MIT). The
-planned pilot trains it with Miles v13.0
-([PR #4017](https://github.com/radixark/miles/pull/4017)) on 8x B300 at
-TP=1 / PP=1 / EP=8 and a 24K sequence length.
+planned pilot trains it with Miles v0.2.0
+([latest release](https://github.com/radixark/miles/releases/tag/v0.2.0)) on
+8x B300 at TP=1 / PP=1 / EP=8 and a 24K sequence length.
 
 **Status, honestly:** pre-funding. No GPU has been rented, no model has been
 trained, and no benchmark result is claimed. What is here runs today on a
@@ -26,12 +26,18 @@ inspectable before any compute is spent.
 
 1. **Infrastructure** - the Miles launch contract, TE BF16 indexer, sanitized
    Nebius uk-south1 placement, SDPO rollout and reward post-processing, and a
-   seven-tool agent harness.
+   seven-tool agent harness with action-budget pacing and an sglang
+   payload-repair shim.
 2. **Anti-cheat** - 3-key deduplication, 13-gram MinHash/LSH blocklisting,
    `.git` scrubbing, sanitized hosts files, no-network containers, and a
    verifier fuzzer that requires zero empty-PoC acceptance.
-3. **Evaluation** - plan-only runners for 24 held-out suites and a Stage-3
-   cascade, with no solutions, flags, or privileged answers bundled.
+3. **Evaluation** - reproducible harnesses for 24 quarantined suites and a
+   Stage-3 cascade. Plans are dry-run tested in CI; execution is gated on an
+   explicit authorization flag and a private adapter. No solutions, flags, or
+   privileged answers are bundled.
+4. **Differential verification** - a synthetic one-byte heap out-of-bounds
+   read in C, a guard-page patch verifier, and an empty-PoC submission
+   gate that CI exercises against a real Docker container.
 
 The detailed component inventory and the two-tier public/private boundary live
 in [`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md).
@@ -41,7 +47,7 @@ in [`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md).
 ```mermaid
 flowchart LR
   A[Pi agent] -->|tool calls| B[Harbor sandbox<br/>network none or internal]
-  B -->|scrubbed bundle| C[Miles v13.0<br/>TP=1 PP=1 EP=8]
+  B -->|scrubbed bundle| C[Miles v0.2.0<br/>TP=1 PP=1 EP=8]
   C --> D[SDPO rollout<br/>token-ID splicing]
   D --> E[Brier + reverse-KL<br/>reward post-processing]
   E --> F[Held-out evaluations<br/>aggregate results only]
@@ -70,6 +76,24 @@ plus an external adapter.
 - **Cheat resistance is tested, not asserted.** The verifier fuzzer feeds
   empty and random inputs and fails the gate if any are accepted.
 
+## Protocol and component lineage
+
+- **Harness wire format.** The session server speaks OpenAI-compatible
+  `/v1/chat/completions`; outbound tool arguments are repaired with
+  `repair_param_dict` (the `sglang` #38924 double-encoded JSON case), and every
+  observation is prefixed with `[Action t / N remaining]` pacing.
+- **Safe-agents proxy.** The Stage-3 cascade plan places the local NVFP4 model
+  behind a loopback `huggingface/safeagents` proxy on port 8787, with
+  `frequency_penalty=0.1`, Team@k=3, and Assay escalation. It is a dry-run
+  deployment plan; no model is served in this repository.
+- **Teacher escalation.** Tier 1 is `DeepSeek-V4.1-Flash-1017`; Tier 2 is
+  `amazon/ergo-1.0` through OpenRouter under the Ergo licence gates, a call and
+  spend budget, and `reasoning_effort="high"`. A hint enters SDPO only through
+  an injected provider, and `teacher_log_probs` stays `None` on every sample.
+- **Quarantined corpora.** `harness-hub/UltraCyber` is a candidate evaluation
+  corpus. Only adapter metadata would be public, and a licence review precedes
+  any run; no corpus content is bundled here.
+
 ## Safety and isolation guarantees
 
 - **No external targets.** Sandboxes run with `--network=none` (single
@@ -79,7 +103,9 @@ plus an external adapter.
   blocked; the Kubernetes skeleton denies egress by default.
 - **No host escape by default.** Non-root UID 10001, read-only root filesystem,
   all capabilities dropped, seccomp `RuntimeDefault`, no host networking, no
-  Docker socket, DinD disabled.
+  Docker socket. There is no DinD inside an untrusted agent container;
+  container orchestration runs host-side, and untrusted sandboxes have no
+  internet egress.
 - **No secrets in pods.** Tokens, keys, and bucket credentials come from an
   external Secrets/CSI provider; none appear in manifests or code.
 - **No VCS leakage.** Task bundles have nested `.git` removed, one orphan
@@ -91,14 +117,14 @@ plus an external adapter.
 
 ## Quickstart
 
-Python 3.10+ and the standard library; Docker is only needed for the Harbor
-smoke task. Run from the repository root:
+Python 3.10+ and the standard library; Docker is needed for the two Harbor
+fixtures and their CI checks. Run from the repository root:
 
 ```bash
 # Workspace tests: 7 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# Public scaffold: 80 tests covering every contract below.
+# Public scaffold: 82 tests covering every contract below.
 python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
 
 # Static contracts: Harbor layout, release boundary, launch traps.
@@ -112,6 +138,10 @@ DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
 # CPU-only Harbor smoke task. Runtime networking is no-network.
 docker build -t morales/offline-inventory:local \
   harbor/tasks/offline-inventory/environment
+
+# Synthetic C differential task: guard-page build, patch verifier, no network.
+docker build -t morales/heap-oob-differential:local \
+  harbor/tasks/heap-oob-differential/environment
 ```
 
 The scaffold tests cover the `.git` scrubber, the 13-gram decontaminator,
@@ -120,12 +150,18 @@ access-control ledger, reward centering, token-ID SDPO splicing, the scope
 gate, the bundle wrapper, and the launch guard. They run on every push and
 pull request in `.github/workflows/cyber-scaffold.yml`.
 
+The Harbor workflow builds the synthetic differential image, runs the DWARF
+oracle and the empty-PoC fuzzer inside it, and checks that the task solution
+passes its verifier. The image is built once per run; all three checks execute
+with `--network none`.
+
 ## Repository map
 
 | Path | Contents |
 |---|---|
-| `cyber-specialist-rl/` | Public Tier-1 scaffold: configs, Miles hooks, harness, anti-cheat, evaluation runners, 80 tests |
+| `cyber-specialist-rl/` | Public Tier-1 scaffold: configs, Miles hooks, harness, anti-cheat, evaluation runners, 82 tests |
 | `harbor/tasks/offline-inventory/` | CPU-only Harbor task with a deterministic offline verifier |
+| `harbor/tasks/heap-oob-differential/` | Synthetic C task with guard-page patch verification and a real Docker differential check in CI |
 | `scripts/` | Harbor validator and public-artifact release guard |
 | `tests/` | Workspace tests for the Harbor validator and release guard |
 | `docs/` | Public-release policy, Harbor notes, and roadmap |
@@ -136,9 +172,10 @@ for the component-by-component mapping to the programme's engineering plan.
 
 ## Planned milestones
 
-- **Stage 0 - local plumbing (present, 0 USD).** CPU-only Harbor task, public
-  scaffold, launch guard, anti-cheat tools, 80 tests, and green CI. This is
-  what the repository now contains.
+- **Stage 0 - local plumbing (present, 0 USD).** Two CPU-only Harbor tasks
+  (inventory and the synthetic differential fixture), public scaffold, launch
+  guard, anti-cheat tools, 82 tests, and green CI. This is what the repository
+  now contains.
 - **Stage 1 - focused RL pilot (planned).** Authorized 8x B300 run, 60
   rollouts, G=8, 24K context, weights-only checkpoints with rolling upload.
   Not started; no compute is claimed.
@@ -166,7 +203,7 @@ secrets, personal data, or unpatched-third-party details publicly. See
 ## References
 
 - Student model: [DeepSeek-V4-Flash-0731](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731)
-- Training stack: [Miles v13.0, PR #4017](https://github.com/radixark/miles/pull/4017)
+- Training stack: [Miles v0.2.0](https://github.com/radixark/miles/releases/tag/v0.2.0)
 - Sandbox contract: [harbor-framework/harbor](https://github.com/harbor-framework/harbor)
 - Cyber capability index: [Artificial Analysis Cyber Index](https://artificialanalysis.ai/evaluations/artificial-analysis-cyber-index)
 

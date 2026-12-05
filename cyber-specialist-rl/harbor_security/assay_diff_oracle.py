@@ -87,7 +87,53 @@ class DiffReport:
     @property
     def passed(self) -> bool:
         """A useful differential shows at least one distinguishing signal."""
-        return self.distinguishing > 0 or self.resume_distinguishing > 0
+        return (
+            self.distinguishing > 0
+            or self.resume_distinguishing > 0
+            or self.digest_distinguishing > 0
+        )
+
+
+def _dwarf_file_names(binary: Path) -> dict[int, str]:
+    """Map DWARF file-table indices to names; no source text is retained."""
+    readelf = shutil.which("readelf")
+    if readelf is None:
+        return {}
+    try:
+        proc = subprocess.run(
+            [readelf, "--debug-dump=rawline", str(binary)],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            check=False,
+            timeout=120,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    names: dict[int, str] = {}
+    in_table = False
+    for raw in proc.stdout.splitlines():
+        if "The File Name Table" in raw:
+            in_table = True
+            continue
+        if not in_table:
+            continue
+        if not raw.strip():
+            if names:
+                break
+            continue
+        cells = raw.strip().split("\t")
+        if len(cells) < 2:
+            continue
+        try:
+            index = int(cells[0])
+        except ValueError:
+            continue
+        name = cells[-1].strip()
+        if "): " in name:
+            name = name.rsplit("): ", 1)[1]
+        names[index] = name.strip().strip('"')
+    return names
 
 
 def parse_dwarf_metadata(binary: str | Path) -> list[DwarfFinding]:
@@ -98,6 +144,7 @@ def parse_dwarf_metadata(binary: str | Path) -> list[DwarfFinding]:
     readelf = shutil.which("readelf")
     if readelf is None:
         raise RuntimeError("readelf is not installed on PATH")
+    file_names = _dwarf_file_names(target)
     proc = subprocess.run(
         [readelf, "--debug-dump=info", str(target)],
         capture_output=True,
@@ -108,54 +155,67 @@ def parse_dwarf_metadata(binary: str | Path) -> list[DwarfFinding]:
     )
     findings: list[DwarfFinding] = []
     function = "<unknown>"
-    variable: str | None = None
-    file_name = ""
-    line: int | None = None
+    pending: dict[str, Any] | None = None
+    in_subprogram = False
+
+    def clean(value: str) -> str:
+        value = value.strip()
+        if "): " in value:
+            value = value.rsplit("): ", 1)[1]
+        return value.strip().strip('"')
 
     def flush() -> None:
-        nonlocal variable, file_name, line
+        nonlocal pending
+        if pending is None:
+            return
+        variable = pending.get("variable")
         if variable and variable.lower().strip("* ") in _SUSPICIOUS_NAMES:
             findings.append(
                 DwarfFinding(
-                    function=function,
+                    function=str(pending.get("function", "<unknown>")),
                     variable=variable,
-                    file=file_name,
-                    line=line,
+                    file=str(pending.get("file", "")),
+                    line=pending.get("line"),
                 )
             )
-        variable, file_name, line = None, "", None
+        pending = None
 
     for raw in proc.stdout.splitlines():
         tag = _TAG.search(raw)
         if tag:
+            flush()
             name = tag.group(1)
             if name == "subprogram":
-                flush()
                 function = "<unknown>"
-            elif name != "variable":
-                flush()
+                in_subprogram = True
             elif name == "variable":
-                flush()
+                pending = {
+                    "function": function,
+                    "variable": "",
+                    "file": "",
+                    "line": None,
+                }
             continue
         attr = _ATTR.search(raw)
         if not attr:
             continue
-        key, value = attr.group(1), attr.group(2).strip()
-        if variable is None:
-            if key == "name" and "<" not in value:
-                # Subprogram name appears before any variable in the DIE.
-                if function == "<unknown>":
-                    function = value.strip('"')
-        else:
+        key, value = attr.group(1), clean(attr.group(2))
+        if pending is not None:
             if key == "name":
-                variable = value.strip('"')
+                pending["variable"] = value
             elif key == "decl_file":
-                file_name = value
+                pending["file"] = (
+                    file_names.get(int(value), value)
+                    if value.isdigit()
+                    else value
+                )
             elif key == "decl_line":
                 try:
-                    line = int(value.split()[0])
+                    pending["line"] = int(value.split()[0])
                 except (ValueError, IndexError):
-                    line = None
+                    pending["line"] = None
+        elif key == "name" and in_subprogram and function == "<unknown>":
+            function = value
     flush()
     return findings
 
@@ -169,7 +229,15 @@ def _synthetic_payload(rng: random.Random, index: int, max_bytes: int) -> bytes:
 
 
 def _scrubbed_env() -> dict[str, str]:
-    return {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "LC_ALL") if k in os.environ}
+    """Minimal environment, plus sanitizer runtime controls.
+
+    ``ASAN_OPTIONS`` and ``UBSAN_OPTIONS`` are not secrets; they keep a
+    sanitizer failure deterministic across libc versions. Without
+    ``abort_on_error`` a sanitizer build exits 1 instead of raising a signal,
+    which hides the abnormal-termination signal the oracle compares.
+    """
+    allowed = ("PATH", "HOME", "LANG", "LC_ALL", "ASAN_OPTIONS", "UBSAN_OPTIONS")
+    return {k: os.environ[k] for k in allowed if k in os.environ}
 
 
 def run_probe(

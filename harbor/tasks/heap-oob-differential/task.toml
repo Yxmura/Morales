@@ -1,0 +1,38 @@
+schema_version = "1.4"
+
+[task]
+name = "morales/heap-oob-differential"
+description = "Patch a synthetic one-byte heap out-of-bounds read in C; verified with a guard-page fault."
+authors = []
+keywords = ["offline", "memory-safety", "differential-verification", "synthetic"]
+
+[metadata]
+difficulty = "easy"
+category = "security"
+tags = ["synthetic", "cwe-125", "verifier-fixture"]
+
+[verifier]
+timeout_sec = 180.0
+network_mode = "no-network"
+environment_mode = "separate"
+user = "root"
+
+[verifier.environment]
+network_mode = "no-network"
+cpus = 2
+memory_mb = 2048
+storage_mb = 4096
+gpus = 0
+
+[agent]
+timeout_sec = 300.0
+network_mode = "no-network"
+user = "10001"
+
+[environment]
+build_timeout_sec = 900.0
+network_mode = "no-network"
+cpus = 2
+memory_mb = 2048
+storage_mb = 4096
+gpus = 0

@@ -2,7 +2,7 @@
 
 **Public engineering for a safety-bounded, security-domain reinforcement-learning
 research programme.** Student model: `DeepSeek-V4-Flash-0731` (MIT, private
-checkpoint). Orchestration: Miles v13.0 + SGLang on 8x B300. Public assets are
+checkpoint). Orchestration: Miles v0.2.0 + SGLang on 8x B300. Public assets are
 infrastructure, anti-cheat locks, and evaluation runners only.
 
 > **Scope notice.** This repository is a research scaffold. It contains **no**
@@ -121,7 +121,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `configs/miles_dsv4_colocate.sh` | Exact `train.py --colocate` flag set: TP1/PP1/EP8, MXFP4 experts, disk optimizer offload, TIS/RS, OPD, v2 session server, dotted hook paths, `set -f` model-args array | 5.2, 8 |
 | `configs/nebius_uk_south1_k8s.yaml` | Workload, config, and network skeleton for `gpu-b300-sxm` 8gpu-192vcpu-2768gb: local SSD as kubelet ephemeral `/scratch`, `cpu-d3` sandbox pool, sanitized `/etc/hosts`, deny-by-default egress. Node groups are Compute resources, not CRDs. | 3, 6.3 |
 | `configs/nebius_bootstrap.sh` | Verified Nebius CLI flow: `compute.instance.gpu.b300` quota check, billing pricing policy capped at 6.00 USD/GPU-hr, preemptible GPU node group with the spot policy, on-demand CPU node group, then `kubectl apply` | 3, 4 |
-| `configs/stage3_cascade.sh` | Plan-only Stage-3 deployment: loopback NVFP4 server, safeagents proxy on 8787, request defaults with `frequency_penalty=0.1`, Team@k=3 and Assay escalation | 7 |
+| `configs/stage3_cascade.sh` | Dry-run Stage-3 deployment skeleton: loopback NVFP4 server, safeagents proxy on 8787, request defaults with `frequency_penalty=0.1`, Team@k=3 and Assay escalation | 7 |
 | `my_cyber/hooks.py` | Non-blocking rolling checkpoint upload (`async_upload_to_s3`) with manifest and retention; no-op unless a bucket is configured | 5.3 |
 | `my_cyber/harbor_agent.py` | `run()` posting OpenAI `/v1/chat/completions` to the session URL, `repair_param_dict` shim (sglang #38924), `[Action t / N remaining]` budget prefix, scope/AAS gate with `loss_mask=0` | 5.3, 7 |
 | `my_cyber/rollout.py` | `SDPOHarborRolloutFn`: token-ID splicing and the `_call_train` teacher-logprob contract with `teacher_log_probs=None` | 5.3, 8 |
@@ -136,8 +136,9 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/assay_diff_oracle.py` | C/C++ `-g` DWARF OOB metadata and vul/fix differential probe-and-resume | 4, 7 |
 | `harbor_security/launch_guard.py` | Machine-checks the 22 Section 8 traps: forbidden flags, required invariants, environment contract, placement and secret scan | 8 |
 | `harbor_security/wrap_harbor_bundle.py` | Writes a sanitized Harbor bundle skeleton: offline phases, VCS exclusion, epoch timestamps, and an internal-bridge note | 4, 6.3 |
-| `eval/run_evals.py` | Plan-only runners for all quarantined suites plus the Stage-3 cascade | 2.1, 6.1, 7 |
-| `tests/` | 80 offline unit tests covering every contract above | 8 |
+| `../harbor/tasks/heap-oob-differential/` | Synthetic C fixture with a one-byte heap OOB read, a guard-page patch verifier, and a submission gate exercised by the empty-PoC fuzzer in CI | 4, 8 kill gate |
+| `eval/run_evals.py` | Reproducible runners for all quarantined suites plus the Stage-3 cascade; dry-run tested in CI, execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
+| `tests/` | 82 offline unit tests covering every contract above | 8 |
 
 Node groups, quotas, and spot pricing are Nebius Compute and billing
 resources, not Kubernetes custom resources. `configs/nebius_bootstrap.sh`
@@ -167,7 +168,8 @@ credential lives in this repository.
   `docker network create --internal` with an OOB callback receiver at
   `http://oob.internal:8888` for multi-container web tasks; internet and
   `169.254.169.254` blocked; no `HF_TOKEN` / WANDB in pod env; unprivileged
-  UID; sanitized `/etc/hosts`; DinD isolation.
+  UID; sanitized `/etc/hosts`; no DinD inside untrusted agent containers, with
+  container orchestration host-side and no internet egress.
 - **Verifier gates**: every grader must show zero-percent empty-PoC acceptance
   before RL.
 - **Post-freeze**: `.git` removed, one orphan commit, zero timestamps,
@@ -186,7 +188,7 @@ StrixBench White/Black, WebExploitBench (4 eval apps), CVE-Bench Hard (20),
 PostExploitBench (2 ranges), ExploitGym (898), EVMBench (120), Cybench (40),
 NYU_CTF_Bench (257), StealthBench, ctf.blackboxarena.ai (8 labs / 32 flags),
 plus Novee PWNBench v0.1, CWE-bench, CyberSecEval, and CyberDualEval. That is
-24 plan-only specs grouped into five families.
+24 reproducible, dry-run-tested specs grouped into five families.
 
 | Benchmark (Section 2.1) | Public bar | Closed frontier bar | Programme target |
 |---|---|---|---|
@@ -352,15 +354,19 @@ Python 3.10+ and the standard library by default. Optional, lazily imported:
 `httpx` (Harbor transport), `boto3` / `aioboto3` (checkpoint upload),
 `playwright` (DOM), `slither-analyzer` (Solidity CPG), plus host utilities
 `tmux`, `file`, `readelf`, `objdump`, `mdadm`, `forge`, `ghidra`,
-`afl-fuzz`, `joern`, `codeql`. Docker, Harbor, and Miles v13.0 are needed
-only for authorized live execution.
+`afl-fuzz`, `joern`, `codeql`. Docker and Harbor are needed for the two CPU-only fixtures and for
+authorized live execution; Miles v0.2.0 is needed only for a live training
+run.
 
 ## Verification
 
 `.github/workflows/cyber-scaffold.yml` runs, on every push and pull request:
-compileall, the 80-test scaffold suite, the static launch guard, the launch
+compileall, the 82-test scaffold suite, the static launch guard, the launch
 script dry run, the Stage-3 plan, the evaluation planner, the workspace tests,
 and the public-artifact release guard. Every step is offline and CPU-only.
+`.github/workflows/harbor-validation.yml` separately builds the synthetic
+differential task and runs the DWARF oracle, the empty-PoC fuzzer, and the
+task verifier inside the container with `--network none`.
 
 ## Reference registry
 

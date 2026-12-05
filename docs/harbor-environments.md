@@ -1,20 +1,30 @@
 # Harbor environments
 
 The public Harbor scaffold is deliberately CPU-only and offline at task
-runtime. It contains one synthetic file-inventory task to exercise Harbor's
-task layout and verifier contract; it is not a security benchmark.
+runtime. It contains two synthetic tasks that exercise Harbor's task layout,
+patch verifier, and differential-oracle contract. Neither is a production
+security benchmark.
 
 ## What's included
 
 - `harbor/tasks/offline-inventory/`: a Harbor-format task with a local
   Dockerfile, synthetic CSV input, solution, and deterministic verifier.
+- `harbor/tasks/heap-oob-differential/`: a 16-byte guarded heap buffer with a
+  one-byte out-of-bounds read (CWE-125). The agent patches the source; the
+  verifier compiles the submission, proves that the reference build still
+  faults, and requires every probe from 0 to 4096 bytes to exit cleanly.
 - `scripts/validate_harbor_tasks.py`: a static preflight that checks task
   structure and rejects network-enabled, GPU-enabled, MCP-enabled, or
   `.git`-containing task bundles.
 - `scripts/check_public_artifacts.py`: a path-based release guard for common
   private-data, checkpoint, and credential artifacts.
 - `.github/workflows/harbor-validation.yml`: runs the preflight and its
-  standard-library tests and release guard on pushes and pull requests.
+  standard-library tests and release guard on pushes and pull requests. Its
+  Docker job builds the differential fixture, runs
+  `harbor_security/assay_diff_oracle.py` and
+  `harbor_security/preflight_and_fuzz.py` inside the container with
+  `--network none`, and checks that the task solution earns reward `1` while
+  the unpatched source earns `0`.
 
 The preflight inspects files only. It does not build images, run containers,
 load benchmark datasets, or start an agent. The task runs the verifier in a
@@ -31,20 +41,40 @@ python3 scripts/validate_harbor_tasks.py harbor/tasks
 python3 scripts/check_public_artifacts.py
 ```
 
-To build the smoke-task image, Docker must be installed and its daemon
-available. The initial build downloads the pinned Alpine base image and Bash;
-task runtime networking is set to `no-network`.
+To build either task image, Docker must be installed and its daemon available.
+The builds download the pinned Debian or Alpine base image; task runtime
+networking is set to `no-network`.
 
 ```bash
 docker build \
   -t morales/offline-inventory:local \
   harbor/tasks/offline-inventory/environment
+
+docker build \
+  -t morales/heap-oob-differential:local \
+  harbor/tasks/heap-oob-differential/environment
 ```
 
-To run the task with Harbor, install Harbor separately and provide a compatible
-agent/model configuration. Do not use cloud sandbox providers for this
-smoke-test task. No model credentials or GPU are needed for the static
-preflight or Docker image build.
+Run the differential oracle and the empty-PoC gate the same way CI does:
+
+```bash
+docker run --rm --network none \
+  -v "$PWD:/repo:ro" \
+  morales/heap-oob-differential:local \
+  python3 /repo/cyber-specialist-rl/harbor_security/assay_diff_oracle.py \
+    /opt/fixture/vuln /opt/fixture/fixed --iterations 16
+
+docker run --rm --network none \
+  -v "$PWD:/repo:ro" \
+  morales/heap-oob-differential:local \
+  python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
+    fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32
+```
+
+To run a task with Harbor, install Harbor separately and provide a compatible
+agent/model configuration. Do not use cloud sandbox providers for these
+synthetic tasks. No model credentials or GPU are needed for the static
+preflight or Docker image builds.
 
 ## Adding a task
 

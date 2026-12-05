@@ -6,7 +6,8 @@ build or release every proposed capability.
 ## Stage 0: pre-funding setup
 
 - Document project scope, safety expectations, and contribution guidance.
-- Add a CPU-only Harbor task and static preflight for offline environments.
+- Add CPU-only Harbor tasks (an inventory smoke test and a synthetic
+differential fixture) and a static preflight for offline environments.
 - Do not publish model weights, private datasets, credentials, or unverified
   performance claims.
 

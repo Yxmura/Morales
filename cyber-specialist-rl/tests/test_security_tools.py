@@ -1,6 +1,8 @@
 """Anti-cheat tools: decontamination, empty-PoC fuzzing, assay differential."""
 
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -9,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from harbor_security.assay_diff_oracle import differential
+from harbor_security.assay_diff_oracle import differential, parse_dwarf_metadata
 from harbor_security.decontaminate_13gram import (
     DeconConfig,
     Decontaminator,
@@ -112,6 +114,50 @@ class AssayDifferentialTests(unittest.TestCase):
             self.assertEqual(report.distinguishing, 2)
             self.assertTrue(report.passed)
             self.assertEqual(report.fix_abnormal, 0)
+
+
+    def test_digest_only_difference_is_distinguishing(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            alpha = write_script(
+                Path(temporary) / "alpha.sh", "#!/bin/sh\necho alpha\n"
+            )
+            beta = write_script(
+                Path(temporary) / "beta.sh", "#!/bin/sh\necho beta\n"
+            )
+            report = differential(alpha, beta, iterations=2, include_dwarf=False)
+            self.assertEqual(report.distinguishing, 0)
+            self.assertEqual(report.resume_distinguishing, 0)
+            self.assertGreater(report.digest_distinguishing, 0)
+            self.assertTrue(report.passed)
+
+    def test_dwarf_metadata_extracts_index_variable(self) -> None:
+        if shutil.which("cc") is None or shutil.which("readelf") is None:
+            self.skipTest("C toolchain or readelf unavailable")
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "probe.c"
+            source.write_text(
+                "#include <stdlib.h>\n"
+                "int main(void) {\n"
+                "    unsigned char *buf = malloc(16);\n"
+                "    buf[0] = 0;\n"
+                "    return buf[0];\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            binary = Path(temporary) / "probe"
+            subprocess.run(
+                ["cc", "-g", "-O0", "-o", str(binary), str(source)],
+                check=True,
+                capture_output=True,
+            )
+            findings = parse_dwarf_metadata(binary)
+            self.assertIn("buf", {finding.variable for finding in findings})
+            self.assertTrue(
+                any(
+                    finding.variable == "buf" and finding.file.endswith("probe.c")
+                    for finding in findings
+                )
+            )
 
 
 if __name__ == "__main__":

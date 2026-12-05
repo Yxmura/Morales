@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exact Miles v13.0 `train.py --colocate` launch for the public research scaffold.
+# Exact Miles v0.2.0 `train.py --colocate` launch for the public research scaffold.
 #
 # Source: "Complete Master Execution Bible v15.0", Section 5.2.
 # This is infrastructure only. It contains NO weights, NO training JSONL, and
@@ -126,5 +126,5 @@ if [[ "${DRY_RUN:-0}" == "1" ]]; then
   exit 0
 fi
 
-log "launching Miles v13.0 colocate; TMPDIR=$TMPDIR AGENT_SERVER_URL=<rendered-at-runtime>"
+log "launching Miles v0.2.0 colocate; TMPDIR=$TMPDIR AGENT_SERVER_URL=<rendered-at-runtime>"
 exec "${CMD[@]}" "$@"

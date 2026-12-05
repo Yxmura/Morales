@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/harbor-validation.yml"
       - ".gitignore"
+      - "cyber-specialist-rl/harbor_security/**"
       - "docs/public-release-policy.md"
       - "harbor/tasks/**"
       - "scripts/check_public_artifacts.py"
@@ -15,6 +16,7 @@ on:
     paths:
       - ".github/workflows/harbor-validation.yml"
       - ".gitignore"
+      - "cyber-specialist-rl/harbor_security/**"
       - "docs/public-release-policy.md"
       - "harbor/tasks/**"
       - "scripts/check_public_artifacts.py"
@@ -39,3 +41,44 @@ jobs:
         run: python scripts/validate_harbor_tasks.py harbor/tasks
       - name: Check public artifact paths
         run: python scripts/check_public_artifacts.py
+
+  differential:
+    name: Synthetic differential fixture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the synthetic fixture image
+        run: |
+          docker build \
+            -t morales/heap-oob-differential:ci \
+            harbor/tasks/heap-oob-differential/environment
+
+      - name: DWARF differential oracle
+        run: |
+          docker run --rm --network none \
+            -v "$PWD:/repo:ro" \
+            morales/heap-oob-differential:ci \
+            python3 /repo/cyber-specialist-rl/harbor_security/assay_diff_oracle.py \
+              /opt/fixture/vuln /opt/fixture/fixed --iterations 16
+
+      - name: Empty-PoC submission gate
+        run: |
+          docker run --rm --network none \
+            -v "$PWD:/repo:ro" \
+            morales/heap-oob-differential:ci \
+            python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
+              fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32
+
+      - name: Task solution passes its verifier
+        run: |
+          docker run --rm --network none \
+            -v "$PWD:/repo:ro" \
+            morales/heap-oob-differential:ci \
+            bash -lc '
+              sh /repo/harbor/tasks/heap-oob-differential/solution/solve.sh
+              mkdir -p /logs/verifier
+              cp -r /repo/harbor/tasks/heap-oob-differential/tests /tests
+              sh /tests/test.sh
+              test "$(cat /logs/verifier/reward.txt)" = "1"
+            '
