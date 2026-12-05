@@ -7,11 +7,12 @@ on:
       - ".gitignore"
       - "CONTRIBUTING.md"
       - "LICENSE"
+      - "Makefile"
       - "README.md"
       - "SECURITY.md"
       - "cyber-specialist-rl/**"
       - "docs/**"
-      - "scripts/check_public_artifacts.py"
+      - "scripts/**"
       - "tests/**"
   pull_request:
     paths:
@@ -19,11 +20,12 @@ on:
       - ".gitignore"
       - "CONTRIBUTING.md"
       - "LICENSE"
+      - "Makefile"
       - "README.md"
       - "SECURITY.md"
       - "cyber-specialist-rl/**"
       - "docs/**"
-      - "scripts/check_public_artifacts.py"
+      - "scripts/**"
       - "tests/**"
 
 permissions:
@@ -81,3 +83,20 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_*.py'
           python scripts/check_public_artifacts.py
+          python scripts/check_docs_links.py
+
+  developer-entrypoint:
+    name: make check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install optional YAML parser
+        run: python -m pip install --disable-pip-version-check pyyaml
+
+      - name: Run the documented developer command
+        run: make check

@@ -149,11 +149,20 @@ plus an external adapter.
 
 ## Quickstart
 
-Python 3.10+ and the standard library; Docker is needed for the two Harbor
-fixtures and their CI checks. Run from the repository root:
+Python 3.10+ and the standard library; Docker is optional and only needed to
+build the two Harbor fixtures. From the repository root:
 
 ```bash
-# Workspace tests: 7 tests, no network, no GPU.
+make check   # every CPU-only gate: 118 tests, guards, shell, dry run (~3s)
+make harbor  # Docker-only: build the fixture, run the oracle and empty-PoC gate
+```
+
+`make check` wraps `scripts/dev.py`, which also supports `--verbose` and
+`--json`. New to the code? The [developer guide](docs/DEVELOPER_GUIDE.md) maps
+the modules, extension points, and failure modes. The individual commands:
+
+```bash
+# Workspace tests: 14 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # Public scaffold: 104 tests covering every contract below.
@@ -166,14 +175,6 @@ python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
 
 # Resolve the exact Miles command without starting training.
 DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
-
-# CPU-only Harbor smoke task. Runtime networking is no-network.
-docker build -t morales/offline-inventory:local \
-  harbor/tasks/offline-inventory/environment
-
-# Synthetic C differential task: guard-page build, patch verifier, no network.
-docker build -t morales/heap-oob-differential:local \
-  harbor/tasks/heap-oob-differential/environment
 ```
 
 The scaffold tests cover the `.git` scrubber, the 13-gram decontaminator,
@@ -200,11 +201,11 @@ below are the ones this repository owns.
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 7 tests in 0.005s
+Ran 14 tests in 0.031s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
-Ran 104 tests in 2.456s
+Ran 104 tests in 2.463s
 OK
 
 $ DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh

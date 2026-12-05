@@ -17,6 +17,9 @@ collaborators can audit real engineering - training orchestration, container
 isolation, decontamination, verifier fuzzing, and evaluation - while the
 dual-use artifacts remain in a separate private environment.
 
+Developer setup, module map, and extension recipes:
+[`../docs/DEVELOPER_GUIDE.md`](../docs/DEVELOPER_GUIDE.md).
+
 ## Mission
 
 Study whether an agent can be trained for **defensive** security work -

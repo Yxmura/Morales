@@ -1,0 +1,177 @@
+# Developer guide
+
+This repository is a CPU-only research scaffold: Python 3.10+, the standard
+library, bash, and optionally Docker for the Harbor fixtures. There is no
+package to install, no build step, and no service to start.
+
+## 60-second start
+
+```bash
+git clone https://github.com/Yxmura/Morales.git
+cd Morales
+python3 --version        # 3.10 or newer
+make check               # every CPU-only gate, ~3 seconds
+```
+
+Expected tail:
+
+```text
+[ok]   tests (scaffold)                      2.68s
+[ok]   docs links                            0.05s
+[ok]   launch guard                          0.10s
+[ok]   miles dry run                         0.07s
+
+14 passed in 3.25s
+```
+
+`make check` is `python3 scripts/dev.py check`. It compiles both trees, runs
+both test suites, validates the Harbor task layout, the release boundary, the
+docs links, and the launch guard, checks shell syntax, resolves the Miles command with
+`DRY_RUN=1`, and lists the evaluation planner. Nothing touches the network.
+
+Useful variants:
+
+```bash
+python3 scripts/dev.py check --verbose   # captured output for every gate
+python3 scripts/dev.py check --json      # machine-readable summary
+python3 scripts/dev.py list              # names only
+```
+
+PyYAML is optional. When it is installed, the launch guard also inspects the
+Kubernetes objects structurally; without it that one sub-check is skipped with
+a warning, not a failure.
+
+## Layout
+
+| Path | What lives there | Change it when |
+|---|---|---|
+| `cyber-specialist-rl/configs/` | Miles launch script, TE BF16 indexer, Nebius K8s and bootstrap, Stage-3 cascade | launch flags, placement, quotas |
+| `cyber-specialist-rl/my_cyber/` | Miles integration: agent bridge, rollout, rewards, checkpoint hook, teacher policy | training-loop contracts |
+| `cyber-specialist-rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behaviour and isolation |
+| `cyber-specialist-rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
+| `cyber-specialist-rl/eval/` | Benchmark plans and the Stage-3 cascade | evaluation coverage |
+| `harbor/tasks/` | The two synthetic Harbor fixtures | container task contracts |
+| `scripts/` | Public release guard, Harbor validator, developer runner | repository tooling |
+| `tests/` | Workspace tests for the repository tooling | tooling behaviour |
+
+The split is deliberate: root `tests/` protects the release process and Docker
+fixtures; `cyber-specialist-rl/tests/` protects the research scaffold. Both must
+stay green.
+
+## Invariants
+
+Every change must preserve these:
+
+1. **Offline by default.** No test, script, or default path opens a socket.
+   Docker fixtures run with `--network none`.
+2. **Stdlib only.** Do not add a runtime dependency for the scaffold. Optional
+   tools such as PyYAML and Docker are detected, never required.
+3. **Neutral public defaults.** Reward weights, the Brier threshold, teacher
+   prompts, and skill text come from private environment overrides or injected
+   providers. Public code keeps inert defaults.
+4. **No private artifacts.** Weights, assembled JSONL corpora, exploit traces,
+   captured flags, tuned heuristics, and credentials never enter the tree.
+   `scripts/check_public_artifacts.py` and `.gitignore` are defense in depth,
+   not permission to skip a diff review.
+5. **Evidence over assertion.** A behaviour change needs a test that fails
+   before the change and passes after it.
+
+## Common tasks
+
+### Run one test
+
+```bash
+cd cyber-specialist-rl
+python3 -m unittest tests.test_harness -v
+```
+
+From the repository root, use discovery with a pattern:
+
+```bash
+python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_rewards.py' -v
+```
+
+### Add a local gate
+
+Edit `build_checks()` in `scripts/dev.py`. A check is a command, a working
+directory, optional environment variables, and a copy-paste rerun hint. Keep it
+under a minute and offline. Then run `make check` and add the gate to
+`docs/DEVELOPER_GUIDE.md` if it changes the expected count.
+
+### Add a harness tool
+
+1. Put a pure, typed function in `pi_harness/tools/`.
+2. Take a frozen `@dataclass(frozen=True)` config with a `validate()` method.
+3. Return bounded, sanitized output. Never return raw target data.
+4. Add a `main()` demo only if it is offline and deterministic.
+5. Add tests in `cyber-specialist-rl/tests/test_harness.py`.
+6. List the tool in `cyber-specialist-rl/README.md`.
+
+### Add a Harbor task
+
+Read `docs/harbor-environments.md` first. Then:
+
+```bash
+mkdir -p harbor/tasks/<name>/environment harbor/tasks/<name>/tests
+python3 scripts/validate_harbor_tasks.py harbor/tasks
+```
+
+`task.toml` must declare `network_mode = "no-network"`, must not request a GPU,
+MCP server, shared verifier, or `.git` metadata, and must ship a deterministic
+verifier. Add the task to the Docker job only if it builds in under a minute.
+
+### Add an evaluation spec
+
+Append a `BenchmarkSpec` to `SPECS` in `cyber-specialist-rl/eval/run_evals.py`
+and add its family to `_FAMILY_BY_KEY`. Run:
+
+```bash
+cd cyber-specialist-rl
+python3 eval/run_evals.py --list
+python3 eval/run_evals.py --benchmark <key> --output-dir /tmp/eval
+```
+
+Plans are written as JSON. Execution needs `--execute --i-have-authorization`
+and a private adapter; there is no public adapter and no task content.
+
+### Inspect the launch contract
+
+```bash
+cd cyber-specialist-rl
+python3 harbor_security/launch_guard.py --all
+python3 harbor_security/launch_guard.py --script configs/miles_dsv4_colocate.sh --json
+DRY_RUN=1 bash configs/miles_dsv4_colocate.sh
+```
+
+The guard is static. It parses the `CMD=( ... )` block, resolves shell
+variables, and rejects forbidden flags, missing invariants, credentials, and
+non-placeholder IP addresses.
+
+## Debugging
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `credential-shaped string matched` | A token-like value in a checked file | Replace it with a placeholder; rotate if it was real |
+| `non-placeholder IP address` | A concrete IPv4 literal | Use `<CPU_D3_INTERNAL_IP>` or a ranges-only comment |
+| `missing Kubernetes object` | PyYAML is installed and the manifest is incomplete | Add the object or run without PyYAML to skip structural checks |
+| `no CMD=( ... ) block found` | The launch script shape changed | Keep the `CMD=(` array or pass `--argv` |
+| `blocklist ... does not match` | Decontamination parameters drifted | Rebuild the blocklist with the current config |
+| Docker checks fail locally but CI passes | Docker daemon or base-image access | `make check` is Docker-free; use `make harbor` when Docker works |
+
+For a failing gate, `--verbose` shows the captured tail; `--json` gives the
+same data to an editor or script.
+
+## Before you push
+
+```bash
+make check
+git diff --stat
+git diff            # read every line you are about to publish
+```
+
+Then apply the two-question rule from the README: could this file exploit a
+target or reconstruct private data, and does it prove real engineering? If the
+first answer is yes, it stays private. If the second is yes, it belongs here.
+
+CI runs the same gates in `.github/workflows/cyber-scaffold.yml` and the Docker
+fixtures in `.github/workflows/harbor-validation.yml`.

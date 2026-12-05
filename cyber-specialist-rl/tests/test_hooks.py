@@ -200,7 +200,9 @@ class HookTests(unittest.TestCase):
                 S3UploadConfig(bucket="bucket", prefix="ckpt", keep_last=1),
                 client_factory=lambda: client,
             )
-            report = asyncio.run(hook(checkpoint, step=30))
+            with self.assertLogs("my_cyber.hooks", level="WARNING") as captured:
+                report = asyncio.run(hook(checkpoint, step=30))
+            self.assertEqual(len(captured.records), 3)
             self.assertTrue(report.errors)
             self.assertIsNone(report.manifest_key)
             self.assertEqual(report.deleted, ())
