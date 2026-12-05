@@ -1,0 +1,74 @@
+name: Cyber specialist scaffold
+
+on:
+  push:
+    paths:
+      - ".github/workflows/cyber-scaffold.yml"
+      - ".gitignore"
+      - "cyber-specialist-rl/**"
+      - "docs/public-release-policy.md"
+      - "scripts/check_public_artifacts.py"
+      - "tests/**"
+  pull_request:
+    paths:
+      - ".github/workflows/cyber-scaffold.yml"
+      - ".gitignore"
+      - "cyber-specialist-rl/**"
+      - "docs/public-release-policy.md"
+      - "scripts/check_public_artifacts.py"
+      - "tests/**"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify public Tier-1 scaffold
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install YAML parser
+        run: python -m pip install --disable-pip-version-check pyyaml
+
+      - name: Compile the scaffold
+        working-directory: cyber-specialist-rl
+        run: python -m compileall -q .
+
+      - name: Unit tests (scaffold)
+        working-directory: cyber-specialist-rl
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+      - name: Static launch and placement guard
+        working-directory: cyber-specialist-rl
+        run: python harbor_security/launch_guard.py --all
+
+      - name: Shell syntax
+        working-directory: cyber-specialist-rl
+        run: |
+          bash -n configs/miles_dsv4_colocate.sh
+          bash -n configs/stage3_cascade.sh
+          bash -n harbor_security/scrub_git_and_mount.sh
+
+      - name: Launch script dry run
+        working-directory: cyber-specialist-rl
+        run: DRY_RUN=1 bash configs/miles_dsv4_colocate.sh > /dev/null
+
+      - name: Stage-3 cascade plan
+        working-directory: cyber-specialist-rl
+        run: OUT_DIR="$RUNNER_TEMP/stage3" bash configs/stage3_cascade.sh
+
+      - name: Evaluation planner
+        working-directory: cyber-specialist-rl
+        run: |
+          python eval/run_evals.py --list
+          python eval/run_evals.py --cascade --output-dir "$RUNNER_TEMP/evals"
+
+      - name: Workspace tests and release guard
+        run: |
+          python -m unittest discover -s tests -p 'test_*.py'
+          python scripts/check_public_artifacts.py

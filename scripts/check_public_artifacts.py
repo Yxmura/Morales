@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Reject common private research artifacts from the public Git file set."""
+"""Reject common private research artifacts from the public Git file set.
+
+Covers both the CPU-only Harbor scaffold and the public Tier-1
+cyber-specialist-rl tree. This is a path-based guard: it stops the common
+mistakes (a checkpoint, a training JSONL, a wrapped archive, a database or
+a hosts file) but never replaces a diff review or secret scanning.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +14,14 @@ import sys
 from pathlib import PurePosixPath
 
 FORBIDDEN_DIRECTORIES = {
+    "archives",
     "artifacts",
+    "bundles",
     "checkpoints",
+    "datasets",
+    "evolved_prompts",
+    "failure_clusters",
+    "harbor_bundles",
     "models",
     "private_data",
     "rollouts",
@@ -17,20 +29,32 @@ FORBIDDEN_DIRECTORIES = {
     "traces",
     "training_data",
     "weights",
+    "wrapped",
 }
 FORBIDDEN_SUFFIXES = (
     ".ckpt",
+    ".db",
     ".distcp",
     ".gguf",
+    ".har",
     ".key",
+    ".pcap",
     ".pem",
     ".pth",
     ".pt",
     ".safetensors",
+    ".sqlite3",
+    ".tar",
+    ".tar.gz",
     ".trajectory.jsonl",
+    ".zip",
 )
 FORBIDDEN_NAMES = {
+    "brier_tau.json",
     "eval_holdout.jsonl",
+    "hosts.sanitized",
+    "rb_prompts.json",
+    "reward_weights.json",
     "train_450.jsonl",
 }
 
@@ -52,8 +76,10 @@ def private_artifact_reason(path: str) -> str | None:
         return "private training or holdout data must not be published"
     if filename.startswith("train_") and filename.endswith(".jsonl"):
         return "training data must not be published"
+    if filename.endswith("_tuned.json"):
+        return "tuned reward coefficients must not be published"
     if filename.endswith(FORBIDDEN_SUFFIXES):
-        return "private model, trace, or credential artifact must not be published"
+        return "private model, archive, trace, database, or credential artifact"
     return None
 
 

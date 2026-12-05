@@ -1,7 +1,7 @@
 # Morales
 
 Morales is a project exploring safety-bounded, security
-research and reproducible evaluation in Language Learning Models.
+research and reproducible evaluation in Large Language Models.
 
 ## Scope
 
@@ -30,7 +30,8 @@ See [Harbor environments](docs/harbor-environments.md) for the local task
 smoke-test and setup notes. The [`cyber-specialist-rl/`](cyber-specialist-rl/README.md)
 directory holds public training orchestration, harness, and verification
 scaffolding only; it contains no weights, curated training data, privileged
-solutions, captured flags, or working exploit content.
+solutions, captured flags, or working exploit content. Its offline test suite,
+static launch guard, and release guard run in CI on every change.
 
 ## License
 

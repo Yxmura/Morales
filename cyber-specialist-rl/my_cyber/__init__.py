@@ -14,4 +14,5 @@ __all__ = [
     "harbor_agent",
     "rollout",
     "rewards",
+    "teacher_policy",
 ]

@@ -49,6 +49,18 @@ brier_tau.*
 failure_clusters/*
 evolved_prompts/*
 
+# Packaged archives, databases, and captured network evidence
+*.tar.gz
+*.tar
+*.zip
+*.sqlite3
+*.db
+*.pcap
+*.har
+/wrapped/
+/bundles/
+/archives/
+
 # Benchmark flags, solutions, captured evidence
 flags.txt
 flags.csv

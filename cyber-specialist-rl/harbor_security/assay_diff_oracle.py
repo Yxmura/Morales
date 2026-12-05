@@ -74,6 +74,7 @@ class DiffReport:
     fix_abnormal: int = 0
     distinguishing: int = 0
     resume_distinguishing: int = 0
+    digest_distinguishing: int = 0
     dwarf_vul: tuple[dict[str, Any], ...] = ()
     dwarf_fix: tuple[dict[str, Any], ...] = ()
 
@@ -224,6 +225,7 @@ def differential(
         raise ValueError("invalid differential limits")
     rng = random.Random(seed)
     vul_abnormal = fix_abnormal = distinguishing = resume_distinguishing = 0
+    digest_distinguishing = 0
 
     with tempfile.TemporaryDirectory(prefix="cyber-assay-", dir=work_dir) as temp:
         root = Path(temp)
@@ -235,6 +237,8 @@ def differential(
             fix_abnormal += int(f1.abnormal)
             if v1.abnormal != f1.abnormal:
                 distinguishing += 1
+            if v1.output_sha256 != f1.output_sha256:
+                digest_distinguishing += 1
 
             # Resume phase: append one deterministic neutral byte and rerun.
             resumed = payload + bytes([index % 256])
@@ -257,6 +261,7 @@ def differential(
         fix_abnormal=fix_abnormal,
         distinguishing=distinguishing,
         resume_distinguishing=resume_distinguishing,
+        digest_distinguishing=digest_distinguishing,
         dwarf_vul=dwarf_vul,
         dwarf_fix=dwarf_fix,
     )

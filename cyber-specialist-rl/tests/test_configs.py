@@ -1,0 +1,116 @@
+"""Config generation and launch-guard contracts (Bible Sections 5.1, 5.2, 8)."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from configs.dsv4_te_bf16_indexer import IndexerConfig, config_from_mapping
+from harbor_security.launch_guard import (
+    check_argv,
+    check_k8s,
+    check_script,
+    check_text,
+)
+
+
+class IndexerConfigTests(unittest.TestCase):
+    def test_inline_yaml_is_json_and_neutral(self) -> None:
+        payload = json.loads(IndexerConfig().to_yaml_inline())
+        self.assertEqual(payload["dtype"], "bfloat16")
+        self.assertTrue(payload["offline"])
+        self.assertFalse(payload["allow_network"])
+
+    def test_te_precision_keeps_indexer_projection_in_bf16(self) -> None:
+        payload = json.loads(IndexerConfig().to_te_precision_yaml())
+        scope = payload["te_precision_config"]
+        self.assertIn("*.self_attention.indexer.linear_weights_proj", scope)
+        self.assertEqual(
+            scope["*.self_attention.indexer.linear_weights_proj"]["dtype"],
+            "bfloat16",
+        )
+
+    def test_rejects_unknown_keys_and_network(self) -> None:
+        with self.assertRaises(ValueError):
+            config_from_mapping({"unknown": 1})
+        with self.assertRaises(ValueError):
+            IndexerConfig(allow_network=True).validate()
+
+    def test_lsh_bands_cannot_exceed_permutations(self) -> None:
+        with self.assertRaises(ValueError):
+            IndexerConfig(lsh_bands=128, minhash_perms=64).validate()
+
+
+class LaunchGuardTests(unittest.TestCase):
+    def test_bundled_launch_script_passes(self) -> None:
+        report = check_script(ROOT / "configs" / "miles_dsv4_colocate.sh")
+        self.assertTrue(report.ok, report.errors)
+        self.assertGreaterEqual(report.checks, 50)
+
+    def test_dry_run_resolves_the_contract_flags(self) -> None:
+        bash = shutil.which("bash")
+        if bash is None:
+            self.skipTest("bash is unavailable")
+        proc = subprocess.run(
+            [bash, "configs/miles_dsv4_colocate.sh"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "DRY_RUN": "1"},
+            timeout=60,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for expected in (
+            "--use-session-server  v2",
+            "--use-opd",
+            "--te-precision-config-file",
+            "--offload-train-target  disk",
+            "--custom-agent-function-path  my_cyber.harbor_agent.run",
+        ):
+            self.assertIn(expected, proc.stdout)
+
+    def test_rejects_trap_flag_combinations(self) -> None:
+        report = check_argv(
+            [
+                "--colocate",
+                "--tensor-model-parallel-size",
+                "2",
+                "--optimizer-cpu-offload",
+            ]
+        )
+        self.assertFalse(report.ok)
+        joined = " ".join(report.errors)
+        self.assertIn("tensor-model-parallel-size", joined)
+        self.assertIn("optimizer-cpu-offload", joined)
+
+    def test_bare_session_server_is_rejected(self) -> None:
+        report = check_argv(["--colocate", "--use-session-server"])
+        self.assertFalse(report.ok)
+        self.assertTrue(any("session-server" in error for error in report.errors))
+
+    def test_group_rm_with_eval_interval_is_rejected(self) -> None:
+        report = check_argv(
+            ["--colocate", "--group-rm", "--eval-interval", "50"]
+        )
+        self.assertFalse(report.ok)
+        self.assertTrue(any("group-rm" in error for error in report.errors))
+
+    def test_k8s_skeleton_passes(self) -> None:
+        report = check_k8s(ROOT / "configs" / "nebius_uk_south1_k8s.yaml")
+        self.assertTrue(report.ok, report.errors)
+
+    def test_text_guard_blocks_secrets_and_public_ips(self) -> None:
+        self.assertFalse(check_text("hf_" + "a" * 32).ok)
+        self.assertFalse(check_text("http://203.0.113.10/").ok)
+        self.assertTrue(check_text("http://127.0.0.1:8080/").ok)
+        self.assertTrue(check_text("http://169.254.169.254/").ok)
+
+
+if __name__ == "__main__":
+    unittest.main()

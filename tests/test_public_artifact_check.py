@@ -19,6 +19,26 @@ class PublicArtifactCheckTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIsNotNone(private_artifact_reason(path))
 
+    def test_blocks_archives_databases_and_tuned_heuristics(self) -> None:
+        blocked_paths = (
+            "wrapped/cyberforge.tar.gz",
+            "bundles/cybergym.zip",
+            "datasets/guan-wang-go.json",
+            "cache/tvcache.sqlite3",
+            "captures/ssrf.pcap",
+            "reward_weights.json",
+            "brier_tau.json",
+            "rb_prompts.json",
+            "rewards/step45_tuned.json",
+            "evolved_prompts/system.txt",
+            "failure_clusters/mirl.json",
+            "hosts.sanitized",
+        )
+
+        for path in blocked_paths:
+            with self.subTest(path=path):
+                self.assertIsNotNone(private_artifact_reason(path))
+
     def test_allows_source_docs_and_example_environment_file(self) -> None:
         allowed_paths = (
             "scripts/check_public_artifacts.py",
