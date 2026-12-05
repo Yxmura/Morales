@@ -137,7 +137,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/launch_guard.py` | Machine-checks the 22 Section 8 traps: forbidden flags, required invariants, environment contract, placement and secret scan | 8 |
 | `harbor_security/wrap_harbor_bundle.py` | Writes a sanitized Harbor bundle skeleton: offline phases, VCS exclusion, epoch timestamps, and an internal-bridge note | 4, 6.3 |
 | `eval/run_evals.py` | Plan-only runners for all quarantined suites plus the Stage-3 cascade | 2.1, 6.1, 7 |
-| `tests/` | 78 offline unit tests covering every contract above | 8 |
+| `tests/` | 80 offline unit tests covering every contract above | 8 |
 
 Node groups, quotas, and spot pricing are Nebius Compute and billing
 resources, not Kubernetes custom resources. `configs/nebius_bootstrap.sh`
@@ -341,6 +341,7 @@ cyber-specialist-rl/
     test_policy.py
     test_eval.py
     test_release_boundary.py
+    test_scrub.py
     test_wrap.py
     test_hooks.py
 ```
@@ -357,7 +358,7 @@ only for authorized live execution.
 ## Verification
 
 `.github/workflows/cyber-scaffold.yml` runs, on every push and pull request:
-compileall, the 78-test scaffold suite, the static launch guard, the launch
+compileall, the 80-test scaffold suite, the static launch guard, the launch
 script dry run, the Stage-3 plan, the evaluation planner, the workspace tests,
 and the public-artifact release guard. Every step is offline and CPU-only.
 
