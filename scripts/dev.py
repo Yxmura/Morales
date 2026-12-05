@@ -146,6 +146,31 @@ def build_checks(python: str | None = None) -> list[Check]:
     return checks
 
 
+def _doctor() -> int:
+    """Print the local toolchain and whether the required pieces are present."""
+    rows: list[tuple[str, str, bool, bool, str]] = []
+    python_ok = sys.version_info >= (3, 10)
+    rows.append(("python", sys.version.split()[0], python_ok, True, "3.10+"))
+    bash = shutil.which("bash")
+    rows.append(("bash", bash or "missing", bool(bash), True, "shell gates"))
+    docker = shutil.which("docker")
+    rows.append(("docker", docker or "missing", True, False, "make harbor"))
+    try:
+        import yaml  # type: ignore[import-not-found]
+
+        yaml_version = str(getattr(yaml, "__version__", "installed"))
+        rows.append(("pyyaml", yaml_version, True, False, "K8s structure"))
+    except ImportError:
+        rows.append(("pyyaml", "missing", True, False, "K8s structure"))
+
+    width = max(len(name) for name, *_ in rows)
+    for name, value, ok, required, note in rows:
+        marker = "[ok]" if ok else "[!!]"
+        suffix = "required" if required else "optional"
+        print(f"{marker:5} {name.ljust(width)} {value:22} {suffix}: {note}")
+    return 0 if all(ok for _, _, ok, required, _ in rows if required) else 1
+
+
 def _tail(text: str, lines: int = DETAIL_LINES) -> str:
     stripped = text.strip()
     if not stripped:
@@ -224,8 +249,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "command",
         nargs="?",
         default="check",
-        choices=("check", "list"),
-        help="check runs every gate; list prints them without running",
+        choices=("check", "list", "doctor"),
+        help="check runs every gate; list prints them; doctor reports the toolchain",
     )
     parser.add_argument("--json", action="store_true", help="emit machine-readable results")
     parser.add_argument(
@@ -234,6 +259,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="print captured output for passing checks too",
     )
     args = parser.parse_args(argv)
+
+    if args.command == "doctor":
+        return _doctor()
 
     checks = build_checks()
     if args.command == "list":

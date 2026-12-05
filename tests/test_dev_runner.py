@@ -38,6 +38,14 @@ class DevRunnerTests(unittest.TestCase):
         self.assertIn("launch guard", text)
         self.assertIn("tests (scaffold)", text)
 
+    def test_doctor_reports_the_toolchain(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(dev.main(["doctor"]), 0)
+        text = output.getvalue()
+        self.assertIn("python", text)
+        self.assertIn("required", text)
+
     def test_failure_keeps_the_error_tail(self) -> None:
         check = dev.Check(
             "intentional failure",

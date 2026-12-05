@@ -153,16 +153,17 @@ Python 3.10+ and the standard library; Docker is optional and only needed to
 build the two Harbor fixtures. From the repository root:
 
 ```bash
-make check   # every CPU-only gate: 118 tests, guards, shell, dry run (~3s)
+make check   # every CPU-only gate: 120 tests, guards, shell, dry run (~3s)
 make harbor  # Docker-only: build the fixture, run the oracle and empty-PoC gate
 ```
 
 `make check` wraps `scripts/dev.py`, which also supports `--verbose` and
 `--json`. New to the code? The [developer guide](docs/DEVELOPER_GUIDE.md) maps
-the modules, extension points, and failure modes. The individual commands:
+the modules, extension points, and failure modes; all docs are indexed in
+[`docs/`](docs/README.md). The individual commands:
 
 ```bash
-# Workspace tests: 14 tests, no network, no GPU.
+# Workspace tests: 16 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # Public scaffold: 104 tests covering every contract below.
@@ -201,11 +202,11 @@ below are the ones this repository owns.
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 14 tests in 0.031s
+Ran 16 tests in 0.044s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
-Ran 104 tests in 2.463s
+Ran 104 tests in 2.454s
 OK
 
 $ DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
@@ -291,8 +292,8 @@ reason: known out-of-bounds read is still present
 | `cyber-specialist-rl/` | Public scaffold: configs, Miles hooks, harness, anti-cheat, evaluation runners, 104 tests |
 | `harbor/tasks/offline-inventory/` | CPU-only Harbor task with a deterministic offline verifier |
 | `harbor/tasks/heap-oob-differential/` | Synthetic C task with guard-page patch verification and a real Docker differential check in CI |
-| `scripts/` | Harbor validator and public-artifact release guard |
-| `tests/` | Workspace tests for the Harbor validator and release guard |
+| `scripts/` | Developer runner, docs-link checker, Harbor validator, release guard |
+| `tests/` | Tooling tests: validators, guards, runner, link checker, doc counts |
 | `docs/` | Public-release policy, Harbor notes, roadmap, and the one-page proposal |
 | `.github/workflows/` | Two CPU-only CI workflows (scaffold and Harbor) |
 

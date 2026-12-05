@@ -35,6 +35,7 @@ Useful variants:
 python3 scripts/dev.py check --verbose   # captured output for every gate
 python3 scripts/dev.py check --json      # machine-readable summary
 python3 scripts/dev.py list              # names only
+python3 scripts/dev.py doctor            # Python, bash, Docker, PyYAML
 ```
 
 PyYAML is optional. When it is installed, the launch guard also inspects the

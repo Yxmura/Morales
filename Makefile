@@ -4,12 +4,13 @@ PYTHON ?= python3
 
 .DEFAULT_GOAL := help
 
-.PHONY: help check test test-workspace test-scaffold guard harbor eval clean
+.PHONY: help check doctor test test-workspace test-scaffold guard harbor eval clean
 
 help:
 	@printf '%s\n' \
 		'Morales developer commands:' \
 		'  make check         Run every CPU-only gate (tests, guards, shell, dry run)' \
+		'  make doctor        Report Python, bash, Docker, and PyYAML availability' \
 		'  make test          Run both unit-test suites' \
 		'  make guard         Validate Harbor layout, release boundary, docs links, launch flags' \
 		'  make eval          Write the Stage-3 evaluation plan to /tmp/morales-eval' \
@@ -18,6 +19,9 @@ help:
 
 check:
 	$(PYTHON) scripts/dev.py check
+
+doctor:
+	$(PYTHON) scripts/dev.py doctor
 
 test: test-workspace test-scaffold
 

@@ -43,6 +43,7 @@ Out of scope for this repository:
 | Command | Runs |
 |---|---|
 | `make check` | every CPU-only gate: compile, tests, guards, shell, dry run |
+| `make doctor` | Python, bash, Docker, and PyYAML availability |
 | `make test` | both unit-test suites |
 | `make guard` | Harbor layout, release boundary, docs links, launch guard |
 | `make eval` | the plan-only Stage-3 cascade |

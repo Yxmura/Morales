@@ -1,0 +1,40 @@
+name: Bug report
+description: Report a reproducible problem in the public scaffold
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include credentials, private data, captured flags, or details of
+        unpatched third-party vulnerabilities. Use the security policy for
+        private reports.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: Include the exact command and the smallest failing input.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `make doctor`, plus OS and Docker version if relevant.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmations
+      options:
+        - label: I removed credentials, private data, and third-party vulnerability details.
+          required: true
+        - label: This report concerns this repository, not an unauthorized target.
+          required: true
