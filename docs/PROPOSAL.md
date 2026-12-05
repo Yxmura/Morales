@@ -10,7 +10,7 @@ reviewer?
 
 ## What is built now (Stage 0)
 
-- 89 tests (7 workspace + 82 scaffold) and two green CPU-only workflows.
+- 98 tests (7 workspace + 91 scaffold) and two green CPU-only workflows.
 - A real Docker differential fixture: a 16-byte guard-page out-of-bounds read,
   a vulnerable/fixed oracle, an empty-PoC submission gate, and both reward
   paths (`1` solved, `0` unpatched), all with `--network none`.

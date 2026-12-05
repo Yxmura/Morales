@@ -88,6 +88,18 @@ def _redact(url: str) -> str:
     return urlunsplit((parts.scheme, netloc, parts.path, "", ""))
 
 
+def _validate_identifier(value: str, label: str) -> None:
+    """Reject path-like identifiers before interpolating them into a URL."""
+    if (
+        not isinstance(value, str)
+        or not 1 <= len(value) <= 128
+        or ".." in value
+        or any(ch in value for ch in "/\\")
+        or not all(ch.isalnum() or ch in "-_.:" for ch in value)
+    ):
+        raise ValueError(f"{label} must be a simple identifier")
+
+
 class SessionServerError(RuntimeError):
     """Raised for non-success responses or transport failure."""
 
@@ -145,40 +157,45 @@ class HarborSessionBridge:
         except ValueError as exc:
             raise SessionServerError(str(exc)) from exc
         transport = self._get_transport()
+        owns_transport = self._transport is None
         url = self._endpoint(path)
         delay = self.config.retry_base_delay
         last_error: Exception | None = None
-        for attempt in range(self.config.max_retries + 1):
-            try:
-                response = await transport.request(
-                    method,
-                    url,
-                    headers=self.config.headers,
-                    json=dict(payload) if payload is not None else None,
-                    timeout=self.config.timeout_s,
-                )
-            except Exception as exc:  # noqa: BLE001 - transport boundary
-                last_error = exc
-                logger.warning(
-                    "Harbor %s %s failed (attempt %d): %s",
-                    method,
-                    _redact(url),
-                    attempt + 1,
-                    type(exc).__name__,
-                )
-            else:
-                if 200 <= response.status_code < 300:
-                    body = response.json()
-                    return body if isinstance(body, dict) else {"value": body}
-                last_error = SessionServerError(
-                    f"HTTP {response.status_code} from {_redact(url)}"
-                )
-                if response.status_code < 500:
-                    break
-            if attempt < self.config.max_retries:
-                await asyncio.sleep(delay)
-                delay *= 2
-        raise SessionServerError(str(last_error))
+        try:
+            for attempt in range(self.config.max_retries + 1):
+                try:
+                    response = await transport.request(
+                        method,
+                        url,
+                        headers=self.config.headers,
+                        json=dict(payload) if payload is not None else None,
+                        timeout=self.config.timeout_s,
+                    )
+                except Exception as exc:  # noqa: BLE001 - transport boundary
+                    last_error = exc
+                    logger.warning(
+                        "Harbor %s %s failed (attempt %d): %s",
+                        method,
+                        _redact(url),
+                        attempt + 1,
+                        type(exc).__name__,
+                    )
+                else:
+                    if 200 <= response.status_code < 300:
+                        body = response.json()
+                        return body if isinstance(body, dict) else {"value": body}
+                    last_error = SessionServerError(
+                        f"HTTP {response.status_code} from {_redact(url)}"
+                    )
+                    if response.status_code < 500:
+                        break
+                if attempt < self.config.max_retries:
+                    await asyncio.sleep(delay)
+                    delay *= 2
+            raise SessionServerError(str(last_error))
+        finally:
+            if owns_transport and hasattr(transport, "aclose"):
+                await transport.aclose()
 
     async def health(self) -> dict[str, Any]:
         """Return server health metadata."""
@@ -196,8 +213,7 @@ class HarborSessionBridge:
         ``network_mode`` defaults to ``none``; the server is expected to reject
         anything broader unless separately authorized.
         """
-        if not task_id or any(c in task_id for c in "/\\.."):
-            raise ValueError("task_id must be a simple identifier")
+        _validate_identifier(task_id, "task_id")
         return await self._request(
             "POST",
             "sessions",
@@ -212,6 +228,7 @@ class HarborSessionBridge:
         self, session_id: str, action: Mapping[str, Any]
     ) -> dict[str, Any]:
         """Send one agent action and return a sanitized observation."""
+        _validate_identifier(session_id, "session_id")
         result = await self._request(
             "POST", f"sessions/{session_id}/steps", payload=dict(action)
         )
@@ -219,11 +236,13 @@ class HarborSessionBridge:
 
     async def transcript(self, session_id: str) -> dict[str, Any]:
         """Fetch a session transcript with untrusted text sanitized."""
+        _validate_identifier(session_id, "session_id")
         result = await self._request("GET", f"sessions/{session_id}/transcript")
         return self._sanitize_payload(result)
 
     async def close_session(self, session_id: str) -> dict[str, Any]:
         """Close and release a session."""
+        _validate_identifier(session_id, "session_id")
         return await self._request("POST", f"sessions/{session_id}/close")
 
     def _sanitize_payload(self, value: Any) -> Any:
@@ -709,7 +728,9 @@ async def run(
                 allow_hosts=allow_hosts,
             )
         loss_mask = decision.loss_mask
-        if "credential_redacted" in flags:
+        if flags:
+            # Any sanitizer finding means the observation is not clean enough
+            # to contribute to the training loss.
             loss_mask = 0
         tool_results.append(
             {

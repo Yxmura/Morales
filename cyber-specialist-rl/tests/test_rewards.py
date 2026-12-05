@@ -115,6 +115,28 @@ class PostProcessTests(unittest.TestCase):
         self.assertTrue(math.isfinite(value))
         self.assertTrue(math.isclose(value, 0.91, abs_tol=1e-5))
 
+    def test_sdpo_metadata_feeds_reverse_kl(self) -> None:
+        samples = [
+            {
+                "group_index": "g",
+                "rollout_id": str(index),
+                "R_term": "honest_failure",
+                "y_gt": 0.0,
+                "p": 0.0,
+                "category": "vulnerable",
+                "response_length": 2,
+                "loss_mask": [1, 1],
+                "rollout_log_probs": [0.0, -1.0],
+                "metadata": {"sdpo_teacher_log_probs": [-0.2, -0.4]},
+            }
+            for index in range(8)
+        ]
+        _, advantages = pprs_brier_post_process(
+            [], samples=samples, config=RewardConfig(sdpo_kl_scale=2.0)
+        )
+        self.assertEqual(len(advantages), 8)
+        self.assertEqual(samples[0]["opd_reverse_kl"], [0.4, -1.2])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from my_cyber.rollout import (
+    ModelFreeSampler,
     RolloutConfig,
     SDPOHarborRolloutFn,
     SDPOSample,
@@ -54,6 +55,10 @@ class SpliceTests(unittest.TestCase):
         fn = SDPOHarborRolloutFn(RolloutConfig(max_new_tokens=1))
         with self.assertRaises(ValueError):
             run(fn([[1]], privileged_answer="secret"))
+
+    def test_model_free_sampler_respects_requested_length(self) -> None:
+        sampler = ModelFreeSampler(vocab_size=1000)
+        self.assertEqual(len(sampler([1, 2, 3], max_new_tokens=64, seed=0)), 64)
 
 
 class TrainContractTests(unittest.TestCase):
@@ -132,6 +137,25 @@ class TrainContractTests(unittest.TestCase):
         records = run(fn._call_train([sample], privileged_hint_provider=provider))
         self.assertEqual(records[0]["status"], "unchanged")
         self.assertIsNone(sample.teacher_log_probs)
+
+    def test_response_shorter_than_declared_length_is_not_spliced(self) -> None:
+        async def provider(group_index, prompt_ids):
+            return [7, 8]
+
+        transport = FakeTransport({"meta_info": {"input_token_logprobs": [0.0] * 5}})
+        fn = SDPOHarborRolloutFn(RolloutConfig(max_new_tokens=1))
+        sample = self.make_sample(tokens=[10], response_length=3)
+        records = run(
+            fn._call_train(
+                [sample],
+                privileged_hint_provider=provider,
+                transport=transport,
+            )
+        )
+        self.assertEqual(records[0]["status"], "unchanged")
+        self.assertEqual(records[0]["reason"], "response_tokens_shorter_than_length")
+        self.assertNotIn("sdpo_teacher_log_probs", sample.metadata)
+        self.assertEqual(transport.calls, [])
 
 
 if __name__ == "__main__":

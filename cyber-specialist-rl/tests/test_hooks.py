@@ -83,6 +83,95 @@ class HookTests(unittest.TestCase):
         report = asyncio.run(hook("/nonexistent/checkpoint", step=1))
         self.assertTrue(report.errors)
 
+    def test_nested_files_keep_relative_keys(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            checkpoint = Path(temporary) / "step-00020"
+            (checkpoint / "a").mkdir(parents=True)
+            (checkpoint / "b").mkdir()
+            (checkpoint / "a" / "x.bin").write_bytes(b"A")
+            (checkpoint / "b" / "x.bin").write_bytes(b"B")
+            client = FakeS3()
+            hook = RollingCheckpointHook(
+                S3UploadConfig(bucket="bucket", prefix="ckpt"),
+                client_factory=lambda: client,
+            )
+            report = asyncio.run(hook(checkpoint, step=20))
+            self.assertIn("ckpt/step-00020/a/x.bin", report.uploaded)
+            self.assertIn("ckpt/step-00020/b/x.bin", report.uploaded)
+            self.assertEqual(client.objects["ckpt/step-00020/a/x.bin"], b"A")
+            self.assertEqual(client.objects["ckpt/step-00020/b/x.bin"], b"B")
+
+    def test_retention_keeps_current_and_newest(self) -> None:
+        class TimedS3(FakeS3):
+            def __init__(self):
+                super().__init__()
+                self.prefixes = {
+                    "ckpt/step-1": "2026-12-01T00:00:00+00:00",
+                    "ckpt/step-2": "2026-12-02T00:00:00+00:00",
+                    "ckpt/step-3": "2026-12-03T00:00:00+00:00",
+                }
+
+            def list_objects_v2(self, Bucket, Prefix, Delimiter=None, ContinuationToken=None):
+                if Delimiter:
+                    return {
+                        "CommonPrefixes": [
+                            {"Prefix": p + "/", "LastModified": t}
+                            for p, t in self.prefixes.items()
+                            if p.startswith(Prefix)
+                        ],
+                        "IsTruncated": False,
+                    }
+                return super().list_objects_v2(Bucket, Prefix, Delimiter)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            checkpoint = Path(temporary) / "step-3"
+            checkpoint.mkdir()
+            (checkpoint / "weights.bin").write_bytes(b"new")
+            client = TimedS3()
+            client.objects["ckpt/step-1/a"] = b"1"
+            client.objects["ckpt/step-2/a"] = b"2"
+            hook = RollingCheckpointHook(
+                S3UploadConfig(bucket="bucket", prefix="ckpt", keep_last=2),
+                client_factory=lambda: client,
+            )
+            report = asyncio.run(hook(checkpoint, step=3))
+            self.assertEqual(report.deleted, ("ckpt/step-1/a",))
+            self.assertIn("ckpt/step-2/a", client.objects)
+            self.assertIn("ckpt/step-3/weights.bin", client.objects)
+
+    def test_partial_upload_does_not_prune(self) -> None:
+        class FlakyS3(FakeS3):
+            def upload_file(self, source, bucket, key):
+                if key.endswith("bad.bin"):
+                    raise RuntimeError("network down")
+                super().upload_file(source, bucket, key)
+
+            def list_objects_v2(self, Bucket, Prefix, Delimiter=None):
+                if Delimiter:
+                    return {
+                        "CommonPrefixes": [
+                            {"Prefix": "ckpt/old/", "LastModified": None}
+                        ]
+                    }
+                return super().list_objects_v2(Bucket, Prefix, Delimiter)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            checkpoint = Path(temporary) / "step-00030"
+            checkpoint.mkdir()
+            (checkpoint / "good.bin").write_bytes(b"good")
+            (checkpoint / "bad.bin").write_bytes(b"bad")
+            client = FlakyS3()
+            client.objects["ckpt/old/data"] = b"old"
+            hook = RollingCheckpointHook(
+                S3UploadConfig(bucket="bucket", prefix="ckpt", keep_last=1),
+                client_factory=lambda: client,
+            )
+            report = asyncio.run(hook(checkpoint, step=30))
+            self.assertTrue(report.errors)
+            self.assertIsNone(report.manifest_key)
+            self.assertEqual(report.deleted, ())
+            self.assertIn("ckpt/old/data", client.objects)
+
 
 if __name__ == "__main__":
     unittest.main()

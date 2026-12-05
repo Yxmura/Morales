@@ -254,10 +254,9 @@ class ModelFreeSampler:
     ) -> list[int]:
         if max_new_tokens <= 0:
             return []
-        digest = hashlib.sha256(
-            b"|".join(str(t).encode() for t in prompt_ids) + f"|{seed}".encode()
-        ).digest()
-        return [int(byte) % self.vocab_size for byte in digest[:max_new_tokens]]
+        material = b"|".join(str(t).encode() for t in prompt_ids) + f"|{seed}".encode()
+        digest = hashlib.shake_256(material).digest(max_new_tokens)
+        return [int(byte) % self.vocab_size for byte in digest]
 
 
 class SDPOHarborRolloutFn:
@@ -441,6 +440,8 @@ class SDPOHarborRolloutFn:
                         reason = "invalid_response_length"
                     elif tokens is None:
                         reason = "invalid_tokens"
+                    elif len(tokens) < length:
+                        reason = "response_tokens_shorter_than_length"
                     else:
                         metadata = getattr(sample, "metadata", None)
                         if not hasattr(metadata, "__setitem__"):

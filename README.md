@@ -160,7 +160,7 @@ fixtures and their CI checks. Run from the repository root:
 # Workspace tests: 7 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# Public scaffold: 82 tests covering every contract below.
+# Public scaffold: 91 tests covering every contract below.
 python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
 
 # Static contracts: Harbor layout, release boundary, launch traps.
@@ -208,7 +208,7 @@ Ran 7 tests in 0.007s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
-Ran 82 tests in 0.792s
+Ran 91 tests in 0.687s
 OK
 
 $ DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
@@ -291,7 +291,7 @@ reason: known out-of-bounds read is still present
 
 | Path | Contents |
 |---|---|
-| `cyber-specialist-rl/` | Public scaffold: configs, Miles hooks, harness, anti-cheat, evaluation runners, 82 tests |
+| `cyber-specialist-rl/` | Public scaffold: configs, Miles hooks, harness, anti-cheat, evaluation runners, 91 tests |
 | `harbor/tasks/offline-inventory/` | CPU-only Harbor task with a deterministic offline verifier |
 | `harbor/tasks/heap-oob-differential/` | Synthetic C task with guard-page patch verification and a real Docker differential check in CI |
 | `scripts/` | Harbor validator and public-artifact release guard |
@@ -310,7 +310,7 @@ for the component inventory and design notes.
 
 - **Stage 0 - local plumbing (present, under USD 1).** Two CPU-only Harbor
   tasks (inventory and the synthetic differential fixture), public scaffold,
-  launch guard, anti-cheat tools, 82 tests, green CI, and one hosted-API Harbor
+  launch guard, anti-cheat tools, 91 tests, green CI, and one hosted-API Harbor
   smoke receipt (`reward=1.0` on one task; not a benchmark). This is what the
   repository now contains.
 - **Stage 1 - focused RL pilot (planned).** Authorized 8x B300 run, 60

@@ -137,9 +137,14 @@ class RollingCheckpointHook:
             endpoint_url=self.config.endpoint_url,
         )
 
-    def _key(self, checkpoint: Path, name: str) -> str:
+    def _key(self, checkpoint: Path, relative: str) -> str:
         prefix = self.config.prefix.strip("/")
-        return f"{prefix}/{checkpoint.name}/{name}" if prefix else f"{checkpoint.name}/{name}"
+        relative = Path(relative).as_posix().lstrip("/")
+        return (
+            f"{prefix}/{checkpoint.name}/{relative}"
+            if prefix
+            else f"{checkpoint.name}/{relative}"
+        )
 
     async def __call__(
         self, checkpoint_path: str | Path, *, step: int | None = None, **_: Any
@@ -185,12 +190,13 @@ class RollingCheckpointHook:
             )
 
         for path in _iter_files(checkpoint):
+            relative = path.relative_to(checkpoint).as_posix()
             size = path.stat().st_size
             if size > self.config.max_file_bytes:
-                skipped.append(path.name)
+                skipped.append(relative)
                 continue
             digest = await asyncio.to_thread(_sha256, path)
-            key = self._key(checkpoint, path.name)
+            key = self._key(checkpoint, relative)
             try:
                 await asyncio.to_thread(
                     lambda p=path, k=key: _with_retries(
@@ -200,10 +206,10 @@ class RollingCheckpointHook:
                     )
                 )
             except Exception as exc:  # noqa: BLE001 - boundary of optional dep
-                errors.append(f"{path.name}: {exc}")
+                errors.append(f"{relative}: {exc}")
                 continue
             uploaded.append(key)
-            manifest["files"][path.name] = {"bytes": size, "sha256": digest, "key": key}
+            manifest["files"][relative] = {"bytes": size, "sha256": digest, "key": key}
 
         manifest_key = None
         if uploaded and not errors:
@@ -226,7 +232,13 @@ class RollingCheckpointHook:
                 errors.append(f"manifest: {exc}")
                 manifest_key = None
 
-        deleted = await asyncio.to_thread(self._prune, client) if uploaded else []
+        # Prune only after a complete upload and manifest. A partial upload must
+        # never remove the last known-good checkpoint.
+        deleted = (
+            await asyncio.to_thread(self._prune, client, checkpoint.name)
+            if manifest_key
+            else []
+        )
         return UploadReport(
             enabled=True,
             checkpoint=str(checkpoint),
@@ -237,29 +249,74 @@ class RollingCheckpointHook:
             errors=tuple(errors),
         )
 
-    def _prune(self, client: Any) -> list[str]:
-        """Keep only the newest ``keep_last`` checkpoint prefixes."""
+    def _prune(self, client: Any, current: str) -> list[str]:
+        """Keep the current checkpoint and the newest ``keep_last`` prefixes."""
         prefix = self.config.prefix.strip("/")
-        response = client.list_objects_v2(
-            Bucket=self.config.bucket, Prefix=f"{prefix}/" if prefix else "", Delimiter="/"
-        )
-        groups: list[tuple[datetime, str]] = []
-        for item in response.get("CommonPrefixes", []):
+        root = f"{prefix}/" if prefix else ""
+
+        def _list(*, delimiter: str | None = None) -> list[dict[str, Any]]:
+            entries: list[dict[str, Any]] = []
+            token: str | None = None
+            while True:
+                kwargs: dict[str, Any] = {
+                    "Bucket": self.config.bucket,
+                    "Prefix": root,
+                }
+                if delimiter is not None:
+                    kwargs["Delimiter"] = delimiter
+                if token is not None:
+                    kwargs["ContinuationToken"] = token
+                response = client.list_objects_v2(**kwargs)
+                key_name = "CommonPrefixes" if delimiter is not None else "Contents"
+                entries.extend(response.get(key_name, []))
+                token = response.get("NextContinuationToken")
+                if not response.get("IsTruncated") or not token:
+                    break
+            return entries
+
+        groups: list[tuple[str, str]] = []
+        for item in _list(delimiter="/"):
             name = item.get("Prefix", "").rstrip("/").rsplit("/", 1)[-1]
-            groups.append((item.get("LastModified") or datetime.min.replace(tzinfo=timezone.utc), name))
+            stamp = item.get("LastModified")
+            sort_stamp = stamp.isoformat() if hasattr(stamp, "isoformat") else str(stamp or "")
+            groups.append((sort_stamp, name))
         groups.sort(reverse=True)
+
+        ordered = [name for _, name in groups if name != current]
+        keep = {current}
+        keep.update(ordered[: max(0, self.config.keep_last - 1)])
+
+        def _keys_for(name: str) -> list[str]:
+            keys: list[str] = []
+            token: str | None = None
+            while True:
+                kwargs: dict[str, Any] = {
+                    "Bucket": self.config.bucket,
+                    "Prefix": f"{root}{name}/",
+                }
+                if token is not None:
+                    kwargs["ContinuationToken"] = token
+                response = client.list_objects_v2(**kwargs)
+                keys.extend(obj["Key"] for obj in response.get("Contents", []))
+                token = response.get("NextContinuationToken")
+                if not response.get("IsTruncated") or not token:
+                    break
+            return keys
+
         deleted: list[str] = []
-        for _, name in groups[self.config.keep_last :]:
-            listing = client.list_objects_v2(
-                Bucket=self.config.bucket, Prefix=f"{prefix}/{name}/" if prefix else f"{name}/"
-            )
-            keys = [obj["Key"] for obj in listing.get("Contents", [])]
-            if keys:
+        for _, name in groups:
+            if name in keep:
+                continue
+            keys = _keys_for(name)
+            for start in range(0, len(keys), 1000):
+                batch = keys[start : start + 1000]
+                if not batch:
+                    continue
                 client.delete_objects(
                     Bucket=self.config.bucket,
-                    Delete={"Objects": [{"Key": k} for k in keys], "Quiet": True},
+                    Delete={"Objects": [{"Key": k} for k in batch], "Quiet": True},
                 )
-                deleted.extend(keys)
+                deleted.extend(batch)
         return deleted
 
 

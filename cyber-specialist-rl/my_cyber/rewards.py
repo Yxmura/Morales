@@ -602,12 +602,29 @@ def _is_zero_of_eight_group(items: Sequence[Any], category: str) -> bool:
     return not any(math.isclose(_coerce_r_term(item), 1.0) for item in items)
 
 
+def _teacher_log_probs(item: Any) -> Any:
+    """Return teacher log-probs, including the rollout's metadata carrier.
+
+    ``SDPOHarborRolloutFn._call_train`` deliberately keeps the public
+    ``teacher_log_probs`` field empty and stores the spliced server values
+    under ``metadata["sdpo_teacher_log_probs"]``. Reading both locations keeps
+    the OPD diagnostic connected without exposing a separate public field.
+    """
+    value = _get(item, "teacher_log_probs")
+    if value is not None:
+        return value
+    metadata = _get(item, "metadata")
+    if isinstance(metadata, Mapping):
+        return metadata.get("sdpo_teacher_log_probs")
+    return None
+
+
 def _is_sdpo(items: Sequence[Any]) -> bool:
     """True when any record carries an explicit or implicit SDPO signal."""
     for item in items:
         if _get(item, "sdpo") is not None and bool(_get(item, "sdpo")):
             return True
-        if _get(item, "teacher_log_probs") is not None:
+        if _teacher_log_probs(item) is not None:
             return True
         if _get(item, "rollout_log_probs") is not None:
             return True
@@ -617,8 +634,11 @@ def _is_sdpo(items: Sequence[Any]) -> bool:
 def _response_length(item: Any) -> int:
     raw = _get(item, "response_length")
     if raw is None:
-        for name in ("loss_mask", "rollout_log_probs", "teacher_log_probs"):
-            value = _get(item, name)
+        for value in (
+            _get(item, "loss_mask"),
+            _get(item, "rollout_log_probs"),
+            _teacher_log_probs(item),
+        ):
             if value is not None:
                 return len(value)
         return 0
@@ -679,7 +699,7 @@ def _full_post_process(
             if sdpo_eligible:
                 diagnostic = build_opd_reverse_kl(
                     _get(item, "rollout_log_probs"),
-                    _get(item, "teacher_log_probs"),
+                    _teacher_log_probs(item),
                     _get(item, "loss_mask"),
                     length,
                     _cfg_value(cfg, "sdpo_kl_scale", 0.0),
