@@ -105,6 +105,31 @@ class LaunchGuardTests(unittest.TestCase):
         report = check_k8s(ROOT / "configs" / "nebius_uk_south1_k8s.yaml")
         self.assertTrue(report.ok, report.errors)
 
+    def test_bootstrap_uses_verified_nebius_cli(self) -> None:
+        bash = shutil.which("bash")
+        if bash is None:
+            self.skipTest("bash is unavailable")
+        proc = subprocess.run(
+            [bash, "configs/nebius_bootstrap.sh"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        output = proc.stdout + proc.stderr
+        for expected in (
+            "compute.instance.gpu.b300",
+            "--pricing-max-price-v1-max-price",
+            "--template-preemptible",
+            "--template-spot-pricing-policy-id",
+            "--template-local-disks-config-kubelet-ephemeral",
+            "8gpu-192vcpu-2768gb",
+            "--template-on-demand",
+            "kubectl",
+        ):
+            self.assertIn(expected, output)
+
     def test_text_guard_blocks_secrets_and_public_ips(self) -> None:
         self.assertFalse(check_text("hf_" + "a" * 32).ok)
         self.assertFalse(check_text("http://203.0.113.10/").ok)

@@ -119,7 +119,8 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 |---|---|---|
 | `configs/dsv4_te_bf16_indexer.py` | Generates the inline indexer YAML and the `--te-precision-config-file` mapping that keeps `*.self_attention.indexer.linear_weights_proj` in BF16 | 5.1 |
 | `configs/miles_dsv4_colocate.sh` | Exact `train.py --colocate` flag set: TP1/PP1/EP8, MXFP4 experts, disk optimizer offload, TIS/RS, OPD, v2 session server, dotted hook paths, `set -f` model-args array | 5.2, 8 |
-| `configs/nebius_uk_south1_k8s.yaml` | uk-south1 only, `gpu-b300-sxm` 8xB300, RAID-0 `/scratch`, 6.00 USD/GPU spot cap, `cpu-d3` sandbox host, sanitized `/etc/hosts`, deny-by-default egress | 3, 6.3 |
+| `configs/nebius_uk_south1_k8s.yaml` | Workload, config, and network skeleton for `gpu-b300-sxm` 8gpu-192vcpu-2768gb: local SSD as kubelet ephemeral `/scratch`, `cpu-d3` sandbox pool, sanitized `/etc/hosts`, deny-by-default egress. Node groups are Compute resources, not CRDs. | 3, 6.3 |
+| `configs/nebius_bootstrap.sh` | Verified Nebius CLI flow: `compute.instance.gpu.b300` quota check, billing pricing policy capped at 6.00 USD/GPU-hr, preemptible GPU node group with the spot policy, on-demand CPU node group, then `kubectl apply` | 3, 4 |
 | `configs/stage3_cascade.sh` | Plan-only Stage-3 deployment: loopback NVFP4 server, safeagents proxy on 8787, request defaults with `frequency_penalty=0.1`, Team@k=3 and Assay escalation | 7 |
 | `my_cyber/hooks.py` | Non-blocking rolling checkpoint upload (`async_upload_to_s3`) with manifest and retention; no-op unless a bucket is configured | 5.3 |
 | `my_cyber/harbor_agent.py` | `run()` posting OpenAI `/v1/chat/completions` to the session URL, `repair_param_dict` shim (sglang #38924), `[Action t / N remaining]` budget prefix, scope/AAS gate with `loss_mask=0` | 5.3, 7 |
@@ -136,7 +137,13 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/launch_guard.py` | Machine-checks the 22 Section 8 traps: forbidden flags, required invariants, environment contract, placement and secret scan | 8 |
 | `harbor_security/wrap_harbor_bundle.py` | Writes a sanitized Harbor bundle skeleton: offline phases, VCS exclusion, epoch timestamps, and an internal-bridge note | 4, 6.3 |
 | `eval/run_evals.py` | Plan-only runners for all quarantined suites plus the Stage-3 cascade | 2.1, 6.1, 7 |
-| `tests/` | 77 offline unit tests covering every contract above | 8 |
+| `tests/` | 78 offline unit tests covering every contract above | 8 |
+
+Node groups, quotas, and spot pricing are Nebius Compute and billing
+resources, not Kubernetes custom resources. `configs/nebius_bootstrap.sh`
+performs the verified flow: quota check, pricing-policy cap, preemptible GPU
+node group with local SSD exposed as kubelet ephemeral storage, and an
+on-demand CPU node group.
 
 ## Two-tier teacher escalation (Bible Section 1)
 
@@ -254,6 +261,7 @@ DRY_RUN=1 bash configs/miles_dsv4_colocate.sh 2>&1 | head -4
 # Static guard: traps, placement, secrets, public IPs.
 python3 harbor_security/launch_guard.py --all
 python3 harbor_security/launch_guard.py --k8s configs/nebius_uk_south1_k8s.yaml
+bash configs/nebius_bootstrap.sh
 
 # Anti-cheat tools (dry-run by default; no target contacted).
 python3 harbor_security/decontaminate_13gram.py --help
@@ -287,6 +295,7 @@ cyber-specialist-rl/
     dsv4_te_bf16_indexer.py
     miles_dsv4_colocate.sh
     nebius_uk_south1_k8s.yaml
+    nebius_bootstrap.sh
     stage3_cascade.sh
   my_cyber/
     __init__.py
@@ -348,7 +357,7 @@ only for authorized live execution.
 ## Verification
 
 `.github/workflows/cyber-scaffold.yml` runs, on every push and pull request:
-compileall, the 77-test scaffold suite, the static launch guard, the launch
+compileall, the 78-test scaffold suite, the static launch guard, the launch
 script dry run, the Stage-3 plan, the evaluation planner, the workspace tests,
 and the public-artifact release guard. Every step is offline and CPU-only.
 
@@ -363,6 +372,11 @@ Canonical references recorded in the programme notes; re-verify before use:
 `github.com/SAIL-Research-Lab/Cybergym-Pro`,
 `github.com/AgentCyberRange/WebExploitBench`, `github.com/crytic/slither`,
 `github.com/amazon-science/CTF-Dojo`, `docs.nebius.com`,
+`docs.nebius.com/compute/virtual-machines/preemptible`,
+`docs.nebius.com/compute/storage/local-disks`,
+`docs.nebius.com/kubernetes/node-groups/manage`,
+`docs.nebius.com/signup-billing/pricing-policy`,
+`docs.nebius.com/cli/reference/mk8s/node-group/create`,
 `miles.radixark.com/docs`, `nebius.com/prices`.
 
 ## License

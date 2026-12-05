@@ -460,6 +460,22 @@ def check_k8s(path: str | Path) -> GuardReport:
     require("oob.internal:8888" in text, "OOB callback receiver must be declared")
     require("hostNetwork: true" not in text, "hostNetwork must never be enabled")
     require("privileged: true" not in text, "privileged containers are forbidden")
+    require(
+        "compute.instance.gpu.b300" in text,
+        "the B300 quota ID must be documented (defaults to 0)",
+    )
+    require(
+        "--template-spot-pricing-policy-id" in text,
+        "preemptible nodes must reference a billing pricing policy",
+    )
+    require(
+        "--template-local-disks-config-kubelet-ephemeral" in text,
+        "local SSD must be exposed through the node-group template",
+    )
+    require(
+        "kind: SpotPricingPolicy" not in text,
+        "pricing policies and node groups are not Kubernetes CRDs",
+    )
 
     documents = _k8s_documents(text)
     if documents:

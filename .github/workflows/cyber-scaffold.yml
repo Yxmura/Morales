@@ -51,6 +51,7 @@ jobs:
         working-directory: cyber-specialist-rl
         run: |
           bash -n configs/miles_dsv4_colocate.sh
+          bash -n configs/nebius_bootstrap.sh
           bash -n configs/stage3_cascade.sh
           bash -n harbor_security/scrub_git_and_mount.sh
 
