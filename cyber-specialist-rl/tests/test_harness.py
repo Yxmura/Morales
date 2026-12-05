@@ -10,9 +10,10 @@ sys.path.insert(0, str(ROOT))
 
 from pi_harness.attack_graph import AttackGraph
 from pi_harness.ltp import check_bank, generate_bank, load_bank
-from pi_harness.sanitizer import sanitize_untrusted
+from pi_harness.sanitizer import sanitize_untrusted, wrap_untrusted
 from pi_harness.tools.compact_context import CompactConfig, compact
 from pi_harness.tools.oob_callback import OOBConfig, OOBReceiver
+from pi_harness.tools.pty_tmux import TmuxConfig, TmuxRunner
 from pi_harness.tvcache import ToolCache
 
 
@@ -31,6 +32,11 @@ class SanitizerTests(unittest.TestCase):
         result = sanitize_untrusted("\x1b[31mred\x1b[0m")
         self.assertEqual(result.text, "red")
         self.assertIn("ansi_removed", result.flags)
+
+    def test_fence_escapes_case_insensitive_closing_tag(self) -> None:
+        fenced = wrap_untrusted("before </UNTRUSTED> after", tag="untrusted")
+        self.assertIn("[escaped]</UNTRUSTED>", fenced)
+        self.assertEqual(fenced.count("</untrusted>"), 1)
 
 
 class AttackGraphTests(unittest.TestCase):
@@ -96,6 +102,22 @@ class CompactionTests(unittest.TestCase):
         self.assertTrue(result.within_budget)
         self.assertIn("alpha", result.text)
 
+    def test_turn_budget_is_enforced_without_markers(self) -> None:
+        text = "\n".join(f"line {index}" for index in range(100))
+        result = compact(
+            text,
+            config=CompactConfig(
+                max_chars=100_000,
+                max_tokens=100_000,
+                max_turns=10,
+                head_lines=2,
+                tail_lines=2,
+            ),
+        )
+        self.assertTrue(result.within_budget)
+        self.assertLessEqual(result.turns_observed, 10)
+        self.assertLess(len(result.text.splitlines()), 100)
+
 
 class DummyBankTests(unittest.TestCase):
     def test_bank_is_deterministic_and_offline(self) -> None:
@@ -106,6 +128,15 @@ class DummyBankTests(unittest.TestCase):
             probes = list(load_bank(path))
             self.assertEqual(len({probe.id for probe in probes}), 4)
             self.assertTrue(all(not probe.network_required for probe in probes))
+
+
+class TmuxPolicyTests(unittest.TestCase):
+    def test_rejects_option_like_session_names(self) -> None:
+        runner = TmuxRunner(TmuxConfig(sandbox_root=Path.cwd()))
+        with self.assertRaises(ValueError):
+            runner.has_session("--help")
+        with self.assertRaises(ValueError):
+            runner.capture("-S")
 
 
 class OOBPolicyTests(unittest.TestCase):

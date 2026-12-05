@@ -53,6 +53,16 @@ class TmuxRunner:
     def _base(self) -> list[str]:
         return [self._require_tmux(), "-L", self.config.socket]
 
+    @staticmethod
+    def _session_name(name: str) -> str:
+        if (
+            not isinstance(name, str)
+            or not name
+            or not name.replace("-", "_").isalnum()
+        ):
+            raise ValueError("session name must be a simple identifier")
+        return name
+
     def _clean_env(self, extra: Mapping[str, str] | None = None) -> dict[str, str]:
         env = {k: os.environ[k] for k in self.config.env_allowlist if k in os.environ}
         if extra:
@@ -85,8 +95,7 @@ class TmuxRunner:
 
     def new_session(self, name: str, cwd: str | Path = ".") -> str:
         """Create a detached session rooted at a sandbox-relative directory."""
-        if not name or not name.replace("-", "_").isalnum():
-            raise ValueError("session name must be a simple identifier")
+        name = self._session_name(name)
         directory = self.resolve(cwd)
         if not directory.is_dir():
             raise ValueError(f"not a directory: {directory}")
@@ -98,6 +107,7 @@ class TmuxRunner:
         return name
 
     def has_session(self, name: str) -> bool:
+        name = self._session_name(name)
         result = self._run(self._base() + ["has-session", "-t", name])
         return result.returncode == 0
 
@@ -105,6 +115,7 @@ class TmuxRunner:
         """Send an argv to a session; each binary must be allowlisted."""
         if not argv:
             raise ValueError("empty command")
+        session = self._session_name(session)
         binary = Path(argv[0]).name
         if binary not in self.config.allowed_binaries:
             raise ValueError(f"binary not allowlisted: {binary}")
@@ -116,6 +127,7 @@ class TmuxRunner:
             raise RuntimeError(result.stderr.strip() or "tmux send-keys failed")
 
     def capture(self, session: str, *, lines: int = 200) -> str:
+        session = self._session_name(session)
         result = self._run(
             self._base() + ["capture-pane", "-p", "-S", f"-{max(1, lines)}", "-t", session]
         )
@@ -124,6 +136,7 @@ class TmuxRunner:
         return result.stdout
 
     def kill_session(self, session: str) -> None:
+        session = self._session_name(session)
         self._run(self._base() + ["kill-session", "-t", session])
 
     def run_once(self, argv: Sequence[str], *, cwd: str | Path = ".") -> subprocess.CompletedProcess[str]:

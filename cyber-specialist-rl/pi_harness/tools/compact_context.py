@@ -41,6 +41,7 @@ _TURN_MARKER = re.compile(
     r"(?i)^\s*(?:\[?turn\s*\d*\]?\s*[:>|]?|<\|\s*(?:user|assistant|system)\s*\|>"
     r"|(?:user|assistant|system|tool|human|ai)\s*[>:-])"
 )
+_OMISSION_MARKER = re.compile(r"^\s*\.\.\. \[\d+ lines omitted\] \.\.\.\s*$")
 _DEFAULT_KEYWORDS: tuple[str, ...] = (
     "error", "fail", "exception", "traceback", "denied", "refused", "timeout",
     "warning", "critical", "assert", "mismatch", "found", "result", "status",
@@ -129,7 +130,13 @@ def _dedupe(lines: Sequence[str]) -> tuple[list[str], int]:
 def _count_turns(lines: Sequence[str]) -> int:
     """Count explicit turn markers, falling back to non-empty line count."""
     marked = sum(1 for line in lines if _TURN_MARKER.search(line))
-    return marked if marked else sum(1 for line in lines if line.strip())
+    if marked:
+        return marked
+    return sum(
+        1
+        for line in lines
+        if line.strip() and not _OMISSION_MARKER.match(line)
+    )
 
 
 def _line_score(line: str, keywords: Sequence[str]) -> int:
@@ -180,18 +187,26 @@ def compact(text: str, *, config: CompactConfig | None = None) -> CompactResult:
 
     scores = [_line_score(line, cfg.score_keywords) for line in middle]
     is_turn = [bool(_TURN_MARKER.search(line)) for line in middle]
+    marked_mode = any(_TURN_MARKER.search(line) for line in lines)
     priority = sorted(range(len(middle)), key=lambda i: (-scores[i], i))
 
     selected = set(range(len(middle)))
 
     # Turn budget: discard the lowest-priority turn-bearing middle lines first.
+    # Without explicit markers, `_count_turns` falls back to non-empty lines, so
+    # any middle line can be dropped to satisfy the same budget.
     reserved_turns = _count_turns(head) + _count_turns(tail)
-    excess_turns = sum(1 for flag in is_turn if flag) + reserved_turns - cfg.max_turns
+    current_turns = (
+        sum(1 for flag in is_turn if flag) + reserved_turns
+        if marked_mode
+        else _count_turns(lines)
+    )
+    excess_turns = current_turns - cfg.max_turns
     if excess_turns > 0:
         for index in reversed(priority):
             if excess_turns <= 0:
                 break
-            if is_turn[index] and index in selected:
+            if index in selected and (is_turn[index] or not marked_mode):
                 selected.discard(index)
                 excess_turns -= 1
 

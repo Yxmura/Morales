@@ -145,7 +145,8 @@ def wrap_untrusted(text: str, *, tag: str = "untrusted", policy: SanitizationPol
         raise ValueError("tag must be a simple identifier")
     clean = sanitize_untrusted(text, policy=policy).text
     closed = f"</{tag}>"
-    clean = clean.replace(closed, f"[escaped]{closed}")
+    closing = re.compile(rf"</\s*{re.escape(tag)}\s*>", re.IGNORECASE)
+    clean = closing.sub(lambda match: f"[escaped]{match.group(0)}", clean)
     return f"<{tag}>\n{clean}\n{closed}"
 
 
