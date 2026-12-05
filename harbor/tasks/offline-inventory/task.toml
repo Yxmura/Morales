@@ -1,0 +1,38 @@
+schema_version = "1.4"
+
+[task]
+name = "morales/offline-inventory"
+description = "Create a sorted inventory from a synthetic local CSV file."
+authors = []
+keywords = ["offline", "inventory"]
+
+[metadata]
+difficulty = "easy"
+category = "programming"
+tags = ["smoke-test", "synthetic-data"]
+
+[verifier]
+timeout_sec = 60.0
+network_mode = "no-network"
+environment_mode = "separate"
+user = "root"
+
+[verifier.environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 4096
+gpus = 0
+
+[agent]
+timeout_sec = 300.0
+network_mode = "no-network"
+user = "10001"
+
+[environment]
+build_timeout_sec = 600.0
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 4096
+gpus = 0

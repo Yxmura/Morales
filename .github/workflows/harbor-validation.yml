@@ -1,0 +1,41 @@
+name: Harbor task validation
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/harbor-validation.yml"
+      - ".gitignore"
+      - "docs/public-release-policy.md"
+      - "harbor/tasks/**"
+      - "scripts/check_public_artifacts.py"
+      - "scripts/validate_harbor_tasks.py"
+      - "tests/test_public_artifact_check.py"
+      - "tests/test_validate_harbor_tasks.py"
+  push:
+    paths:
+      - ".github/workflows/harbor-validation.yml"
+      - ".gitignore"
+      - "docs/public-release-policy.md"
+      - "harbor/tasks/**"
+      - "scripts/check_public_artifacts.py"
+      - "scripts/validate_harbor_tasks.py"
+      - "tests/test_public_artifact_check.py"
+      - "tests/test_validate_harbor_tasks.py"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run validator tests
+        run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Validate Harbor tasks
+        run: python scripts/validate_harbor_tasks.py harbor/tasks
+      - name: Check public artifact paths
+        run: python scripts/check_public_artifacts.py

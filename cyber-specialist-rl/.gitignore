@@ -1,0 +1,74 @@
+# Defense in depth: sensitive artifacts must never be staged.
+# Review the full diff too; .gitignore does not untrack tracked files.
+
+# Credentials, tokens, live endpoints
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+known_hosts
+*token*
+*secret*
+!**/token_budget.py
+
+# Model weights and checkpoints
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.distcp
+*.onnx
+/weights/
+/checkpoints/
+/torch_dist/
+/models/
+/runs/
+/outputs/
+
+# Private data, traces, tuned heuristics
+*.jsonl
+train_*.jsonl
+eval_holdout.jsonl
+/datasets/
+/private_data/
+/training_data/
+/traces/
+/rollouts/
+/artifacts/
+/data/
+*_tuned.json
+*_weights.json
+reward_weights.*
+brier_tau.*
+failure_clusters/*
+evolved_prompts/*
+
+# Benchmark flags, solutions, captured evidence
+flags.txt
+flags.csv
+*solved*.json
+*solution*.json
+*writeup*
+*exploit*
+*poc*
+!harbor_security/preflight_and_fuzz.py
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,45 @@
+# Local credentials and environment configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local data and research artifacts
+/data/
+/datasets/
+/artifacts/
+/outputs/
+/runs/
+/checkpoints/
+/models/
+/weights/
+/private_data/
+/training_data/
+/traces/
+/rollouts/
+/torch_dist/
+wandb/
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.ckpt
+*.distcp
+*.trajectory.jsonl
+train_*.jsonl
+eval_holdout.jsonl
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Editor and operating-system files
+.DS_Store
+.idea/
+.vscode/

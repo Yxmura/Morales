@@ -1,0 +1,447 @@
+# Nebius managed Kubernetes skeleton — PUBLIC TIER ONLY.
+#
+# Source: "Complete Master Execution Bible v15.0", Sections 3, 4, 5, 6.
+#   Section 3 — single-region placement (uk-south1) and spot bid ceiling.
+#   Section 4 — capacity/launch profile (gpu-b300-sxm, TP/PP/EP, 24K context).
+#   Section 5 — sandbox isolation, OOB callback, secret and hosts-file boundary.
+#   Section 6 — K8s object wiring (namespace, SA, workloads, default-deny).
+#
+# SANITIZED: no real IPs, buckets, image references, account IDs, cluster
+# endpoints, tokens, or credentials occur in this file. Replace EVERY
+# <PLACEHOLDER> at deploy time from a private values file / Secrets store and
+# never commit the rendered output. Nothing here starts training or a sandbox
+# by default: workloads are documentation-first skeletons with dry-run defaults.
+#
+# Caveat: `SpotPricingPolicy` below is an illustrative CRD skeleton, not a
+# verified Nebius API object. Confirm the provider's actual spot-pricing
+# mechanism before applying; the bid cap of 6.00 USD/GPU-hr is the invariant.
+---
+# Bible 6: dedicated namespace; every policy and workload is scoped to it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cyber-rl
+  labels:
+    purpose: research
+    network-policy: default-deny
+    bible-section: "6"
+---
+# Bible 5/6: workload identity is deliberately tokenless. Nothing in a pod
+# needs the Kubernetes API, so the projected service-account token is disabled
+# both on the ServiceAccount and on every pod spec below.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rollout-worker
+  namespace: cyber-rl
+  labels:
+    bible-section: "6"
+automountServiceAccountToken: false
+---
+# Bible 3/4/5: non-secret configuration only.
+#
+# HARD RULE — NO SECRETS IN POD ENV. Do NOT add HF_TOKEN, WANDB_API_KEY,
+# WANDB_*, *_API_KEY, AWS_*, S3 credentials, SSH keys, or model dataset paths
+# to `env`, `envFrom`, or any pod annotation. All such values are delivered at
+# runtime by an EXTERNAL Secrets/CSI provider (e.g. a SecretProviderClass using
+# driver `secrets-store.csi.k8s.io`, or External Secrets Operator). That
+# provider is intentionally not instantiated here: no provider name, vault
+# path, role ARN, or secret key is committed in the public tier.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rollout-config
+  namespace: cyber-rl
+  labels:
+    bible-section: "3,4,5"
+data:
+  # Bible 3: uk-south1 is the ONLY region. eu-west2 is explicitly excluded —
+  # spot there spikes to $14.40/GPU-hr, above the $6.00/GPU-hr cap. No
+  # cross-region fallback is permitted by policy.
+  REGION: "uk-south1"
+  SECONDARY_REGION: "none"
+  EXCLUDED_REGION_NOTE: "eu-west2 spot observed at $14.40/GPU-hr; never scheduled"
+  SPOT_MAX_BID_USD_PER_GPU_HR: "6.00"
+
+  # Bible 4/6: node pools. GPU pool runs the colocated rollout; cpu-d3 is the
+  # isolated sandbox host pool in the SAME uk-south1 VPC.
+  GPU_NODE_POOL: "gpu-b300-sxm"
+  CPU_NODE_POOL: "cpu-d3"
+
+  # Bible 4/5: internal-only callbacks. Every value here is a placeholder
+  # resolved from the private values file; no routable address is committed.
+  AGENT_SERVER_URL: "http://<CPU_D3_INTERNAL_IP>:11000"
+  SESSION_SERVER_URL: "http://<CPU_D3_INTERNAL_IP>:30000"
+  OOB_CALLBACK_URL: "http://oob.internal:8888"
+  S3_BUCKET: "<PRIVATE_S3_BUCKET>"
+  S3_PREFIX: "<PRIVATE_S3_PREFIX>"
+
+  # Bible 4: launch profile consumed by configs/miles_dsv4_colocate.sh (5.2).
+  # Exact parallelism: TP=1, PP=1, EP=8. Optimizer state is streamed, not
+  # saved (`--no-save-optim --no-load-optim`) to stay inside the scratch budget.
+  # 24576-token (24K) sequence length is chosen to preserve HBM headroom on
+  # the 2160 GB HBM3e pool; do not raise it without re-checking KV-cache budget.
+  PARALLELISM: "TP=1 PP=1 EP=8"
+  TMPDIR: "/scratch/tmp"
+  MAX_SEQ_LEN: "24576"
+  HBM_HEADROOM_NOTE: "24K tokens retained for HBM headroom; --no-save-optim --no-load-optim"
+  HBM3E_GB: "2160"
+  SCRATCH_MOUNT: "/scratch"
+  OFFLINE: "true"
+
+  # Bible 5: node-pool-level local disk layout, applied via the Nebius
+  # node-pool API/CLI (not a Kubernetes CRD). The pod below only CONSUMES the
+  # resulting /scratch mount; it never formats or mounts devices itself.
+  GPU_LOCAL_DISKS: |
+    local_disks:
+      - class: nvme
+        count: 6
+        capacity_each: 3.84TB
+        raid: "0"              # software RAID-0 -> /scratch
+        mount_path: /scratch
+        tmpdir: /scratch/tmp   # TMPDIR for the colocated trainer
+
+  # Bible 5: sandbox contract. `docker network create --internal` is for
+  # multi-container bridges only; single containers always get --network=none.
+  # No internet egress, and 169.254.169.254 (inside the documented
+  # 169.254.0.0/16 link-local block) is unreachable.
+  SANDBOX_ISOLATION: |
+    single_container: docker run --rm --network=none --pids-limit=256 --memory=2g <PRIVATE_SANDBOX_IMAGE>:<TAG> <CMD>
+    multi_container: docker network create --internal <PRIVATE_BRIDGE_NAME>
+    oob_callback_receiver: http://oob.internal:8888
+    agent_uid: 10001            # unprivileged; never root
+    deny: internet egress; 169.254.169.254 / 169.254.0.0/16 link-local metadata
+    dind: disabled by default — see the commented DinD sidecar below
+
+  # Bible 5: safe defaults. Overrides come only from a private overlay.
+  SANDBOX_DRY_RUN: "1"
+  DIND_ENABLED: "0"
+  CACHE_DIR: "/scratch/cache"
+  CHECKPOINT_DIR: "/scratch/checkpoints"
+---
+# Bible 5/6: sanitized /etc/hosts. Kubernetes normally generates this file;
+# mounting a ConfigMap at /etc/hosts with subPath replaces it with a minimal
+# allowlist. Only loopback and the OOB alias are present. The alias resolves to
+# loopback by default; if the receiver is a separate service, render
+# oob.internal -> <OOB_RECEIVER_INTERNAL_IP> in the private values overlay.
+# No other hostname or address may be added here, and hostNetwork is false
+# on every pod below.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sanitized-hosts
+  namespace: cyber-rl
+  labels:
+    bible-section: "5"
+data:
+  hosts: |
+    127.0.0.1 localhost
+    ::1 localhost ip6-localhost ip6-loopback
+    127.0.0.1 oob.internal
+---
+# Bible 3: SPOT BID CEILING — 6.00 USD/GPU-hr, uk-south1 only.
+# SKELETON / NOT A VERIFIED NEBIUS CRD. This documents the required policy;
+# translate it to the provider's actual spot API before use. The essential
+# guarantees are: cap = $6.00/GPU-hr, region pinned to uk-south1, and NO
+# fallback to on-demand pricing or to eu-west2 when the market exceeds the cap.
+apiVersion: nebius.com/v1alpha1
+kind: SpotPricingPolicy
+metadata:
+  name: gpu-b300-sxm-spot-cap
+  namespace: cyber-rl
+  labels:
+    bible-section: "3"
+spec:
+  region: uk-south1
+  appliesToNodePools:
+    - gpu-b300-sxm
+  currency: USD
+  maxBidPerGpuHour: "6.00"
+  whenBidExceeded: do-not-schedule
+  fallbackRegion: none
+  forbiddenRegions:
+    - eu-west2   # spot spikes to $14.40/GPU-hr
+---
+# Bible 4/6: GPU rollout pool. One 8-GPU node: 192 vCPU, 2768 GiB RAM,
+# 2160 GB HBM3e, 6 x 3.84 TB local NVMe in RAID-0 at /scratch via local_disks.
+# StatefulSet gives a stable identity for the single colocated trainer.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rollout-gpu
+  namespace: cyber-rl
+  labels:
+    bible-section: "4,6"
+spec:
+  serviceName: rollout-gpu
+  replicas: 1
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: rollout-gpu
+  template:
+    metadata:
+      labels:
+        app: rollout-gpu
+      annotations:
+        cyber-specialist-rl/bible-sections: "4,5,6"
+        cyber-specialist-rl/parallelism: "TP=1 PP=1 EP=8"
+        cyber-specialist-rl/hbm3e-gb: "2160"
+        cyber-specialist-rl/scratch: "6x3.84TB NVMe RAID-0 at /scratch"
+    spec:
+      serviceAccountName: rollout-worker
+      automountServiceAccountToken: false
+      hostNetwork: false
+      nodeSelector:
+        nebius.com/node-group: gpu-b300-sxm
+        topology.kubernetes.io/region: uk-south1
+      tolerations:
+        - key: "nebius.com/dedicated"
+          operator: "Exists"
+          effect: "NoSchedule"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Non-privileged: the RAID-0 array and /scratch are provisioned by the
+        # node pool's local_disks config (Bible 5), never by the pod. This only
+        # verifies the mount and creates the TMPDIR below it.
+        - name: ensure-scratch-tmp
+          image: "<PRIVATE_INIT_IMAGE>:<TAG>"
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-ec"]
+          args:
+            - |
+              set -eu
+              test -d /scratch || { echo "/scratch not provisioned by local_disks" >&2; exit 1; }
+              mkdir -p /scratch/tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: scratch
+              mountPath: /scratch
+      containers:
+        - name: rollout-worker
+          image: "<PRIVATE_WORKER_IMAGE>:<TAG>"
+          imagePullPolicy: IfNotPresent
+          # The real entrypoint is configs/miles_dsv4_colocate.sh (Bible 5.2),
+          # baked into the private image: TP=1/PP=1/EP=8, --no-save-optim,
+          # --no-load-optim, 24K sequence, TMPDIR=/scratch/tmp. This public
+          # skeleton intentionally only prints the contract and idles.
+          command: ["bash", "-lc"]
+          args:
+            - |
+              set -eu
+              echo "GPU contract (Bible 4/6): TP=1 PP=1 EP=8; 8 GPUs; 2160 GB HBM3e"
+              echo "24K context preserves HBM headroom; --no-save-optim --no-load-optim"
+              echo "TMPDIR=$TMPDIR; scratch=/scratch (6x3.84TB NVMe RAID-0)"
+              echo "No HF_TOKEN / WANDB keys / API keys in env; external CSI only"
+              exec sleep infinity
+          # NO `env` entries with credentials. configMapRef carries non-secret
+          # values only. Secrets are mounted by an external CSI provider in the
+          # private overlay; none are referenced here.
+          envFrom:
+            - configMapRef:
+                name: rollout-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "192"
+              memory: "2768Gi"
+              nvidia.com/gpu: "8"
+            limits:
+              cpu: "192"
+              memory: "2768Gi"
+              nvidia.com/gpu: "8"
+          volumeMounts:
+            - name: scratch
+              mountPath: /scratch
+            - name: hosts
+              mountPath: /etc/hosts
+              subPath: hosts
+              readOnly: true
+      volumes:
+        - name: scratch
+          hostPath:
+            path: /scratch
+            type: DirectoryOrCreate
+        - name: hosts
+          configMap:
+            name: sanitized-hosts
+            items:
+              - key: hosts
+                path: hosts
+---
+# Bible 5/6: CPU sandbox host pool (cpu-d3, same uk-south1 VPC):
+# 64 vCPU / 256 GB RAM, unprivileged agent UID 10001. Containers created by
+# this host use --network=none (single) or a `docker network create --internal`
+# bridge (multi-container) with OOB callback to http://oob.internal:8888.
+# Internet egress and 169.254.169.254 (169.254.0.0/16) are blocked at the
+# host firewall and by the default-deny NetworkPolicy below.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sandbox-cpu
+  namespace: cyber-rl
+  labels:
+    bible-section: "5,6"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sandbox-cpu
+  template:
+    metadata:
+      labels:
+        app: sandbox-cpu
+      annotations:
+        cyber-specialist-rl/bible-sections: "5,6"
+        cyber-specialist-rl/dind: "disabled-by-default"
+    spec:
+      serviceAccountName: rollout-worker
+      automountServiceAccountToken: false
+      hostNetwork: false
+      nodeSelector:
+        nebius.com/node-group: cpu-d3
+        topology.kubernetes.io/region: uk-south1
+      tolerations:
+        - key: "nebius.com/dedicated"
+          operator: "Exists"
+          effect: "NoSchedule"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sandbox-host-agent
+          image: "<PRIVATE_SANDBOX_AGENT_IMAGE>:<TAG>"
+          imagePullPolicy: IfNotPresent
+          # Dry run by default: the public skeleton prints the isolation
+          # contract and idles. A private overlay flips SANDBOX_DRY_RUN to 0
+          # and injects the scoped host-agent channel. The docker socket is
+          # deliberately NOT mounted — it is root-equivalent.
+          command: ["bash", "-lc"]
+          args:
+            - |
+              set -eu
+              echo "Sandbox host (Bible 5): cpu-d3, 64 vCPU / 256 GB, uid 10001"
+              echo "single:  docker run --rm --network=none --pids-limit=256 --memory=2g <PRIVATE_SANDBOX_IMAGE>:<TAG> <CMD>"
+              echo "multi:   docker network create --internal <PRIVATE_BRIDGE_NAME>"
+              echo "OOB:     http://oob.internal:8888; deny internet + 169.254.169.254"
+              echo "DinD disabled by default; no privileged context, no hostNetwork"
+              echo "SANDBOX_DRY_RUN=$SANDBOX_DRY_RUN — set to 0 only in private overlay"
+              exec sleep infinity
+          # No secrets in env. External Secrets/CSI provider supplies any
+          # runtime credential in the private overlay; none are named here.
+          envFrom:
+            - configMapRef:
+                name: rollout-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "64"
+              memory: "256Gi"
+              ephemeral-storage: "20Gi"
+            limits:
+              cpu: "64"
+              memory: "256Gi"
+              ephemeral-storage: "40Gi"
+          volumeMounts:
+            - name: hosts
+              mountPath: /etc/hosts
+              subPath: hosts
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: hosts
+          configMap:
+            name: sanitized-hosts
+            items:
+              - key: hosts
+                path: hosts
+        - name: tmp
+          emptyDir: {}
+        # Bible 5 — DinD isolation is documented but DISABLED by default.
+        # Uncomment only in a private overlay on an explicitly trusted host;
+        # it requires privileged mode and is not for the public tier:
+        # - name: dind-socket
+        #   emptyDir: {}
+        # - name: docker-socket
+        #   hostPath:
+        #     path: <SANDBOX_DOCKER_SOCKET>   # render-time only; root-equivalent
+---
+# Bible 5/6: DEFAULT-DENY for both workloads.
+# Ingress: none. Egress: DNS to kube-system only, plus the internal session
+# server (30000) and agent server (11000) on the private cpu-d3 CIDR. The OOB
+# receiver is reached via the sanitized hosts alias (loopback by default).
+# All other egress — including the internet and 169.254.0.0/16 metadata — is
+# dropped. Rendering must replace every <CIDR> placeholder; no real range is
+# committed here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cyber-rl-default-deny
+  namespace: cyber-rl
+  labels:
+    bible-section: "5,6"
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - rollout-gpu
+          - sandbox-cpu
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: "<CPU_D3_PRIVATE_CIDR>"
+      ports:
+        - protocol: TCP
+          port: 30000
+        - protocol: TCP
+          port: 11000
+    # If the OOB receiver is a separate host rather than loopback, enable this
+    # in the private overlay with a rendered CIDR (never a committed IP):
+    # - to:
+    #     - ipBlock:
+    #         cidr: "<OOB_RECEIVER_PRIVATE_CIDR>"
+    #   ports:
+    #     - protocol: TCP
+    #       port: 8888
