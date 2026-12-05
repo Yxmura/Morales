@@ -39,6 +39,22 @@ class FakeS3:
             self.deleted.append(entry["Key"])
 
 
+class PrefixS3(FakeS3):
+    """Fake S3 that reports CommonPrefixes, which carry no LastModified."""
+
+    def list_objects_v2(self, Bucket, Prefix, Delimiter=None):
+        if Delimiter:
+            names = sorted(
+                {
+                    key[len(Prefix) :].split("/", 1)[0]
+                    for key in self.objects
+                    if key.startswith(Prefix)
+                }
+            )
+            return {"CommonPrefixes": [{"Prefix": f"{Prefix}{name}/"} for name in names]}
+        return super().list_objects_v2(Bucket, Prefix)
+
+
 class HookTests(unittest.TestCase):
     def make_checkpoint(self, root: Path) -> Path:
         checkpoint = root / "step-00010"
@@ -138,6 +154,24 @@ class HookTests(unittest.TestCase):
             self.assertEqual(report.deleted, ("ckpt/step-1/a",))
             self.assertIn("ckpt/step-2/a", client.objects)
             self.assertIn("ckpt/step-3/weights.bin", client.objects)
+
+    def test_retention_orders_checkpoints_by_step_not_lexicographically(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            client = PrefixS3()
+            hook = RollingCheckpointHook(
+                S3UploadConfig(bucket="bucket", prefix="checkpoints", keep_last=2),
+                client_factory=lambda: client,
+            )
+            for step in (9, 10, 100, 1000):
+                checkpoint = root / f"step-{step}"
+                checkpoint.mkdir()
+                (checkpoint / "weights.bin").write_bytes(b"x")
+                asyncio.run(hook(checkpoint, step=step))
+            self.assertFalse(any(key.startswith("checkpoints/step-9/") for key in client.objects))
+            self.assertFalse(any(key.startswith("checkpoints/step-10/") for key in client.objects))
+            self.assertTrue(any(key.startswith("checkpoints/step-100/") for key in client.objects))
+            self.assertTrue(any(key.startswith("checkpoints/step-1000/") for key in client.objects))
 
     def test_partial_upload_does_not_prune(self) -> None:
         class FlakyS3(FakeS3):

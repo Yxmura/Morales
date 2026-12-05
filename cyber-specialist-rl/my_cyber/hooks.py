@@ -12,6 +12,8 @@ import hashlib
 import json
 import logging
 import os
+import re
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -100,7 +102,8 @@ def _with_retries(operation: Any, *, retries: int, base_delay: float) -> Any:
         except Exception:
             if attempt == retries:
                 raise
-            logger.warning("upload attempt %d failed; retrying", attempt + 1)
+            logger.warning("upload attempt %d failed; retrying in %.2fs", attempt + 1, delay)
+            time.sleep(delay)
             delay *= 2
     raise AssertionError("unreachable")
 
@@ -274,15 +277,19 @@ class RollingCheckpointHook:
                     break
             return entries
 
-        groups: list[tuple[str, str]] = []
+        groups: list[tuple[int, str, str]] = []
         for item in _list(delimiter="/"):
             name = item.get("Prefix", "").rstrip("/").rsplit("/", 1)[-1]
+            # CommonPrefixes carry no LastModified, so rank on the trailing step
+            # number first and fall back to any timestamp the backend supplies.
+            match = re.search(r"(\d+)(?!.*\d)", name)
+            rank = int(match.group(1)) if match else -1
             stamp = item.get("LastModified")
             sort_stamp = stamp.isoformat() if hasattr(stamp, "isoformat") else str(stamp or "")
-            groups.append((sort_stamp, name))
+            groups.append((rank, sort_stamp, name))
         groups.sort(reverse=True)
 
-        ordered = [name for _, name in groups if name != current]
+        ordered = [name for _, _, name in groups if name != current]
         keep = {current}
         keep.update(ordered[: max(0, self.config.keep_last - 1)])
 
@@ -304,7 +311,7 @@ class RollingCheckpointHook:
             return keys
 
         deleted: list[str] = []
-        for _, name in groups:
+        for _, _, name in groups:
             if name in keep:
                 continue
             keys = _keys_for(name)

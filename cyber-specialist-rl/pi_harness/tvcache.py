@@ -72,22 +72,27 @@ class ToolCache:
     def stats(self) -> CacheStats:
         return self._stats
 
-    def _decode(self, key: str) -> Any | None:
+    def _decode(self, key: str) -> tuple[bool, Any]:
+        """Return ``(False, None)`` on a miss and ``(True, value)`` on a hit.
+
+        The flag is required because a cached JSON ``null`` is a legitimate
+        value: using ``None`` as the miss sentinel would recompute it forever.
+        """
         row = self._conn.execute(
             "SELECT payload, digest, created_at FROM cache WHERE key = ?", (key,)
         ).fetchone()
         if row is None:
-            return None
+            return False, None
         payload, digest, created_at = row
         if hashlib.sha256(payload.encode("utf-8")).hexdigest() != digest:
-            return None
+            return False, None
         if self.ttl_s is not None and time.time() - created_at > self.ttl_s:
             self._delete(key)
             self._stats = CacheStats(
                 self._stats.hits, self._stats.misses, self._stats.stored, self._stats.evicted + 1
             )
-            return None
-        return json.loads(payload)
+            return False, None
+        return True, json.loads(payload)
 
     def _delete(self, key: str) -> None:
         with self._tx() as conn:
@@ -102,8 +107,8 @@ class ToolCache:
     ) -> _T:
         """Return a deep copy of the cached result or compute and store it."""
         key = cache_key(tool, args, kwargs)
-        cached = self._decode(key)
-        if cached is not None:
+        found, cached = self._decode(key)
+        if found:
             self._stats = CacheStats(
                 self._stats.hits + 1, self._stats.misses, self._stats.stored, self._stats.evicted
             )

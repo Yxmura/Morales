@@ -294,6 +294,13 @@ class Decontaminator:
         payload = json.loads(Path(blocklist_path).read_text(encoding="utf-8"))
         if payload.get("schema") != _SCHEMA:
             raise ValueError("unrecognized blocklist schema")
+        stored_config = payload.get("config", {})
+        for name in ("ngram", "num_perm", "seed"):
+            if stored_config.get(name) != getattr(self.config, name):
+                raise ValueError(
+                    f"blocklist {name}={stored_config.get(name)!r} does not match "
+                    f"checker {name}={getattr(self.config, name)!r}"
+                )
         reference = {
             record["id"]: record["signature"] for record in payload["records"]
         }
@@ -325,7 +332,7 @@ class Decontaminator:
                 hit = False
                 for candidate_id in bucket:
                     other = reference.get(candidate_id)
-                    if other is None:
+                    if other is None or len(other) != len(signature):
                         continue
                     agreement = sum(a == b for a, b in zip(signature, other)) / len(signature)
                     if agreement >= self.config.threshold:

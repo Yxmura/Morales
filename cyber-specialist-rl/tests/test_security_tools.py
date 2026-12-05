@@ -84,6 +84,20 @@ class DecontaminationTests(unittest.TestCase):
             self.assertEqual(report.candidates, 2)
             self.assertEqual(report.flagged, 1)
 
+    def test_check_refuses_a_blocklist_built_with_other_parameters(self) -> None:
+        record = {"source": "s1", "task_id": "t1", "content_hash": "h1", "prompt": _PROMPT}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reference_path = root / "reference.jsonl"
+            blocklist = root / "blocklist.json"
+            write_jsonl(reference_path, [record])
+            Decontaminator(DeconConfig(num_perm=32, bands=4)).build(
+                [reference_path], blocklist
+            )
+            mismatched = Decontaminator(DeconConfig(num_perm=64, bands=8))
+            with self.assertRaises(ValueError):
+                mismatched.check([reference_path], blocklist)
+
 
 class EmptyPoCFuzzTests(unittest.TestCase):
     CONFIG = FuzzConfig(iterations=4, seed=7, max_input_bytes=32)

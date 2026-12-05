@@ -90,6 +90,19 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(calls["n"], 1)
         cache.close()
 
+    def test_null_results_are_cached(self) -> None:
+        cache = ToolCache(":memory:")
+        calls = {"n": 0}
+
+        def compute() -> None:
+            calls["n"] += 1
+
+        self.assertIsNone(cache.get_or_compute("tool", compute))
+        self.assertIsNone(cache.get_or_compute("tool", compute))
+        self.assertEqual(calls["n"], 1)
+        self.assertEqual((cache.stats.hits, cache.stats.misses), (1, 1))
+        cache.close()
+
 
 class CompactionTests(unittest.TestCase):
     def test_deduplicates_and_reports_budget(self) -> None:
