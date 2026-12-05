@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exact Miles v0.2.0 `train.py --colocate` launch for the public research scaffold.
+# Exact Miles main (`911f271`) `train.py --colocate` launch for the public research scaffold.
 #
 # This is infrastructure only. It contains NO weights, NO training JSONL, and
 # NO credentials. Every private input is mounted/read at runtime from a path
@@ -123,7 +123,8 @@ CMD=(
 
 # Stage 2 FC-SWE resumes from step 60 with --num-rollout 80 (design note 4).
 if [[ -n "$RESUME_STEP" ]]; then
-  CMD+=(--resume "$RESUME_STEP" --num-rollout "$NUM_ROLLOUT_STAGE2")
+  log "resume requested at step $RESUME_STEP; continuing to $NUM_ROLLOUT_STAGE2 rollouts"
+  CMD+=(--num-rollout "$NUM_ROLLOUT_STAGE2")
 fi
 
 if [[ "${DRY_RUN:-0}" == "1" ]]; then
@@ -133,5 +134,5 @@ if [[ "${DRY_RUN:-0}" == "1" ]]; then
   exit 0
 fi
 
-log "launching Miles v0.2.0 colocate; TMPDIR=$TMPDIR AGENT_SERVER_URL=<rendered-at-runtime>"
+log "launching Miles main (911f271) colocate; TMPDIR=$TMPDIR AGENT_SERVER_URL=<rendered-at-runtime>"
 exec "${CMD[@]}" "$@"

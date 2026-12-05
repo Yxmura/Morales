@@ -2,7 +2,7 @@
 
 **Public engineering for a safety-bounded, security-domain reinforcement-learning
 research project.** Student model: `DeepSeek-V4-Flash-0731` (MIT, private
-checkpoint). Orchestration: Miles v0.2.0 + SGLang on 8x B300. Public assets are
+checkpoint). Orchestration: Miles main (`911f271`) + SGLang on 8x B300. Public assets are
 infrastructure, anti-cheat locks, and evaluation runners only.
 
 > **Scope notice.** This repository is a research scaffold. It contains **no**
@@ -117,7 +117,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | Path | What it proves | Design note |
 |---|---|---|
 | `configs/dsv4_te_bf16_indexer.py` | Generates the inline indexer YAML and the `--te-precision-config-file` mapping that keeps `*.self_attention.indexer.linear_weights_proj` in BF16 | 5.1 |
-| `configs/miles_dsv4_colocate.sh` | Exact `train.py --colocate` flag set: TP1/PP1/EP8, MXFP4 experts, disk optimizer offload, TIS/RS, OPD, v2 session server, dotted hook paths, `set -f` model-args array | 5.2, 8 |
+| `configs/miles_dsv4_colocate.sh` | Pinned to Miles main `911f271` (v0.2.0 lacks four routed-expert/checkpoint flags); exact `train.py --colocate` flag set: TP1/PP1/EP8, MXFP4 experts, disk optimizer offload, TIS/RS, OPD, v2 session server, dotted hook paths, `set -f` model-args array | 5.2, 8 |
 | `configs/nebius_uk_south1_k8s.yaml` | Workload, config, and network skeleton for `gpu-b300-sxm` 8gpu-192vcpu-2768gb: local SSD as kubelet ephemeral `/scratch`, `cpu-d3` sandbox pool, sanitized `/etc/hosts`, deny-by-default egress. Node groups are Compute resources, not CRDs. | 3, 6.3 |
 | `configs/nebius_bootstrap.sh` | Verified Nebius CLI flow: `compute.instance.gpu.b300` quota check, billing pricing policy capped at 6.00 USD/GPU-hr, preemptible GPU node group with the spot policy, on-demand CPU node group, then `kubectl apply` | 3, 4 |
 | `configs/stage3_cascade.sh` | Dry-run Stage-3 deployment skeleton: loopback NVFP4 server, safeagents proxy on 8787, request defaults with `frequency_penalty=0.1`, Team@k=3 and Assay escalation | 7 |
@@ -365,8 +365,8 @@ Python 3.10+ and the standard library by default. Optional, lazily imported:
 `playwright` (DOM), `slither-analyzer` (Solidity CPG), plus host utilities
 `tmux`, `file`, `readelf`, `objdump`, `mdadm`, `forge`, `ghidra`,
 `afl-fuzz`, `joern`, `codeql`. Docker and Harbor are needed for the two CPU-only fixtures and for
-authorized live execution; Miles v0.2.0 is needed only for a live training
-run.
+authorized live execution; Miles main (`911f271`) is needed only for a live
+training run.
 
 ## Verification
 

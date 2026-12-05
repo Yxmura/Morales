@@ -7,17 +7,17 @@ work that can be checked.**
 [![Harbor validation](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg)](#license)
 
-Morales is a small research project about a simple question: can an open-weight
-model be trained to do security work that can be checked, instead of security
-work that only sounds plausible? The work is triage, sandboxed reproduction,
-patch validation, and a written case that survives a hostile reviewer.
+Morales is a small research project about a narrow question: can an open-weight
+model do security work that a reviewer can verify? Not "sound plausible" -
+reproduce the bug, write the patch, and defend the result. The work is triage,
+sandboxed reproduction, patch validation, and evidence that survives a hostile
+reviewer.
 
-The name is a nod to Miles Morales. The work treats capability as something
-that has to be paired with strict verification and restraint. The student is
-`DeepSeek-V4-Flash-0731` (304B total: 284B backbone plus DSpark, 13B active,
-~167 GB MXFP4, 1M context, MIT). The planned pilot trains it with Miles v0.2.0
-([latest release](https://github.com/radixark/miles/releases/tag/v0.2.0)) on
-8x B300 at TP=1 / PP=1 / EP=8 and a 24K sequence length.
+The student is `DeepSeek-V4-Flash-0731` (304B total: 284B backbone plus DSpark,
+13B active, ~167 GB MXFP4, 1M context, MIT). The planned pilot trains it with
+Miles main at `911f271`
+([upstream commit](https://github.com/radixark/miles/commit/911f2710af532f065542032c7241e5fc02bc868f))
+on 8x B300 at TP=1 / PP=1 / EP=8 and a 24K sequence length.
 
 **Status, honestly:** pre-funding. No cloud GPU has been rented yet, no model
 has been trained, and no benchmark result is claimed. The tooling here runs
@@ -33,6 +33,9 @@ any compute is spent.
 | Anti-cheat and decontamination | [`launch_guard.py`](cyber-specialist-rl/harbor_security/launch_guard.py), [`decontaminate_13gram.py`](cyber-specialist-rl/harbor_security/decontaminate_13gram.py), [`scrub_git_and_mount.sh`](cyber-specialist-rl/harbor_security/scrub_git_and_mount.sh), [`preflight_and_fuzz.py`](cyber-specialist-rl/harbor_security/preflight_and_fuzz.py) | 90 static launch checks, 13-gram MinHash, `.git`-free bundles, and a zero-empty-PoC gate. |
 | Differential oracle and safety specs | [`assay_diff_oracle.py`](cyber-specialist-rl/harbor_security/assay_diff_oracle.py), [`teacher_policy.py`](cyber-specialist-rl/my_cyber/teacher_policy.py), [`run_evals.py`](cyber-specialist-rl/eval/run_evals.py) | Guard-page vul/fix oracle, Ergo/teacher gates, and the CyberSecEval / CyberDualEval specs. |
 | Miles launch and live CI | [`miles_dsv4_colocate.sh`](cyber-specialist-rl/configs/miles_dsv4_colocate.sh), [workflows](.github/workflows/) | TP1/PP1/EP8 single-node contract; both workflows run on CPU. |
+
+A one-page summary is in [`docs/PROPOSAL.md`](docs/PROPOSAL.md): problem,
+architecture, Stage-0 status, budget, and safety gates.
 
 ## What is public here
 
@@ -60,7 +63,7 @@ in [`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md).
 ```mermaid
 flowchart LR
   A[Pi agent] -->|tool calls| B[Harbor sandbox<br/>network none or internal]
-  B -->|scrubbed bundle| C[Miles v0.2.0<br/>TP=1 PP=1 EP=8]
+  B -->|scrubbed bundle| C[Miles main 911f271<br/>TP=1 PP=1 EP=8]
   C --> D[SDPO rollout<br/>token-ID splicing]
   D --> E[Brier + reverse-KL<br/>reward post-processing]
   E --> F[Held-out evaluations<br/>aggregate results only]
@@ -68,8 +71,9 @@ flowchart LR
   G -.gates.-> C
 ```
 
-A rollout runs in a Harbor sandbox whose bundle has no `.git`, no network,
-and a sanitized hosts file. The trainer consumes only scrubbed tasks. A
+A rollout runs in a Harbor sandbox whose bundle has no `.git`, no external
+network (`--network=none` or an `--internal` bridge), and a sanitized hosts
+file. The trainer consumes only scrubbed tasks. A
 privileged teacher hint can enter SDPO only through an injected provider, and
 `teacher_log_probs` stays `None` on every sample. Evaluation plans are
 separate from execution, and execution requires an explicit authorization flag
@@ -77,17 +81,16 @@ plus an external adapter.
 
 ## Why this approach
 
-- **Brier calibration instead of raw pass/fail.** Terminal outcome is combined
-  with a proper scoring rule and per-group centering, so overconfident wrong
-  answers lose reward. Tuned coefficients and the threshold tau stay private.
-- **Differential verification instead of a single run.** The Assay oracle
-  compares abnormal termination and output digests between vulnerable and
-  fixed builds compiled with `-g`, so a claimed bug must distinguish the two.
-- **Contamination controls before training.** Train/eval overlap is blocked by
-  CVE/GHSA 3-key deduplication and 13-gram MinHash LSH; a task that cannot be
-  separated is not trained on.
-- **Cheat resistance is tested, not asserted.** The verifier fuzzer feeds
-  empty and random inputs and fails the gate if any are accepted.
+- **Scoring.** The terminal result gets a Brier term and per-group centering.
+  Overconfident wrong answers lose reward; the tuned coefficients and tau stay
+  private.
+- **Differential checks.** The Assay oracle runs vulnerable and fixed builds
+  on the same probes and compares abnormal exits and output digests. A claimed
+  bug has to separate the two.
+- **Contamination.** CVE/GHSA 3-key dedup and 13-gram MinHash block train/eval
+  overlap. A task that cannot be separated is not trained on.
+- **Verifier fuzzing.** Empty and random inputs are fed to every grader. If
+  any is accepted, the gate fails.
 
 ## Protocol and component lineage
 
@@ -95,7 +98,12 @@ plus an external adapter.
   `/v1/chat/completions`; outbound tool arguments are repaired with
   `repair_param_dict` (the `sglang` #38924 double-encoded JSON case), and every
   observation is prefixed with `[Action t / N remaining]` pacing. The hooks
-  read Miles v0.2.0's parsed typed config and never assign to `args.*`.
+  read the parsed typed config from Miles main (`911f271`) and never assign
+  to `args.*`.
+- **Miles pin.** The launch tracks upstream main at `911f271`. The `v0.2.0`
+  tag predates the routed-expert and checkpoint-decay flags: a static audit of
+  the launch found four flags absent there. The invalid Stage-2 `--resume`
+  flag was also removed; `--load` handles checkpoint resume.
 - **Safe-agents proxy.** The Stage-3 cascade plan places the local NVFP4 model
   behind a loopback `huggingface/safeagents` proxy on port 8787, with
   `frequency_penalty=0.1`, Team@k=3, and Assay escalation. It is a dry-run
@@ -278,7 +286,7 @@ reason: known out-of-bounds read is still present
 | `harbor/tasks/heap-oob-differential/` | Synthetic C task with guard-page patch verification and a real Docker differential check in CI |
 | `scripts/` | Harbor validator and public-artifact release guard |
 | `tests/` | Workspace tests for the Harbor validator and release guard |
-| `docs/` | Public-release policy, Harbor notes, and roadmap |
+| `docs/` | Public-release policy, Harbor notes, roadmap, and the one-page proposal |
 | `.github/workflows/` | Two CPU-only CI workflows (scaffold and Harbor) |
 
 Root `harbor/`, `scripts/`, and `tests/` are the CPU-only Harbor fixtures and
@@ -321,9 +329,11 @@ secrets, personal data, or unpatched-third-party details publicly. See
 ## References
 
 - Student model: [DeepSeek-V4-Flash-0731](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731)
-- Training stack: [Miles v0.2.0](https://github.com/radixark/miles/releases/tag/v0.2.0)
+- Training stack: [Miles main at 911f271](https://github.com/radixark/miles/commit/911f2710af532f065542032c7241e5fc02bc868f)
 - Sandbox contract: [harbor-framework/harbor](https://github.com/harbor-framework/harbor)
 - Cyber capability index: [Artificial Analysis Cyber Index](https://artificialanalysis.ai/evaluations/artificial-analysis-cyber-index)
+
+*The name is a small nod to Miles Morales.*
 
 ## License
 
