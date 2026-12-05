@@ -1,7 +1,7 @@
 # Morales
 
 Morales is a project exploring safety-bounded, security
-research and reproducible evaluation in Language Learning Models.
+research and reproducible evaluation in Large Language Models.
 
 ## Scope
 
