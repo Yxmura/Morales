@@ -131,6 +131,11 @@ class HostileTriagerTests(unittest.TestCase):
         decision = evaluate(self.record(steps=90), policy=TriagerPolicy(max_steps=45))
         self.assertEqual(decision.verdict, "rejected")
 
+    def test_missing_regression_evidence_needs_more(self) -> None:
+        decision = evaluate(self.record(regression_tests_passed=None))
+        self.assertEqual(decision.verdict, "needs_more_evidence")
+        self.assertIn("regression evidence", " ".join(decision.reasons))
+
 
 if __name__ == "__main__":
     unittest.main()

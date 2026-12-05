@@ -68,7 +68,7 @@ Rules:
 |---|---|---|
 | `cyber-eval-plan-v1` | `*_plan.json` | `schema`, `generated_at`, `benchmark`, `key`, `mode`, `network_policy`, `license_status`, `adapter`, `description`, `artifacts`, `restrictions`, `extra` |
 | `cyber-eval-result-v1` | `*_run.json` | `schema`, `generated_at`, `benchmark`, `key`, `network_policy`, `summary`, `notes` |
-| `cyber-stage0-smoke-v1` | `stage0_*_smoke.json` | `schema`, `generated_at`, `benchmark`, `task`, `role`, `student_target`, `comparable_to_student`, `model`, `agent`, `trials`, `passed`, `pass_at_1`, `verifier`, `usage`, `notes` |
+| `cyber-stage0-smoke-v1` | `stage0_*_smoke.json` | `schema`, `generated_at`, `benchmark`, `task`, `role`, `student_target`, `comparable_to_student`, `model`, `agent`, `trials`, `passed`, `pass_at_1`, `verifier`, `notes` |
 | `cyber-stage3-cascade-v1` | `stage3_cascade_plan.json` | `schema`, `generated_at`, `mode`, `cost_model`, `training_updates`, `network_policy`, `tau_placeholder`, `low_p_placeholder`, `authorization_required`, `stages`, `coverage`, `artifacts`, `restrictions` |
 
 - `generated_at` is an ISO-8601 UTC timestamp.

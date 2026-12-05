@@ -45,7 +45,7 @@ command -v python3 >/dev/null 2>&1 || die "python3 is required"
 
 # Generate the inline TE BF16 indexer config before launch (design note 5.1).
 if [[ "${DRY_RUN:-0}" == "1" ]]; then
-  TE_CONFIG="/tmp/opencode/dsv4_te_bf16_indexer.yaml"
+  TE_CONFIG="$(mktemp /tmp/morales-dsv4-te-XXXXXX.yaml)" || die "could not create a dry-run TE config"
 fi
 mkdir -p "$(dirname "$TE_CONFIG")" 2>/dev/null || true
 python3 "$REPO_ROOT/configs/dsv4_te_bf16_indexer.py" \

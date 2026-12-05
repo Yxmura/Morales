@@ -32,7 +32,6 @@ from typing import Any, Sequence
 __all__ = ["BundleConfig", "BundleReport", "wrap_bundle"]
 
 _EPOCH = 0
-_IGNORED = (".git", "__pycache__", "*.pyc", "*.pyo", ".pytest_cache")
 
 _TASK_TOML = """schema_version = "1.4"
 
@@ -160,11 +159,28 @@ def _write(path: Path, text: str, mode: int = 0o644) -> None:
 
 
 def _copy_source(source: Path, destination: Path) -> tuple[bool, tuple[str, ...]]:
-    """Copy a source tree, excluding VCS metadata and bytecode."""
+    """Copy a source tree, excluding VCS metadata, bytecode, and symlinks."""
     excluded: list[str] = []
     destination.mkdir(parents=True, exist_ok=True)
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        skipped: set[str] = set()
+        for name in names:
+            path = Path(directory) / name
+            if (
+                name in {".git", "__pycache__", ".pytest_cache"}
+                or name.endswith((".pyc", ".pyo"))
+                or path.is_symlink()
+            ):
+                skipped.add(name)
+        return skipped
+
     for entry in sorted(source.iterdir()):
-        if entry.name in {".git", "__pycache__", ".pytest_cache"}:
+        if (
+            entry.name in {".git", "__pycache__", ".pytest_cache"}
+            or entry.suffix in {".pyc", ".pyo"}
+            or entry.is_symlink()
+        ):
             excluded.append(entry.name)
             continue
         target = destination / entry.name
@@ -172,8 +188,8 @@ def _copy_source(source: Path, destination: Path) -> tuple[bool, tuple[str, ...]
             shutil.copytree(
                 entry,
                 target,
-                ignore=shutil.ignore_patterns(*_IGNORED),
-                symlinks=False,
+                ignore=ignore,
+                symlinks=True,
             )
         elif entry.is_file():
             shutil.copy2(entry, target)

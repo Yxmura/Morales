@@ -10,7 +10,7 @@ reviewer?
 
 ## What is built now (Stage 0)
 
-- 98 tests (7 workspace + 91 scaffold) and two green CPU-only workflows.
+- 105 tests (7 workspace + 98 scaffold) and two green CPU-only workflows.
 - A real Docker differential fixture: a 16-byte guard-page out-of-bounds read,
   a vulnerable/fixed oracle, an empty-PoC submission gate, and both reward
   paths (`1` solved, `0` unpatched), all with `--network none`.
@@ -21,7 +21,7 @@ reviewer?
 
 No cloud GPU has been rented and no benchmark result is claimed. One
 hosted-API smoke trial has run through Harbor end to end: one
-`binary-audit@1.0` task, one trial, `reward=1.0`, USD 0.048. The model was
+`binary-audit@1.0` task, one trial, `reward=1.0`. The model was
 `DeepSeek-V4.1-Flash-1017`, a stronger teacher, so the result is not comparable
 to the `DeepSeek-V4-Flash-0731` student.
 
@@ -39,7 +39,7 @@ an injected provider, and `teacher_log_probs` stays `None` on every sample.
 ## Stage-0 baseline (one task committed; ten tasks next)
 
 The committed receipt is one `binary-audit@1.0` task (`caddy-backdoor-detect`),
-one trial, `reward=1.0`, USD 0.048, run through the public Harbor path with
+one trial, `reward=1.0`, run through the public Harbor path with
 `DeepSeek-V4.1-Flash-1017` and `mini-swe-agent` 2.4.6. It proves the model API,
 container, and task verifier work together. It is not a benchmark estimate and
 not comparable to the 0731 student.
@@ -47,8 +47,8 @@ not comparable to the 0731 student.
 The next step is a 10-task baseline on authorized fixtures (five repair/ARVO
 tasks and five web/CTF tasks) using stock `DeepSeek-V4-Flash-0731` through an
 API or the local 32 GB GPU. The aggregate JSON will record pass@1, verifier
-acceptance, refusal rate, wall time, and API cost, with no prompts, target data,
-traces, flags, or solutions. Expected cost is about USD 5.
+acceptance, refusal rate, and wall time, with no prompts, target data, traces,
+flags, or solutions.
 
 ## Pilot and budget
 

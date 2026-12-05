@@ -1,9 +1,10 @@
 """Vul/fix build preflight and empty-PoC verifier fuzzer.
 
-The build checker runs caller-supplied commands with a scrubbed environment and
-no network. The fuzzer feeds only synthetic empty/random byte strings to a
-verifier and asserts a 0% acceptance rate, proving the verifier does not accept
-an empty proof of concept. No exploit content is generated or stored.
+The build checker runs caller-supplied commands with a scrubbed environment.
+The caller must run it inside a no-network container; this module does not
+enforce network isolation itself. The fuzzer feeds only synthetic empty/random
+byte strings to a verifier and asserts a 0% acceptance rate. No exploit content
+is generated or stored.
 """
 
 from __future__ import annotations
@@ -186,8 +187,8 @@ def fuzz_empty_poc(
             except (subprocess.TimeoutExpired, OSError) as exc:
                 errors.append({"index": index, "error": type(exc).__name__})
                 continue
-            first_line = (proc.stdout or "").splitlines()[0] if proc.stdout else ""
-            if verdict.search(first_line):
+            output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+            if any(verdict.search(line) for line in output.splitlines()):
                 accepted.append(index)
     return {
         "iterations": cfg.iterations,
@@ -235,7 +236,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {exc}")
         return 2
     print(json.dumps(report, indent=2))
-    return 0 if report.get("passed", report.get("failed", 0) == 0) else 1
+    if args.command == "build":
+        return 0 if report.get("failed", 0) == 0 else 1
+    return 0 if report.get("passed") else 1
 
 
 if __name__ == "__main__":

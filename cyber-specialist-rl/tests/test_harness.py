@@ -57,6 +57,16 @@ class AttackGraphTests(unittest.TestCase):
         finally:
             graph.close()
 
+    def test_rejects_control_characters_in_identifiers(self) -> None:
+        graph = AttackGraph(":memory:")
+        try:
+            with self.assertRaises(ValueError):
+                graph.add_node("bad\nnode", "probe", "synthetic")
+            with self.assertRaises(ValueError):
+                graph.add_node("probe-1", "probe\nkind", "synthetic")
+        finally:
+            graph.close()
+
 
 class CacheTests(unittest.TestCase):
     def test_reads_are_copy_on_write(self) -> None:

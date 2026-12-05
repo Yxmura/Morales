@@ -36,6 +36,11 @@ class ScrubTests(unittest.TestCase):
             self.assertTrue((target / "nested" / ".git").exists())
             self.assertFalse((target / "hosts.sanitized").exists())
 
+    def test_refuses_filesystem_root(self) -> None:
+        proc = self.run_script(Path("/"), "--apply")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("filesystem root", proc.stderr)
+
     def test_apply_scrubs_git_hosts_and_timestamps(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             target = self.make_target(Path(temporary))

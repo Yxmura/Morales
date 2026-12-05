@@ -218,17 +218,20 @@ def evaluate(
             checks=checks,
         )
 
-    if not phase9:
+    missing_regression = evidence.regression_tests_passed is None
+    if not phase9 or missing_regression:
         reasons = []
         if not checks["intended_behavior_checked"]:
             reasons.append("security-bug versus intended-behaviour check missing")
         if not checks["owner_security_bug"]:
             reasons.append("owner response is still unknown")
+        if missing_regression:
+            reasons.append("regression evidence is missing")
         return TriagerDecision(
             task_id=evidence.task_id,
             verdict="needs_more_evidence",
             phase8_pass=True,
-            phase9_pass=False,
+            phase9_pass=phase9 and not missing_regression,
             reasons=tuple(reasons),
             checks=checks,
         )

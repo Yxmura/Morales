@@ -21,6 +21,8 @@ class BundleWrapperTests(unittest.TestCase):
         (source / ".git" / "config").write_text("private\n", encoding="utf-8")
         (source / "__pycache__").mkdir()
         (source / "__pycache__" / "x.pyc").write_bytes(b"bytecode")
+        (source / "nested").mkdir()
+        (source / "nested" / "y.pyc").write_bytes(b"bytecode")
         return source
 
     def test_dry_run_writes_nothing(self) -> None:
@@ -77,7 +79,32 @@ class BundleWrapperTests(unittest.TestCase):
             self.assertTrue((copied / "app.txt").is_file())
             self.assertFalse((copied / ".git").exists())
             self.assertFalse((copied / "__pycache__").exists())
+            self.assertFalse((copied / "nested" / "y.pyc").exists())
             self.assertIn(".git", report.excluded)
+
+    def test_include_source_skips_symlinks(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = self.make_source(root)
+            outside = root / "outside.txt"
+            outside.write_text("not part of the task\n", encoding="utf-8")
+            link = source / "outside-link.txt"
+            try:
+                link.symlink_to(outside)
+            except OSError:
+                self.skipTest("symlinks unavailable")
+            out = root / "out"
+            report = wrap_bundle(
+                BundleConfig(
+                    source=source,
+                    output=out,
+                    task_id="demo",
+                    include_source=True,
+                ),
+                dry_run=False,
+            )
+            self.assertIn("outside-link.txt", report.excluded)
+            self.assertFalse((out / "demo" / "src" / "outside-link.txt").exists())
 
     def test_rejects_unsafe_task_id(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

@@ -144,8 +144,11 @@ class AttackGraph:
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
         """Insert a node; identifiers must be simple strings."""
-        if not node_id or any(c in node_id for c in "/\\\x00"):
-            raise ValueError("invalid node_id")
+        node_id = _identifier(node_id, "node_id")
+        kind = _identifier(kind, "kind")
+        label = _identifier(label, "label")
+        if parent_id is not None:
+            parent_id = _identifier(parent_id, "parent_id")
         with self.transaction() as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO nodes(id, kind, label, parent_id, metadata) "
@@ -154,6 +157,9 @@ class AttackGraph:
             )
 
     def add_edge(self, src: str, dst: str, *, kind: str = "contains") -> None:
+        src = _identifier(src, "src")
+        dst = _identifier(dst, "dst")
+        kind = _identifier(kind, "kind")
         with self.transaction() as conn:
             conn.execute(
                 "INSERT OR IGNORE INTO edges(src, dst, kind) VALUES (?, ?, ?)",
@@ -169,6 +175,8 @@ class AttackGraph:
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
         """Record a neutral probe outcome (e.g. ``covered`` / ``skipped``)."""
+        node_id = _identifier(node_id, "node_id")
+        probe_key = _identifier(probe_key, "probe_key")
         if status not in {"covered", "skipped", "failed"}:
             raise ValueError("status must be covered, skipped, or failed")
         with self.transaction() as conn:

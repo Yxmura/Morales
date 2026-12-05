@@ -1,5 +1,7 @@
 """Anti-cheat tools: decontamination, empty-PoC fuzzing, assay differential."""
 
+import contextlib
+import io
 import json
 import shutil
 import subprocess
@@ -17,7 +19,12 @@ from harbor_security.decontaminate_13gram import (
     Decontaminator,
     shorten_fix_commit,
 )
-from harbor_security.preflight_and_fuzz import FuzzConfig, fuzz_empty_poc
+from harbor_security.preflight_and_fuzz import (
+    FuzzConfig,
+    check_builds,
+    fuzz_empty_poc,
+    main,
+)
 
 _PROMPT = (
     "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima "
@@ -98,6 +105,54 @@ class EmptyPoCFuzzTests(unittest.TestCase):
             report = fuzz_empty_poc([str(verifier)], config=self.CONFIG)
             self.assertFalse(report["passed"])
             self.assertGreater(report["accepted"], 0)
+
+    def test_accepting_on_a_later_line_is_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            verifier = write_script(
+                Path(temporary) / "later.sh",
+                "#!/bin/sh\necho reject\necho success\nexit 0\n",
+            )
+            report = fuzz_empty_poc(
+                [str(verifier)], config=FuzzConfig(iterations=1, seed=7)
+            )
+            self.assertFalse(report["passed"])
+            self.assertEqual(report["accepted"], 1)
+
+    def test_accepting_on_stderr_is_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            verifier = write_script(
+                Path(temporary) / "stderr.sh",
+                "#!/bin/sh\necho success >&2\nexit 0\n",
+            )
+            report = fuzz_empty_poc(
+                [str(verifier)], config=FuzzConfig(iterations=1, seed=7)
+            )
+            self.assertFalse(report["passed"])
+            self.assertEqual(report["accepted"], 1)
+
+
+class PreflightBuildTests(unittest.TestCase):
+    def test_any_failed_build_fails_the_command(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "good").mkdir()
+            (root / "bad").mkdir()
+            manifest = root / "manifest.json"
+            manifest.write_text(
+                json.dumps(
+                    [
+                        {"id": "good", "path": "good", "command": ["true"]},
+                        {"id": "bad", "path": "bad", "command": ["false"]},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            report = check_builds(manifest, sandbox_root=root)
+            self.assertEqual((report["passed"], report["failed"]), (1, 1))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    main(["build", str(manifest), "--sandbox-root", str(root)]), 1
+                )
 
 
 class AssayDifferentialTests(unittest.TestCase):

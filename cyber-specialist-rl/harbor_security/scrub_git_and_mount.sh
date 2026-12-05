@@ -52,6 +52,7 @@ done
 [[ -n "$TARGET_DIR" ]] || { echo "target directory is required" >&2; usage >&2; exit 2; }
 [[ -d "$TARGET_DIR" ]] || { echo "not a directory: $TARGET_DIR" >&2; exit 2; }
 TARGET_DIR="$(cd "$TARGET_DIR" && pwd)"
+[[ "$TARGET_DIR" != "/" ]] || { echo "refusing to scrub the filesystem root" >&2; exit 2; }
 
 log() { printf '[scrub] %s\n' "$*" >&2; }
 
@@ -125,7 +126,7 @@ log "docker hosts guidance: mount $HOSTS_FILE read-only at /etc/hosts; never use
 # 5. Container isolation contract.
 log "container isolation requirements:"
 log "  build:   docker build --network=none -t <image> <context>"
-log "  verifier:docker run --rm --network=none --internal <image> <verifier>"
+log "  verifier: docker run --rm --network=none --internal <image> <verifier>"
 log "  agent:   docker run --rm --network=none --pids-limit=256 --memory=2g <image>"
 log "  bridge:  docker network create --internal <bridge>  (multi-container only; no external egress)"
 log "  bridge:  docker run --network <bridge> <image> <cmd>  (never --network=host)"
