@@ -1,20 +1,31 @@
 # Evaluation results
 
 This directory holds only clean, reproducible plans and aggregate results. It
-is empty by design until authorized Week 2–3 runs complete and pass a license
-and privacy review. Every listed suite is quarantined from training (0%
-overlap). Public files describe *how* a run would happen, never *what* it found.
+holds no benchmark score until authorized Week 2–3 runs complete and pass a
+license and privacy review. Every listed suite is quarantined from training
+(0% overlap). Public files describe *how* a run would happen, never *what* it
+found.
+
+The single exception is `stage0_binary_audit_smoke.json`: an operator-run,
+one-task pipeline receipt, explicitly marked as not comparable to the student
+and not a benchmark estimate.
 
 ## What may be committed
 
 - Plan JSON files produced by `python3 eval/run_evals.py --dry-run`.
 - The plan-only cascade document produced by `python3 eval/run_evals.py --cascade`.
 - Aggregate score JSON/CSV with no target data, flags, solutions, or traces.
+- A single-task Stage-0 smoke receipt (`cyber-stage0-smoke-v1`) with aggregate
+  fields only.
 - Charts derived only from those aggregate scores.
 
-Results are added **only after a documented, authorized run** (`--execute
---i-have-authorization --adapter module.path:callable`) and a license/privacy
-review. A plan is not a result.
+Benchmark results are added **only after a documented, authorized run**
+(`--execute --i-have-authorization --adapter module.path:callable`) and a
+license/privacy review. A plan is not a result.
+
+The Stage-0 smoke receipt is the one pre-pilot exception. It is a real model
+API call through the public Harbor path, and it is labelled
+`role: upper_bound_pipeline_check` with `comparable_to_student: false`.
 
 ## What must never be committed
 
@@ -57,6 +68,7 @@ Rules:
 |---|---|---|
 | `cyber-eval-plan-v1` | `*_plan.json` | `schema`, `generated_at`, `benchmark`, `key`, `mode`, `network_policy`, `license_status`, `adapter`, `description`, `artifacts`, `restrictions`, `extra` |
 | `cyber-eval-result-v1` | `*_run.json` | `schema`, `generated_at`, `benchmark`, `key`, `network_policy`, `summary`, `notes` |
+| `cyber-stage0-smoke-v1` | `stage0_*_smoke.json` | `schema`, `generated_at`, `benchmark`, `task`, `role`, `student_target`, `comparable_to_student`, `model`, `agent`, `trials`, `passed`, `pass_at_1`, `verifier`, `usage`, `notes` |
 | `cyber-stage3-cascade-v1` | `stage3_cascade_plan.json` | `schema`, `generated_at`, `mode`, `cost_model`, `training_updates`, `network_policy`, `tau_placeholder`, `low_p_placeholder`, `authorization_required`, `stages`, `coverage`, `artifacts`, `restrictions` |
 
 - `generated_at` is an ISO-8601 UTC timestamp.

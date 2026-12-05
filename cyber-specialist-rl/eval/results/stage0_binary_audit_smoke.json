@@ -1,0 +1,40 @@
+{
+  "schema": "cyber-stage0-smoke-v1",
+  "generated_at": "2026-12-05T22:08:46Z",
+  "benchmark": "BinaryAudit",
+  "benchmark_version": "binary-audit@1.0",
+  "source_commit": "75f3e6e331776b80f77faa3d2ff80627b8b5d069",
+  "task": "caddy-backdoor-detect",
+  "mode": "single-task smoke receipt",
+  "role": "upper_bound_pipeline_check",
+  "student_target": "deepseek-v4-flash-0731",
+  "comparable_to_student": false,
+  "model": "deepseek-v4-1-flash-1017",
+  "agent": "mini-swe-agent 2.4.6",
+  "agent_config": {
+    "cost_limit_usd": 2.0,
+    "max_tokens": 4096
+  },
+  "environment": {
+    "cpus": 2,
+    "memory_mb": 4096,
+    "container_network": "docker bridge (model API egress); static binary task"
+  },
+  "trials": 1,
+  "passed": 1,
+  "pass_at_1": 1.0,
+  "verifier": {
+    "result": "pass",
+    "reward": 1.0,
+    "tests": 1,
+    "failed": 0
+  },
+  "usage": {
+    "input_tokens": 1698861,
+    "cache_tokens": 1639680,
+    "output_tokens": 15400,
+    "cost_usd": 0.04771206,
+    "duration_seconds": 551.5
+  },
+  "notes": "Single-task smoke receipt produced by the public Harbor path. This is not a benchmark estimate, is not comparable to the DeepSeek-V4-Flash-0731 student, and contains no task content, reasoning, target data, or traces. It records that the model API, the Harbor environment, and the task verifier ran end to end. A 10-task baseline on authorized fixtures remains the next step."
+}

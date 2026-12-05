@@ -19,8 +19,11 @@ reviewer?
 - A public/private split that keeps weights, corpora, traces, tuned
   coefficients, and credentials out of git.
 
-No cloud GPU has been rented, no live model call has been made, and no
-benchmark result is claimed.
+No cloud GPU has been rented and no benchmark result is claimed. One
+hosted-API smoke trial has run through Harbor end to end: one
+`binary-audit@1.0` task, one trial, `reward=1.0`, USD 0.048. The model was
+`DeepSeek-V4.1-Flash-1017`, a stronger teacher, so the result is not comparable
+to the `DeepSeek-V4-Flash-0731` student.
 
 ## Architecture
 
@@ -33,17 +36,19 @@ predates four flags used by the DSV4 routed-expert path; a static audit of all
 117 launch flags found them all on `911f271`. Teacher hints enter only through
 an injected provider, and `teacher_log_probs` stays `None` on every sample.
 
-## Stage-0 baseline (next, not committed)
+## Stage-0 baseline (one task committed; ten tasks next)
 
-A 10-task baseline on authorized fixtures (five repair/ARVO tasks and five
-web/CTF tasks) using stock `DeepSeek-V4-Flash-0731` through an API or the local
-32 GB GPU. The aggregate JSON will record pass@1, verifier acceptance, refusal
-rate, wall time, and API cost. It will contain no prompts, target data, traces,
-flags, or solutions. Expected cost is about USD 5.
+The committed receipt is one `binary-audit@1.0` task (`caddy-backdoor-detect`),
+one trial, `reward=1.0`, USD 0.048, run through the public Harbor path with
+`DeepSeek-V4.1-Flash-1017` and `mini-swe-agent` 2.4.6. It proves the model API,
+container, and task verifier work together. It is not a benchmark estimate and
+not comparable to the 0731 student.
 
-This receipt is not in the repository yet. It requires API credit or the local
-GPU plus authorized task bundles, so it is a deliberate next step rather than a
-fabricated result.
+The next step is a 10-task baseline on authorized fixtures (five repair/ARVO
+tasks and five web/CTF tasks) using stock `DeepSeek-V4-Flash-0731` through an
+API or the local 32 GB GPU. The aggregate JSON will record pass@1, verifier
+acceptance, refusal rate, wall time, and API cost, with no prompts, target data,
+traces, flags, or solutions. Expected cost is about USD 5.
 
 ## Pilot and budget
 

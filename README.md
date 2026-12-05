@@ -22,9 +22,11 @@ on 8x B300 at TP=1 / PP=1 / EP=8 and a 24K sequence length.
 **Status, honestly:** pre-funding. No cloud GPU has been rented yet, no model
 has been trained, and no benchmark result is claimed. The tooling here runs
 today on a laptop with Python and Docker, and it was built alongside a 32 GB
-workstation GPU. The point of publishing now is to make the isolation,
-decontamination, verifier-fuzzing, and orchestration work inspectable before
-any compute is spent.
+workstation GPU. One hosted-API smoke run has exercised the full Harbor path;
+it is a pipeline receipt from a stronger teacher model, not a student result.
+The point of publishing now is to make the isolation, decontamination,
+verifier-fuzzing, and orchestration work inspectable before any compute is
+spent.
 
 ## Reviewer quick jump
 
@@ -36,6 +38,14 @@ any compute is spent.
 
 A one-page summary is in [`docs/PROPOSAL.md`](docs/PROPOSAL.md): problem,
 architecture, Stage-0 status, budget, and safety gates.
+
+**Stage-0 receipt (one task, not a benchmark):** `binary-audit@1.0` task
+`caddy-backdoor-detect`, one trial, `reward=1.0`, 1,698,861 input / 15,400
+output tokens, USD 0.048 of hosted API credit. The model was
+`DeepSeek-V4.1-Flash-1017`, so the score is not comparable to the
+`DeepSeek-V4-Flash-0731` student. The aggregate JSON is
+[`stage0_binary_audit_smoke.json`](cyber-specialist-rl/eval/results/stage0_binary_audit_smoke.json);
+it contains no task content, reasoning, or traces.
 
 ## What is public here
 
@@ -298,10 +308,11 @@ for the component inventory and design notes.
 
 ## Planned milestones
 
-- **Stage 0 - local plumbing (present, 0 USD).** Two CPU-only Harbor tasks
-  (inventory and the synthetic differential fixture), public scaffold, launch
-  guard, anti-cheat tools, 82 tests, and green CI. This is what the repository
-  now contains.
+- **Stage 0 - local plumbing (present, under USD 1).** Two CPU-only Harbor
+  tasks (inventory and the synthetic differential fixture), public scaffold,
+  launch guard, anti-cheat tools, 82 tests, green CI, and one hosted-API Harbor
+  smoke receipt (`reward=1.0` on one task; not a benchmark). This is what the
+  repository now contains.
 - **Stage 1 - focused RL pilot (planned).** Authorized 8x B300 run, 60
   rollouts, G=8, 24K context, weights-only checkpoints with rolling upload.
   Not started; no compute is claimed.
