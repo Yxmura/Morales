@@ -3,22 +3,24 @@
 Morales separates public project infrastructure from private research assets.
 This policy applies to files added to GitHub, including generated artifacts.
 
-## Two-tier split
+## Public and private split
 
-The repository publishes **Tier 1** only:
+The repository publishes **public infrastructure** only:
 
 - Project documentation, reproducibility procedures, and audit notes.
-- The CPU-only, offline Harbor smoke task and its static validator.
+- The CPU-only, offline Harbor tasks (inventory and synthetic differential)
+  and their static validator.
 - The `cyber-specialist-rl/` research scaffold: Miles launch configuration,
   TE BF16 indexer generator, sanitized Kubernetes skeleton, hook skeletons with
   neutral defaults, the local harness, anti-cheat and decontamination scripts,
-  the static launch guard, and plan-only evaluation runners.
+  the static launch guard, and reproducible evaluation runners (dry-run tested;
+  execution gated on explicit authorization).
 - Defensive utilities only after a scope, license, and safety review.
 - Evaluation plans and aggregate results only after the benchmark permits
   publication and the numbers have been reproduced and checked for private or
   benchmark-protected material.
 
-**Tier 2** is never published: model weights and checkpoints, assembled
+**Private artifacts** are never published: model weights and checkpoints, assembled
 training or holdout JSONLs, pre-wrapped benchmark archives, gated dataset
 contents (including `guan-wang/go`), reward coefficients, the Brier threshold
 tau, RB prompts, MiRL failure clusters, exploit payloads, privileged solutions,

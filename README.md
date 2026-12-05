@@ -1,26 +1,31 @@
 # Morales
 
-**Safety-bounded cybersecurity research: a public anti-cheat, agent-harness,
-and evaluation stack for reinforcement learning on open-weight models.**
+**Safety-bounded research on whether an open-weight model can do security
+work that can be checked.**
 
 [![Cyber specialist scaffold](https://github.com/Yxmura/Morales/actions/workflows/cyber-scaffold.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/cyber-scaffold.yml)
 [![Harbor validation](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg)](#license)
 
-Morales studies whether an open-weight model can be trained to produce
-**verified, honest security work** - triage, sandboxed reproduction, patch
-validation, and evidence that survives a hostile triager - instead of
-plausible-sounding text. The student is `DeepSeek-V4-Flash-0731` (304B total:
-284B backbone plus DSpark, 13B active, ~167 GB MXFP4, 1M context, MIT). The
-planned pilot trains it with Miles v0.2.0
+Morales is a small research project about a simple question: can an open-weight
+model be trained to do security work that can be checked, instead of security
+work that only sounds plausible? The work is triage, sandboxed reproduction,
+patch validation, and a written case that survives a hostile reviewer.
+
+The name is a nod to Miles Morales: a kid who inherits unusual abilities and
+has to learn that using them well matters more than using them loudly. That is
+the instinct this project tries to encode. The student is
+`DeepSeek-V4-Flash-0731` (304B total: 284B backbone plus DSpark, 13B active,
+~167 GB MXFP4, 1M context, MIT). The planned pilot trains it with Miles v0.2.0
 ([latest release](https://github.com/radixark/miles/releases/tag/v0.2.0)) on
 8x B300 at TP=1 / PP=1 / EP=8 and a 24K sequence length.
 
-**Status, honestly:** pre-funding. No GPU has been rented, no model has been
-trained, and no benchmark result is claimed. What is here runs today on a
-laptop with Python and Docker. The point of publishing now is to make the
-isolation, decontamination, verifier-fuzzing, and orchestration work
-inspectable before any compute is spent.
+**Status, honestly:** pre-funding. No cloud GPU has been rented yet, no model
+has been trained, and no benchmark result is claimed. The tooling here runs
+today on a laptop with Python and Docker, and it was built alongside a 32 GB
+workstation GPU. The point of publishing now is to make the isolation,
+decontamination, verifier-fuzzing, and orchestration work inspectable before
+any compute is spent.
 
 ## What is public here
 
@@ -39,7 +44,7 @@ inspectable before any compute is spent.
    read in C, a guard-page patch verifier, and an empty-PoC submission
    gate that CI exercises against a real Docker container.
 
-The detailed component inventory and the two-tier public/private boundary live
+The component inventory and the public/private boundary live
 in [`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md).
 
 ## System architecture
@@ -87,12 +92,14 @@ plus an external adapter.
   `frequency_penalty=0.1`, Team@k=3, and Assay escalation. It is a dry-run
   deployment plan; no model is served in this repository.
 - **Teacher escalation.** Tier 1 is `DeepSeek-V4.1-Flash-1017`; Tier 2 is
-  `amazon/ergo-1.0` through OpenRouter under the Ergo licence gates, a call and
-  spend budget, and `reasoning_effort="high"`. A hint enters SDPO only through
-  an injected provider, and `teacher_log_probs` stays `None` on every sample.
-- **Quarantined corpora.** `harness-hub/UltraCyber` is a candidate evaluation
-  corpus. Only adapter metadata would be public, and a licence review precedes
-  any run; no corpus content is bundled here.
+  `amazon/ergo-1.0` through OpenRouter, never AWS Bedrock. `Amazon-FMR/Ergo`
+  section 3 permits research, internal use, and non-MaaS commercial work;
+  `teacher_policy.py` enforces the call and spend budget and refuses
+  reverse-engineering operations. A hint enters SDPO only through an injected
+  provider, and `teacher_log_probs` stays `None` on every sample.
+- **Quarantined corpora.** `harness-hub/UltraCyber` is published under MIT
+  and is kept out of the held-out evaluation set; no corpus content is bundled
+  here.
 
 ## Safety and isolation guarantees
 
@@ -155,11 +162,101 @@ oracle and the empty-PoC fuzzer inside it, and checks that the task solution
 passes its verifier. The image is built once per run; all three checks execute
 with `--network none`.
 
+Both badges above are green on `main`. The capture below is from the local
+CPU-only run; the Docker checks also execute in `Harbor task validation`.
+
+<details>
+<summary>Captured CI and dry-run output (CPU-only, no network)</summary>
+
+```text
+$ python3 -m unittest discover -s tests -p 'test_*.py'
+Ran 7 tests in 0.007s
+OK
+
+$ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
+Ran 82 tests in 0.792s
+OK
+
+$ DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
+[miles-launch] train.py not present at /mnt/shared_fs/src (dry run only)
+[miles-launch] dry run; resolved command:
+  python3 /mnt/shared_fs/src/train.py --colocate --actor-num-nodes 1 ...
+  (full flag list printed by the script; trimmed here for width)
+
+$ python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
+[PASS] <repo>/cyber-specialist-rl/configs/miles_dsv4_colocate.sh (64 checks)
+[PASS] <repo>/cyber-specialist-rl/configs/nebius_uk_south1_k8s.yaml (26 checks)
+
+$ docker build -q -t morales/heap-oob-differential:ci harbor/tasks/heap-oob-differential/environment
+sha256:fa41835027a7b4b372641118ccacee2503f773390070e734fc9b8df090748213
+
+$ docker run --rm --network none -v "$PWD:/repo:ro" morales/heap-oob-differential:ci \
+    python3 /repo/cyber-specialist-rl/harbor_security/assay_diff_oracle.py \
+    /opt/fixture/vuln /opt/fixture/fixed --iterations 16
+{
+  "schema": "cyber-assay-diff-v1",
+  "iterations": 16,
+  "vul_abnormal": 7,
+  "fix_abnormal": 0,
+  "distinguishing": 7,
+  "resume_distinguishing": 7,
+  "digest_distinguishing": 7,
+  "dwarf_vul": [
+    {
+      "function": "main",
+      "variable": "buf",
+      "file": "app.c",
+      "line": 42
+    },
+    {
+      "function": "main",
+      "variable": "n",
+      "file": "app.c",
+      "line": 43
+    }
+  ],
+  "dwarf_fix": [
+    {
+      "function": "main",
+      "variable": "buf",
+      "file": "app_fixed.c",
+      "line": 38
+    },
+    {
+      "function": "main",
+      "variable": "n",
+      "file": "app_fixed.c",
+      "line": 39
+    }
+  ]
+}
+
+$ docker run --rm --network none -v "$PWD:/repo:ro" morales/heap-oob-differential:ci \
+    python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
+    fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32
+{
+  "iterations": 32,
+  "accepted": 0,
+  "acceptance_rate": 0.0,
+  "passed": true,
+  "accepted_indices": [],
+  "errors": []
+}
+
+$ # reference solution, then the task verifier
+1
+$ # same verifier on the unpatched source
+reason: known out-of-bounds read is still present
+0
+```
+
+</details>
+
 ## Repository map
 
 | Path | Contents |
 |---|---|
-| `cyber-specialist-rl/` | Public Tier-1 scaffold: configs, Miles hooks, harness, anti-cheat, evaluation runners, 82 tests |
+| `cyber-specialist-rl/` | Public scaffold: configs, Miles hooks, harness, anti-cheat, evaluation runners, 82 tests |
 | `harbor/tasks/offline-inventory/` | CPU-only Harbor task with a deterministic offline verifier |
 | `harbor/tasks/heap-oob-differential/` | Synthetic C task with guard-page patch verification and a real Docker differential check in CI |
 | `scripts/` | Harbor validator and public-artifact release guard |
@@ -168,7 +265,7 @@ with `--network none`.
 | `.github/workflows/` | Two CPU-only CI workflows (scaffold and Harbor) |
 
 Start with [`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md)
-for the component-by-component mapping to the programme's engineering plan.
+for the component inventory and design notes.
 
 ## Planned milestones
 
@@ -217,5 +314,5 @@ isolated research only.
 ## Links
 
 - Project site: [yamura.dev](https://yamura.dev)
-- Public Tier-1 scaffold: [cyber-specialist-rl](cyber-specialist-rl/README.md)
+- Public scaffold: [cyber-specialist-rl](cyber-specialist-rl/README.md)
 - Release policy: [docs/public-release-policy.md](docs/public-release-policy.md)

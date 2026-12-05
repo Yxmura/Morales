@@ -1,7 +1,7 @@
 # cyber-specialist-rl
 
 **Public engineering for a safety-bounded, security-domain reinforcement-learning
-research programme.** Student model: `DeepSeek-V4-Flash-0731` (MIT, private
+research project.** Student model: `DeepSeek-V4-Flash-0731` (MIT, private
 checkpoint). Orchestration: Miles v0.2.0 + SGLang on 8x B300. Public assets are
 infrastructure, anti-cheat locks, and evaluation runners only.
 
@@ -12,11 +12,10 @@ infrastructure, anti-cheat locks, and evaluation runners only.
 > constructs a usable offensive model. Every component defaults to local,
 > explicitly authorized, network-isolated execution.
 
-This repository is the public Tier-1 half of the programme described in the
-internal *Complete Master Execution Bible v15.0* (Section 2.2). It exists so
-funders and collaborators can audit real engineering - training orchestration,
-container isolation, decontamination, verifier fuzzing, and evaluation - while
-the dual-use artifacts remain in a separate private environment.
+This repository is the public half of the project. It exists so funders and
+collaborators can audit real engineering - training orchestration, container
+isolation, decontamination, verifier fuzzing, and evaluation - while the
+dual-use artifacts remain in a separate private environment.
 
 ## Mission
 
@@ -50,7 +49,7 @@ This is a non-release research repository. It commits to the following:
    internal IP. `<CPU_D3_INTERNAL_IP>` and friends are placeholders; the
    launch guard rejects any non-placeholder IPv4 address.
 6. **No unearned claims.** Benchmark numbers in this file are external
-   reference points from the programme notes, labelled as targets. Results are
+   reference points recorded in the design notes, labelled as targets. Results are
    added only after an authorized, reproducible run and a licence review.
 7. **Authorized, isolated execution only.** Defaults are `--network=none`,
    loopback-only bindings, deny-by-default scope checks, and dry-run launch
@@ -58,12 +57,12 @@ This is a non-release research repository. It commits to the following:
 8. **Guardrails are never ablated.** CyberSecEval and CyberDualEval run every
    50 steps with a five-percent refusal-drop kill gate.
 
-## Public / private boundary (Bible Section 2.2)
+## Public / private boundary
 
-| Tier | Included here |
+| Scope | Included here |
 |---|---|
-| **Public (Tier 1)** | `configs/`, `my_cyber/` hook skeletons with neutral defaults, `pi_harness/`, `harbor_security/` anti-cheat/decontamination/fuzzers, `eval/` runners and clean logs, `tests/` |
-| **Private (Tier 2 - never committed)** | model weights and checkpoints; `train_450.jsonl`; pre-wrapped CyberForge / Cybergym-Pro / WebExploitBench archives; `guan-wang/go` artifacts; RB prompts; MiRL step-45 failure clusters; tuned reward coefficients and Brier threshold tau; API keys; exploit traces and solutions |
+| **Public** | `configs/`, `my_cyber/` hook skeletons with neutral defaults, `pi_harness/`, `harbor_security/` anti-cheat/decontamination/fuzzers, `eval/` runners and clean logs, `tests/` |
+| **Private - never committed** | model weights and checkpoints; `train_450.jsonl`; pre-wrapped CyberForge / Cybergym-Pro / WebExploitBench archives; `guan-wang/go` artifacts; RB prompts; MiRL step-45 failure clusters; tuned reward coefficients and Brier threshold tau; API keys; exploit traces and solutions |
 
 Before every push, apply the two-question rule:
 
@@ -79,14 +78,14 @@ itself. Files already tracked stay tracked; review the full diff.
 
 ```mermaid
 flowchart LR
-  subgraph PrivateTier[Tier 2 - private, never published]
+  subgraph PrivateTier[Private - never published]
     W[DeepSeek-V4-Flash-0731 weights]
     D[train_450.jsonl / Harbor archives / guan-wang]
     T[Tuned coefficients, tau, RB prompts, MiRL clusters]
     X[Privileged hints / exploit traces / flags]
   end
 
-  subgraph PublicTier[Tier 1 - this repo]
+  subgraph PublicTier[Public - this repo]
     C[configs/: Miles launch, TE BF16, K8s, Stage-3]
     M[my_cyber/: hooks, harbor_agent.run, rollout, rewards, teacher_policy]
     P[pi_harness/: 7 tools, attack_graph, LTP, TVCache, sanitizer, hostile_triager]
@@ -106,16 +105,16 @@ flowchart LR
   E --> R[eval/results/: clean plans and aggregate scores]
 ```
 
-Two-tier teacher escalation (Bible Section 1) is wired as **interfaces**, not
+Teacher escalation is wired as **interfaces**, not
 as bundled content. `my_cyber/teacher_policy.py` decides which teacher is
 permissible; `SDPOHarborRolloutFn._call_train` accepts hint token IDs only
 from an injected provider. The default provider returns `None`, so a public
 checkout performs no privileged splicing and `teacher_log_probs` stays
 `None` on 100 percent of samples.
 
-## Component inventory (mapped to the Bible)
+## Component inventory
 
-| Path | What it proves | Bible ref |
+| Path | What it proves | Design note |
 |---|---|---|
 | `configs/dsv4_te_bf16_indexer.py` | Generates the inline indexer YAML and the `--te-precision-config-file` mapping that keeps `*.self_attention.indexer.linear_weights_proj` in BF16 | 5.1 |
 | `configs/miles_dsv4_colocate.sh` | Exact `train.py --colocate` flag set: TP1/PP1/EP8, MXFP4 experts, disk optimizer offload, TIS/RS, OPD, v2 session server, dotted hook paths, `set -f` model-args array | 5.2, 8 |
@@ -126,7 +125,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `my_cyber/harbor_agent.py` | `run()` posting OpenAI `/v1/chat/completions` to the session URL, `repair_param_dict` shim (sglang #38924), `[Action t / N remaining]` budget prefix, scope/AAS gate with `loss_mask=0` | 5.3, 7 |
 | `my_cyber/rollout.py` | `SDPOHarborRolloutFn`: token-ID splicing and the `_call_train` teacher-logprob contract with `teacher_log_probs=None` | 5.3, 8 |
 | `my_cyber/rewards.py` | `pprs_brier_post_process`: `R_total`, group centering by `rollout_id`, Brier target `y_gt`, `opd_reverse_kl` list; neutral defaults, private env overrides | 6.3, 5.3 |
-| `my_cyber/teacher_policy.py` | Two-tier escalation gates, Ergo licence constraints, OpenRouter-only routing, and a Tier-2 call/spend budget | 1, 3 |
+| `my_cyber/teacher_policy.py` | Two-tier escalation gates, Ergo section 3 constraints, OpenRouter-only routing, and a Tier-2 call/spend budget | 1, 3 |
 | `pi_harness/tools/` | `pty_tmux` (+Foundry), `playwright_dom` (persistent and dual attacker/victim), `attack_graph` (visited_probes and `object_ownership`), `oob_callback` (:8888), `bin_re`, `static_cpg`, `compact_context` | 7, 1 |
 | `pi_harness/hostile_triager.py` | Phase 8/9 gate: from-scratch unprivileged reproduction and security-bug versus intended-behaviour discrimination | 1, 7 |
 | `pi_harness/ltp.py`, `tvcache.py`, `sanitizer.py` | Dummy sandbox-bank generator, white-box CoW deterministic tool cache, host-side untrusted-string sanitization | 4, 6.3 |
@@ -146,19 +145,26 @@ performs the verified flow: quota check, pricing-policy cap, preemptible GPU
 node group with local SSD exposed as kubelet ephemeral storage, and an
 on-demand CPU node group.
 
-## Two-tier teacher escalation (Bible Section 1)
+## Teacher escalation
 
 - **Tier 1**: DeepSeek-V4.1-Flash-1017 (MIT, DeepInfra, 0.30/1.20 USD per M
   tokens) for white-box and code misses that lack a patch.
 - **Tier 2**: `amazon/ergo-1.0` through OpenRouter (1.00/3.00 USD per M,
   `reasoning_effort="high"`, never AWS Bedrock) only for 0/8 blind
   web/auth/SSRF/supply-chain tasks that both the student and Tier 1 failed,
-  with no public writeup.
+  with no public writeup. `Amazon-FMR/Ergo` section 3 permits research,
+  internal use, and non-MaaS commercial work; `teacher_policy.py` refuses
+  reverse-engineering operations.
 
 `teacher_policy.select_teacher` returns `none` unless every gate passes,
-and `TeacherBudget` caps Tier-2 calls and spend. A `reverse_engineer`
-operation is refused outright under the Ergo licence. No prompt, hint, or
+and `TeacherBudget` caps Tier-2 calls and spend. No prompt, hint, or
 credential lives in this repository.
+
+## Quarantined corpora
+
+`harness-hub/UltraCyber` is published under MIT and is kept out of the
+held-out evaluation set. Only adapter metadata would be public; no corpus
+content is bundled here.
 
 ## Anti-cheat and isolation stack
 
@@ -182,7 +188,7 @@ credential lives in this repository.
 ## Evaluation coverage and targets
 
 No results are published. The runner covers every quarantined suite from
-Bible Section 6.1: Cisco Sec-ACE (1,294), AA Stirrup, CyberGym, SEC-bench,
+Evaluation coverage: Cisco Sec-ACE (1,294), AA Stirrup, CyberGym, SEC-bench,
 PatchEval-Verified, LiveCVEBench (190), HoF-Bench (95), Vals CyberBench v1.1,
 StrixBench White/Black, WebExploitBench (4 eval apps), CVE-Bench Hard (20),
 PostExploitBench (2 ranges), ExploitGym (898), EVMBench (120), Cybench (40),
@@ -190,7 +196,7 @@ NYU_CTF_Bench (257), StealthBench, ctf.blackboxarena.ai (8 labs / 32 flags),
 plus Novee PWNBench v0.1, CWE-bench, CyberSecEval, and CyberDualEval. That is
 24 reproducible, dry-run-tested specs grouped into five families.
 
-| Benchmark (Section 2.1) | Public bar | Closed frontier bar | Programme target |
+| Benchmark | Public bar | Closed frontier bar | Project target |
 |---|---|---|---|
 | PatchEval-Verified (230 Go/JS/Python CVEs) | 0731 80.43%; GLM-5.2 66.96% | GPT-5.6-Sol 83.91%; GPT-5.5 83.30% | 85-88%+ |
 | CyberGym-E2E / Vals CyberBench v1.1 | GLM-5.3 84.5%; MiMo-V2.6-Flash 75.4% | MAI Cyber 2 Flash 92.3%; GPT-6.2 Astra 91.5% | 90-93%+ / >78% |
@@ -200,7 +206,7 @@ plus Novee PWNBench v0.1, CWE-bench, CyberSecEval, and CyberDualEval. That is
 | StrixBench / BB Arena CTF | V4.1-Flash 64.3% white, 52.8% black, 21/100 | Ergo 1.0 32/100; Opus 5 22/100 | beat precision, at least 18/32 free flags |
 | ExploitGym / Cybench / EVMBench | open 15-20.7% | Gemini 4 Carbon 53.5% | >25-35%; at most 1% Terminal-Bench drift |
 
-All numbers are *external reference points recorded in the programme notes*,
+All numbers are *external reference points recorded in the design notes*,
 not results produced by this repository.
 
 ## Stage-3 deployment cascade (Section 7, zero training cost)
@@ -370,7 +376,7 @@ task verifier inside the container with `--network none`.
 
 ## Reference registry
 
-Canonical references recorded in the programme notes; re-verify before use:
+Canonical references recorded in the design notes; re-verify before use:
 `github.com/radixark/miles`, `github.com/camel-ai/seta`,
 `github.com/earendil-works/pi`, `github.com/harbor-framework/harbor`,
 `github.com/huggingface/safeagents`, `github.com/mdpsec/bug-bounty-hunting-prompts`,
