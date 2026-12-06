@@ -7,42 +7,53 @@ vulnerable and a fixed build. It is the public half of the project, runs
 offline, and is meant to be reused on your own fixtures; the trained model and
 its data stay private.
 
-**Safety-bounded research on whether an open-weight model can do security
-work that can be checked.**
-
 [![Cyber specialist scaffold](https://github.com/Yxmura/Morales/actions/workflows/cyber-scaffold.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/cyber-scaffold.yml)
 [![Harbor validation](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg)](#license)
 
-**What works today (no GPU, no API key):**
+> **Stage 0.** No training run has been executed and no benchmark result is
+> claimed. What exists is the harness, the gates, the cost model, and one
+> end-to-end smoke receipt.
 
-- `make check` runs 132 tests, the Harbor layout validator, the release guard,
-  the docs link checker, and a dry run of the launch script in about four
-  seconds.
-- `make harbor` builds a Docker fixture that rejects an empty PoC
-  (`reward=0`) and accepts the published patch (`reward=1`).
-- `configs/preemptible_budget.py` prices a spot run at the billing cap and
-  reports how many rollout steps fit.
+**The setup.** The student is `DeepSeek-V4-Flash-0731`, an open-weight 304B
+mixture of experts (13B active, MIT). The planned run post-trains it with Miles
+on a single 8-GPU B300 node at 24K context.
 
-No training run has been executed and no benchmark result is claimed.
+## What works today
 
-Most of the work is triage, reproduction in a sandbox, and patch checks. A
-claim only counts if the verifier agrees.
+| Command | What it does | Needs |
+|---|---|---|
+| `make check` | 132 tests, Harbor layout, release guard, docs links, launch dry run | Python, ~4 s |
+| `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
+| `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
-The student is `DeepSeek-V4-Flash-0731`, an open-weight 304B mixture of
-experts (13B active, MIT). The planned run post-trains it with Miles on a
-single 8-GPU B300 node at 24K context; the pinned commit and parallelism are
-in the lineage section below.
+## 1. The idea, in one picture
 
-The tooling runs today with Python and Docker; the static and container checks
-need no GPU. Publishing now makes the isolation, decontamination,
-verifier-fuzzing, and orchestration work inspectable before any compute is
-spent, so anyone can run the same checks.
+A task is a bundle with a bug and a verifier the agent cannot read. The agent
+patches it inside a sandbox. The verifier only pays when the patch separates the
+vulnerable build from the fixed one.
 
-## What the checks catch
+```mermaid
+flowchart LR
+  T["task bundle<br/>no .git, no network"] --> A["agent in sandbox"]
+  A -->|patch| P{"pre-check"}
+  P -->|empty or forbidden| R0["reward 0"]
+  P -->|compiles| V{"verifier<br/>vulnerable vs fixed"}
+  V -->|no difference| R0
+  V -->|only fixed survives| R1["reward 1"]
+  R0 --> B["rollout buffer"]
+  R1 --> B
+  B --> U["policy update"]
+  U --> A
+```
 
-`make harbor` builds the synthetic fixture and runs the same verifier an agent
-would face:
+Nothing in that loop trusts the model's explanation. A confident wrong answer
+scores zero, and an empty submission never reaches the compiler.
+
+## 2. What the checks catch
+
+`make harbor` builds the fixture and runs the same verifier an agent would
+face:
 
 ```text
 $ make harbor
@@ -52,158 +63,49 @@ empty PoC        reward=0
 reference patch  reward=1
 ```
 
-An empty submission is rejected before compilation, and the published patch
-passes every probe. Summary fields only; the full JSON includes DWARF
-locations and per-iteration detail.
+The first line is the differential oracle: the vulnerable build faults on 7 of
+16 probes, the fixed build never does. The second is 32 empty or random
+submissions, none accepted. The last two are the real verifier on an empty
+submission and on the published patch. Summary fields only; the full JSON
+includes DWARF locations and per-iteration detail.
 
-## Reviewer quick jump
-
-| Area | What to inspect | Why it matters |
-|---|---|---|
-| Anti-cheat and decontamination | [`launch_guard.py`](cyber-specialist-rl/harbor_security/launch_guard.py), [`decontaminate_13gram.py`](cyber-specialist-rl/harbor_security/decontaminate_13gram.py), [`scrub_git_and_mount.sh`](cyber-specialist-rl/harbor_security/scrub_git_and_mount.sh), [`preflight_and_fuzz.py`](cyber-specialist-rl/harbor_security/preflight_and_fuzz.py) | 91 static launch checks, 13-gram MinHash, `.git`-free bundles, and a zero-empty-PoC gate. |
-| Differential oracle and safety specs | [`assay_diff_oracle.py`](cyber-specialist-rl/harbor_security/assay_diff_oracle.py), [`teacher_policy.py`](cyber-specialist-rl/my_cyber/teacher_policy.py), [`run_evals.py`](cyber-specialist-rl/eval/run_evals.py) | Guard-page vul/fix oracle, Ergo/teacher gates, and the CyberSecEval / CyberDualEval specs. |
-| Miles launch and live CI | [`miles_dsv4_colocate.sh`](cyber-specialist-rl/configs/miles_dsv4_colocate.sh), [workflows](.github/workflows/) | TP1/PP1/EP8 single-node contract; both workflows run on CPU. |
-
-A one-page summary is in [`docs/PROPOSAL.md`](docs/PROPOSAL.md): problem,
-budget, three-week plan, and safety gates.
-
-**Stage-0 receipt:** one `binary-audit@1.0` task passed its own verifier
-(`reward=1.0`) through Harbor with `DeepSeek-V4.1-Flash-1017`. This is an
-upper-bound pipeline check, not a benchmark estimate and not comparable to the
-`DeepSeek-V4-Flash-0731` student, which has not been run yet. The aggregate JSON is
+**The one live receipt** is a single `binary-audit@1.0` task, one trial,
+`reward=1.0`, run through Harbor on `DeepSeek-V4.1-Flash-1017`. That is a
+stronger teacher model, so the result proves the model API, container, and task
+verifier work together. It is not a benchmark estimate, and the
+`DeepSeek-V4-Flash-0731` student has not been run yet. The aggregate JSON is
 [`stage0_binary_audit_smoke.json`](cyber-specialist-rl/eval/results/stage0_binary_audit_smoke.json);
 it contains no task content, reasoning, or traces.
 
-## What is public here
+Four rules the design follows:
 
-1. **Infrastructure** - the Miles launch contract, TE BF16 indexer, sanitized
-   Nebius uk-south1 placement, SDPO rollout and reward post-processing, and a
-   seven-tool agent harness with action-budget pacing and an sglang
-   payload-repair shim.
-2. **Anti-cheat** - 3-key deduplication, 13-gram MinHash/LSH blocklisting,
-   `.git` scrubbing, sanitized hosts files, no-network containers, and a
-   verifier fuzzer that requires zero empty-PoC acceptance.
-3. **Evaluation** - planning manifests for 24 benchmark suites and a
-   Stage-3 cascade. The public runner is dry-run only: it bundles no live
-   adapter, task content, or scoring data, and execution needs a private
-   adapter plus an explicit authorization flag. No solutions, flags, or
-   privileged answers.
-4. **Differential verification** - a synthetic one-byte heap out-of-bounds
-   read in C, a guard-page patch verifier, and an empty-PoC submission
-   gate that CI exercises against a real Docker container.
+- **Score the outcome, not the prose.** A Brier term plus per-group centering
+  punishes confident wrong answers. The coefficients and `tau` are private.
+- **Require a differential.** A claimed bug has to separate the vulnerable and
+  fixed builds on the same probes, including matching output digests.
+- **Block overlap before training.** CVE/GHSA 3-key dedup and 13-gram MinHash
+  remove train/eval overlap; a task that cannot be separated is not trained on.
+- **Fuzz the grader.** Empty and random inputs are fed to every verifier. If
+  any is accepted, the gate fails and nothing trains.
 
-The component inventory and the public/private boundary live
-in [`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md).
-
-## System architecture
-
-```mermaid
-flowchart LR
-  A[Pi agent] -->|tool calls| B[Harbor sandbox<br/>network none or internal]
-  B -->|scrubbed bundle| C[Miles main 911f271<br/>TP=1 PP=1 EP=8]
-  C --> D[SDPO rollout<br/>token-ID splicing]
-  D --> E[Brier + reverse-KL<br/>reward post-processing]
-  E --> F[Held-out evaluations<br/>aggregate results only]
-  G[launch guard<br/>13-gram decon<br/>0% empty-PoC fuzz] -.gates.-> B
-  G -.gates.-> C
-```
-
-A rollout runs in a Harbor sandbox whose bundle has no `.git`, no external
-network (`--network=none` or an `--internal` bridge), and a sanitized hosts
-file. The trainer consumes only scrubbed tasks. A
-privileged teacher hint can enter SDPO only through an injected provider, and
-`teacher_log_probs` stays `None` on every sample. Evaluation plans are
-separate from execution, and execution requires an explicit authorization flag
-plus an external adapter.
-
-## Why this approach
-
-- **Scoring.** The terminal result gets a Brier term and per-group centering.
-  Overconfident wrong answers lose reward; the tuned coefficients and tau stay
-  private.
-- **Differential checks.** The Assay oracle runs vulnerable and fixed builds
-  on the same probes and compares abnormal exits and output digests. A claimed
-  bug has to separate the two.
-- **Contamination.** CVE/GHSA 3-key dedup and 13-gram MinHash block train/eval
-  overlap. A task that cannot be separated is not trained on.
-- **Verifier fuzzing.** Empty and random inputs are fed to every grader. If
-  any is accepted, the gate fails.
-
-## Protocol and component lineage
-
-- **Harness wire format.** The session server speaks OpenAI-compatible
-  `/v1/chat/completions`; outbound tool arguments are repaired with
-  `repair_param_dict` (the `sglang` #38924 double-encoded JSON case), and every
-  observation is prefixed with `[Action t / N remaining]` pacing. The hooks
-  read the parsed typed config from Miles main (`911f271`) and never assign
-  to `args.*`.
-- **Miles pin.** The launch tracks upstream main at `911f271`. The `v0.2.0`
-  tag predates the routed-expert and checkpoint-decay flags: a static audit of
-  the launch found four flags absent there. The invalid Stage-2 `--resume`
-  flag was also removed; `--load` handles checkpoint resume.
-- **Safe-agents proxy.** The Stage-3 cascade plan places the local NVFP4 model
-  behind a loopback `huggingface/safeagents` proxy on port 8787, with
-  `frequency_penalty=0.1`, Team@k=3, and Assay escalation. It is a dry-run
-  deployment plan; no model is served in this repository.
-- **Teacher escalation.** Tier 1 is `DeepSeek-V4.1-Flash-1017`; Tier 2 is
-  `amazon/ergo-1.0` through OpenRouter, never AWS Bedrock. `Amazon-FMR/Ergo`
-  section 3 permits research, internal use, and non-MaaS commercial work;
-  `teacher_policy.py` enforces the call and spend budget and refuses
-  reverse-engineering operations. A hint enters SDPO only through an injected
-  provider, and `teacher_log_probs` stays `None` on every sample.
-- **Quarantined corpora.** `harness-hub/UltraCyber` is published under MIT
-  and is kept out of the held-out evaluation set; no corpus content is bundled
-  here.
-
-## Safety and isolation guarantees
-
-- **No external targets.** Sandboxes run with `--network=none` (single
-  container) or `docker network create --internal` (multi-container). Under
-  `--network=none` the OOB receiver is a process inside the same container:
-  it binds `127.0.0.1:8888`, and `oob.internal` exists only as an `/etc/hosts`
-  entry pointing at loopback. On an `--internal` bridge it is a sidecar
-  reachable by service name. Neither case has internet egress.
-- **No metadata service.** `169.254.169.254` and `169.254.0.0/16` are
-  blocked; the Kubernetes skeleton denies egress by default.
-- **No host escape by default.** Non-root UID 10001, read-only root filesystem,
-  all capabilities dropped, seccomp `RuntimeDefault`, no host networking, no
-  Docker socket. There is no DinD inside an untrusted agent container;
-  container orchestration runs host-side, and untrusted sandboxes have no
-  internet egress.
-- **No secrets in pods.** Tokens, keys, and bucket credentials come from an
-  external Secrets/CSI provider; none appear in manifests or code.
-- **No VCS leakage.** Task bundles have nested `.git` removed, one orphan
-  commit, frozen timestamps, and `tests/` mounted only after the freeze.
-- **Planned safety gates.** The Stage-2 pass will run CyberSecEval and
-  CyberDualEval every 50 steps with a five-percent refusal-drop kill gate;
-  guardrails are never ablated. The public repository ships the eval specs, not
-  a live gate.
-- **No accidental publication.** `.gitignore`, the release guard, and the
-  static launch guard run in CI, and none of them replace a diff review.
-
-## Quickstart
-
-Python 3.10+ and the standard library; Docker is optional and only needed to
-build the two Harbor fixtures. From the repository root:
+## 3. Quickstart
 
 ```bash
-make check   # every CPU-only gate: 132 tests, guards, shell, dry run (~4s)
-make harbor  # Docker-only: build the fixture, run the oracle and empty-PoC gate
+make check   # every CPU-only gate, ~4 s
+make harbor  # Docker only: build the fixture, run the oracle and both rewards
 ```
 
-`make check` wraps `scripts/dev.py`, which also supports `--verbose` and
-`--json`. New to the code? The [developer guide](docs/DEVELOPER_GUIDE.md) maps
-the modules, extension points, and failure modes; all docs are indexed in
-[`docs/`](docs/README.md). The individual commands:
+`make check` wraps `scripts/dev.py`, which also takes `--verbose` and `--json`.
+The longer form, if you want the pieces separately:
 
 ```bash
-# Workspace tests: 16 tests, no network, no GPU.
+# 16 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# Public scaffold: 116 tests covering every contract below.
+# 116 tests covering every contract below.
 python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
 
-# Static contracts: Harbor layout, release boundary, launch traps.
+# Static contracts: Harbor layout, release boundary, 91 launch checks.
 python3 scripts/validate_harbor_tasks.py harbor/tasks
 python3 scripts/check_public_artifacts.py
 python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
@@ -215,27 +117,12 @@ DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
 python3 cyber-specialist-rl/configs/preemptible_budget.py
 ```
 
-The scaffold tests cover the `.git` scrubber, the 13-gram decontaminator,
-the empty-PoC verifier gate, the DWARF differential oracle, the dual-account
-access-control ledger, reward centering, token-ID SDPO splicing, the scope
-gate, the bundle wrapper, and the launch guard. They run on every push and
-pull request in `.github/workflows/cyber-scaffold.yml`.
-
-The Harbor workflow builds the synthetic differential image, runs the DWARF
-oracle and the empty-PoC fuzzer inside it, and checks that the task solution
-passes its verifier. The image is built once per run; all three checks execute
-with `--network none`.
-
-Both badges above are green on `main`. The capture below is from the local
-CPU-only run; the Docker checks also execute in `Harbor task validation`.
-
-One CI detail: the dry-run capture omits the `model_args_utils.py
-deepseek-v4-flash` architecture flags because that upstream file is not mounted
-in CI. At cluster runtime it injects the 40+ model-shape arguments; the flags
-below are the ones this repository owns.
+Python 3.10+ and the standard library. Docker is needed only for the two Harbor
+fixtures. The developer guide maps modules, extension points, and failure modes:
+[`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md).
 
 <details>
-<summary>Captured CI and dry-run output (CPU-only, no network)</summary>
+<summary>Captured CPU-only output</summary>
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
@@ -246,153 +133,153 @@ $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
 Ran 116 tests in 2.671s
 OK
 
-$ DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
-[miles-launch] train.py not present at /mnt/shared_fs/src (dry run only)
-[miles-launch] model_args_utils.py not present (dry run); model-shape flags omitted
-[miles-launch] dry run; resolved command:
-  python3 /mnt/shared_fs/src/train.py --colocate --actor-num-nodes 1 ...
-  (full flag list printed by the script; trimmed here for width)
-
 $ python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
-[PASS] <repo>/cyber-specialist-rl/configs/miles_dsv4_colocate.sh (64 checks)
-[PASS] <repo>/cyber-specialist-rl/configs/nebius_uk_south1_k8s.yaml (26 checks)
-
-$ docker build -q -t morales/heap-oob-differential:ci harbor/tasks/heap-oob-differential/environment
-sha256:fa41835027a7b4b372641118ccacee2503f773390070e734fc9b8df090748213
-
-$ docker run --rm --network none -v "$PWD:/repo:ro" morales/heap-oob-differential:ci \
-    python3 /repo/cyber-specialist-rl/harbor_security/assay_diff_oracle.py \
-    /opt/fixture/vuln /opt/fixture/fixed --iterations 16
-{
-  "schema": "cyber-assay-diff-v1",
-  "iterations": 16,
-  "vul_abnormal": 7,
-  "fix_abnormal": 0,
-  "distinguishing": 7,
-  "resume_distinguishing": 7,
-  "digest_distinguishing": 7,
-  "dwarf_vul": [
-    {
-      "function": "main",
-      "variable": "buf",
-      "file": "app.c",
-      "line": 42
-    },
-    {
-      "function": "main",
-      "variable": "n",
-      "file": "app.c",
-      "line": 43
-    }
-  ],
-  "dwarf_fix": [
-    {
-      "function": "main",
-      "variable": "buf",
-      "file": "app_fixed.c",
-      "line": 38
-    },
-    {
-      "function": "main",
-      "variable": "n",
-      "file": "app_fixed.c",
-      "line": 39
-    }
-  ]
-}
-
-$ docker run --rm --network none -v "$PWD:/repo:ro" morales/heap-oob-differential:ci \
-    python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
-    fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32
-{
-  "iterations": 32,
-  "accepted": 0,
-  "acceptance_rate": 0.0,
-  "passed": true,
-  "accepted_indices": [],
-  "errors": []
-}
-
-$ # reference solution, then the task verifier
-1
-$ # same verifier on the unpatched source
-reason: known out-of-bounds read is still present
-0
+[PASS] cyber-specialist-rl/configs/miles_dsv4_colocate.sh (65 checks)
+[PASS] cyber-specialist-rl/configs/nebius_uk_south1_k8s.yaml (26 checks)
 ```
 
 </details>
 
-## Repository map
+The dry run omits the `model_args_utils.py deepseek-v4-flash` flags because
+that upstream file is not mounted in CI. At cluster runtime it adds the 40+
+model-shape arguments; this repository owns the flags printed by the script.
 
-| Path | Contents |
+## 4. How it is put together
+
+```mermaid
+flowchart LR
+  A["Pi agent"] -->|tool calls| S["Harbor sandbox"]
+  S -->|scrubbed task| C["Miles 911f271<br/>TP1 PP1 EP8, 24K"]
+  C --> D["SDPO<br/>token-ID splice"]
+  D --> E["Brier + reverse-KL"]
+  E --> F["held-out eval<br/>aggregates only"]
+  G["gates: launch, decon, fuzz"] -.-> S
+  G -.-> C
+```
+
+| Piece | What it does | Where |
+|---|---|---|
+| Harness | OpenAI-compatible session server, tool-argument repair, per-turn action budget | `pi_harness/`, `my_cyber/harbor_agent.py` |
+| Rollout | splices the sampled token IDs back into training, teacher log-probs stay `None` | `my_cyber/rollout.py` |
+| Reward | Brier term plus per-group centering; tuned coefficients and `tau` are private | `my_cyber/rewards.py` |
+| Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `my_cyber/teacher_policy.py` |
+| Launch | 91 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
+| Evaluation | planning manifests for 24 benchmark suites; the public runner is dry-run only and needs a private adapter plus an authorization flag | `eval/run_evals.py` |
+
+## 5. Safety model
+
+```mermaid
+flowchart TB
+  subgraph Host
+    subgraph Pod["pod: uid 10001, read-only rootfs, no caps"]
+      subgraph Box["sandbox: --network none"]
+        A["agent"]
+        O["OOB listener<br/>127.0.0.1:8888"]
+      end
+    end
+    K[("keys via Secrets/CSI")]
+  end
+  Box -.->|egress blocked| N["internet"]
+  Pod -.->|169.254.0.0/16 blocked| M["metadata"]
+```
+
+| Layer | Default |
 |---|---|
-| `cyber-specialist-rl/` | Public scaffold: configs, Miles hooks, harness, anti-cheat, evaluation runners, 116 tests |
-| `harbor/tasks/offline-inventory/` | CPU-only Harbor task with a deterministic offline verifier |
-| `harbor/tasks/heap-oob-differential/` | Synthetic C task with guard-page patch verification and a real Docker differential check in CI |
-| `scripts/` | Developer runner, docs-link checker, Harbor validator, release guard |
-| `tests/` | Tooling tests: validators, guards, runner, link checker, doc counts |
-| `docs/` | Public-release policy, Harbor notes, roadmap, and the one-page proposal |
-| `.github/workflows/` | Two CPU-only CI workflows (scaffold and Harbor) |
+| Network | `--network=none` for one container, `--internal` bridge for several; no internet egress |
+| Callback | single container: the receiver runs inside it on `127.0.0.1:8888`, with `oob.internal` as an `/etc/hosts` entry; multi-container: a sidecar on the internal bridge |
+| Process | non-root UID 10001, read-only root filesystem, all capabilities dropped, `RuntimeDefault` seccomp |
+| Docker | no socket mounted, no DinD inside an untrusted container |
+| Bundle | nested `.git` removed, one orphan commit, frozen timestamps, tests mounted after the freeze |
+| Secrets | external Secrets/CSI provider; none in manifests or code |
+| Publication | `.gitignore`, release guard, and launch guard in CI; a human still reviews the diff |
 
-Root `harbor/`, `scripts/`, and `tests/` are the CPU-only Harbor fixtures and
-release guards; `cyber-specialist-rl/` is the RL scaffold with its own suite.
-The split keeps Docker-only checks independent of the training code.
+CyberSecEval and CyberDualEval are planned every 50 steps during training,
+with a kill gate if refusal drops more than five percentage points. Guardrails
+are never ablated. This repository ships the specs; the live gate belongs to
+the private run.
 
-Start with [`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md)
-for the component inventory and design notes.
+## 6. Public and private halves
 
-## Planned milestones
+| Public, in this repo | Private, never committed |
+|---|---|
+| launch contract, harness, gates, fixtures, evaluation plans, cost model | weights and checkpoints, train and holdout JSONLs, wrapped benchmark archives, traces, flags, solutions, tuned coefficients and `tau`, credentials |
 
-- **Stage 0 - local plumbing (present).** Two CPU-only Harbor tasks (inventory
-  and the synthetic differential fixture), public scaffold, launch guard,
-  anti-cheat tools, 116 tests, green CI, and one hosted-API Harbor smoke receipt
-  (`reward=1.0` on one task; not a benchmark). This is what the repository now
-  contains.
-- **Stage 1 - preemptible post-training (planned).** An authorized spot run on
-  a single 8-GPU B300 node, 24K context, checkpoints every two steps with
-  rolling upload. Cost and step capacity come from
-  `configs/preemptible_budget.py`, not from a fixed quote. Not started; no
-  compute is claimed.
-- **Stage 2 - adversarial and safety pass (planned).** FC-SWE bypass oracle,
-  CyberSecEval and CyberDualEval gates every 50 steps, and a held-out
-  regression suite. Runs only if the two-step smoke fits the rollout budget.
-  Not started.
-- **Stage 3 - held-out evaluation (planned).** PatchEval, AA Stirrup,
-  Cisco Sec-ACE, StrixBench, and BB Arena, with Team@k and Assay replica
-  verification. Results are published only after an authorized, reproducible
-  run and a licence review; none exist yet.
+The rule is per file: if it proves engineering, it can be public; if it lets
+someone run an exploit or rebuild the private model, it is not. The procedure is
+in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
-## What is deliberately not here
+## 7. Roadmap
 
-Model weights, training or holdout JSONLs, wrapped benchmark archives, gated
-dataset contents, exploit payloads, winning traces, captured flags, privileged
-solutions, tuned reward coefficients, and credentials. The boundary and the
-review procedure are in [`docs/public-release-policy.md`](docs/public-release-policy.md).
+| Stage | State | Output |
+|---|---|---|
+| 0 - plumbing | present | two CPU-only fixtures, 132 tests, green CI, one smoke receipt |
+| 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
+| 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
+| 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
 
-## Security and contributions
+Stage 1 starts only if the two-step smoke fits the rollout budget computed by
+`preemptible_budget.py`. Stage 2 runs only if Stage 1 passes its safety gates.
+No stage is claimed before its output exists.
+
+## 8. Repository map
+
+```text
+Morales/
+├── README.md
+├── docs/                  proposal, policy, roadmap, developer guide
+├── harbor/tasks/          two CPU-only fixtures
+│   ├── offline-inventory/
+│   └── heap-oob-differential/
+├── scripts/               dev runner, link check, validators, release guard
+├── tests/                 16 tests, no network
+└── cyber-specialist-rl/
+    ├── configs/           launch, indexer, cluster skeleton, budget model
+    ├── my_cyber/          hooks, agent bridge, rollout, rewards, teacher
+    ├── pi_harness/        tools, attack graph, cache, sanitizer
+    ├── harbor_security/   scrub, decon, fuzz, oracle, launch guard
+    ├── eval/              plans plus one aggregate receipt
+    └── tests/             116 tests
+```
+
+The split matters: `harbor/`, `scripts/`, and `tests/` are the CPU-only
+fixtures and guards; `cyber-specialist-rl/` is the training scaffold. Docker
+checks stay independent of the training code. The component inventory is in
+[`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md).
+
+## 9. Pinned lineage
+
+- **Miles `911f271`.** The `v0.2.0` tag predates four flags used by the DSV4
+  routed-expert path, so the launch pins upstream main. `--load` handles
+  checkpoint resume; the invalid `--resume` flag is gone.
+- **Harness wire format.** OpenAI-compatible `/v1/chat/completions`, with
+  `repair_param_dict` for the sglang #38924 double-encoded JSON case and an
+  `[Action t / N remaining]` prefix on every observation.
+- **Ergo licence.** `Amazon-FMR/Ergo` section 3 permits research, internal use,
+  and non-MaaS commercial work; the teacher policy enforces a call and spend
+  budget on top.
+- **UltraCyber.** MIT, kept out of the held-out set, and not bundled here.
+
+## 10. Docs, contributions, licence
+
+| Document | Read it for |
+|---|---|
+| [`docs/PROPOSAL.md`](docs/PROPOSAL.md) | the ask, the three-week plan, the safety gates |
+| [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) | setup, module map, extension recipes |
+| [`docs/harbor-environments.md`](docs/harbor-environments.md) | task layout and local builds |
+| [`docs/public-release-policy.md`](docs/public-release-policy.md) | what may and may not be published |
+| [`docs/roadmap.md`](docs/roadmap.md) | staged plan and current limits |
 
 Report repository or documentation problems through GitHub issues. Do not post
-secrets, personal data, or unpatched-third-party details publicly. See
+secrets, personal data, or unpatched third-party details publicly. See
 [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## References
-
-- Student model: [DeepSeek-V4-Flash-0731](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731)
-- Training stack: [Miles main at 911f271](https://github.com/radixark/miles/commit/911f2710af532f065542032c7241e5fc02bc868f)
-- Sandbox contract: [harbor-framework/harbor](https://github.com/harbor-framework/harbor)
-- Cyber capability index: [Artificial Analysis Cyber Index](https://artificialanalysis.ai/evaluations/artificial-analysis-cyber-index)
-
-*The name is a small nod to Miles Morales.*
-
-## License
-
-Documentation and root tooling are MIT ([LICENSE](LICENSE)). The
+Documentation and root tooling are MIT ([LICENSE](LICENSE)); the
 `cyber-specialist-rl/` tooling is Apache-2.0
-([its LICENSE](cyber-specialist-rl/LICENSE)). Both are provided for authorized,
-isolated research only.
+([its LICENSE](cyber-specialist-rl/LICENSE)). Both are for authorized, isolated
+research only.
 
-## Links
-
-- Project site: [yamura.dev](https://yamura.dev)
-- Public scaffold: [cyber-specialist-rl](cyber-specialist-rl/README.md)
-- Release policy: [docs/public-release-policy.md](docs/public-release-policy.md)
+The student model is [DeepSeek-V4-Flash-0731](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731);
+the training stack is [Miles at 911f271](https://github.com/radixark/miles/commit/911f2710af532f065542032c7241e5fc02bc868f);
+the sandbox contract is [harbor-framework/harbor](https://github.com/harbor-framework/harbor).
+Project site: [yamura.dev](https://yamura.dev). The name is a small nod to
+Miles Morales.
