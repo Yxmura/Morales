@@ -1,8 +1,8 @@
 # cyber-specialist-rl
 
 **Public engineering for a safety-bounded, security-domain reinforcement-learning
-research project.** Student model: `DeepSeek-V4-Flash-0731` (MIT, private
-checkpoint). Orchestration: Miles main (`911f271`) + SGLang on 8x B300. Public assets are
+research project.** Student model: `DeepSeek-V4-Flash-0731` (MIT licence; the weights are not
+stored here). Orchestration: Miles main (`911f271`) + SGLang on 8× B300. Public assets are
 infrastructure, anti-cheat locks, and evaluation runners only.
 
 > **Scope notice.** This repository is a research scaffold. It contains **no**

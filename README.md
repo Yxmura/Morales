@@ -26,7 +26,7 @@ on a single 8-GPU B300 node at 24K context.
 | `make check` | 246 tests, 19 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
-| `make fixtures` | runs the nineteen behavioral fixtures before and after the fix | Python, ~7 s |
+| `make fixtures` | runs the nineteen behavioral fixtures before and after the fix | Python, ~11 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
@@ -114,7 +114,7 @@ Four rules the design follows:
 ## 3. Quickstart
 
 ```bash
-make check   # every CPU-only gate, ~4 s
+make check   # every CPU-only gate, ~35 s
 make harbor  # Docker only: build the fixture, run the oracle and both rewards
 ```
 
@@ -140,8 +140,8 @@ DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
 python3 cyber-specialist-rl/configs/preemptible_budget.py
 ```
 
-Python 3.10+ and the standard library. Docker is needed only for the two Harbor
-fixtures. The developer guide maps modules, extension points, and failure modes:
+Python 3.10+ and the standard library. Docker is needed only for `make harbor`,
+`make harbor-all`, and `import_bundle.py --run`; every other gate runs offline. The developer guide maps modules, extension points, and failure modes:
 [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md).
 
 <details>
@@ -261,8 +261,9 @@ Morales/
 ├── README.md
 ├── docs/                  proposal, policy, roadmap, developer guide
 ├── harbor/tasks/          twenty-one CPU-only tasks, twenty of them security
-│   ├── offline-inventory/
-│   └── heap-oob-differential/
+│   ├── heap-oob-differential/   the Docker C fixture
+│   ├── offline-inventory/       the supplemental smoke task
+│   └── ...                      nineteen behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
 ├── tests/                 59 tests, no network
@@ -275,9 +276,8 @@ Morales/
     └── tests/             187 tests
 ```
 
-The split matters: `harbor/`, `scripts/`, and `tests/` are the CPU-only
-fixtures and guards; `cyber-specialist-rl/` is the training scaffold. Docker
-checks stay independent of the training code. The component inventory is in
+Docker checks stay independent of the training code: `make check` never needs
+the daemon. The component inventory is in
 [`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md).
 
 ## 9. Pinned lineage
