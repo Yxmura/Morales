@@ -13,6 +13,27 @@ ORACLE = TASK / "tests" / "oracle_http.py"
 SCENARIO = TASK / "tests" / "scenario.json"
 REFERENCE = TASK / "tests" / "reference" / "app.py"
 VULNERABLE = TASK / "environment" / "app.py"
+FILE_TASK = ROOT / "harbor" / "tasks" / "web-file-traversal"
+
+
+def run_task(task: Path, candidate: Path, reference: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [
+            sys.executable,
+            str(task / "tests" / "oracle_http.py"),
+            "--candidate",
+            str(candidate),
+            "--reference",
+            str(reference),
+            "--scenario",
+            str(task / "tests" / "scenario.json"),
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
 
 
 def run(candidate: Path, reference: Path = REFERENCE) -> subprocess.CompletedProcess:
@@ -71,6 +92,25 @@ class HttpOracleTests(unittest.TestCase):
         report = json.loads(result.stdout)
         failed = {step["name"] for step in report["steps"] if not step["ok"]}
         self.assertIn("alice reads her own note", failed)
+
+    def test_file_service_fixture_separates(self) -> None:
+        vulnerable = run_task(
+            FILE_TASK, FILE_TASK / "environment" / "app.py", FILE_TASK / "tests" / "reference" / "app.py"
+        )
+        reference = run_task(
+            FILE_TASK,
+            FILE_TASK / "tests" / "reference" / "app.py",
+            FILE_TASK / "tests" / "reference" / "app.py",
+        )
+        self.assertEqual(vulnerable.returncode, 1, vulnerable.stdout)
+        self.assertEqual(reference.returncode, 0, reference.stdout)
+        failures = {
+            step["name"]
+            for step in json.loads(vulnerable.stdout)["steps"]
+            if not step["ok"]
+        }
+        self.assertIn("parent traversal is denied", failures)
+        self.assertIn("encoded traversal is denied", failures)
 
     def test_a_server_that_never_starts_is_a_fixture_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

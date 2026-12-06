@@ -23,9 +23,9 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 157 tests, 14 fixtures both ways, layout, release guard, docs links | Python, ~9 s |
+| `make check` | 158 tests, 15 fixtures both ways, layout, release guard, docs links | Python, ~10 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
-| `make fixtures` | runs the fourteen behavioral fixtures unpatched and patched | Python, ~4 s |
+| `make fixtures` | runs the fifteen behavioral fixtures unpatched and patched | Python, ~5 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
@@ -71,14 +71,15 @@ submissions, none accepted. The last two are the real verifier on an empty
 submission and on the published patch. Summary fields only; the full JSON
 includes DWARF locations and per-iteration detail.
 
-`make harbor` is the native fixture. Fourteen behavioral fixtures also run
+`make harbor` is the native fixture. Fifteen behavioral fixtures also run
 without Docker, each required to fail unpatched and pass patched: cross-tenant
 access, multi-step escalation, injection, SSRF, sessions and CSRF, JWT
 verification, token arithmetic, deny precedence, cloud configuration,
 dependency integrity, crypto hygiene, malware triage, and alert triage. One of
-them is an HTTP service: the verifier starts the submitted app on loopback,
+them are HTTP services: the verifier starts the submitted app on loopback,
 sends the same requests to it and to a reference, and requires per-owner
-authorization with no leaked body. `make
+authorization with no leaked body, and file reads that stay inside the served
+root. `make
 fixtures` runs them; [`docs/coverage.md`](docs/coverage.md) maps offensive
 versus defensive coverage and the gaps.
 
@@ -118,7 +119,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 26 tests, no network, no GPU.
+# 27 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 131 tests covering every contract below.
@@ -145,7 +146,7 @@ fixtures. The developer guide maps modules, extension points, and failure modes:
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 26 tests in 3.496s
+Ran 27 tests in 4.463s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
@@ -231,7 +232,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | fifteen security fixtures, 157 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | sixteen security fixtures, 158 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -246,11 +247,11 @@ No stage is claimed before its output exists.
 Morales/
 ├── README.md
 ├── docs/                  proposal, policy, roadmap, developer guide
-├── harbor/tasks/          sixteen CPU-only tasks, fifteen of them security
+├── harbor/tasks/          seventeen CPU-only tasks, sixteen of them security
 │   ├── offline-inventory/
 │   └── heap-oob-differential/
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 26 tests, no network
+├── tests/                 27 tests, no network
 └── cyber-specialist-rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── my_cyber/          hooks, agent bridge, rollout, rewards, teacher

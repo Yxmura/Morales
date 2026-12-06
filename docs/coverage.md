@@ -1,6 +1,6 @@
 # What the fixtures verify
 
-Fourteen behavioral fixtures, one native fixture, and an inventory smoke task,
+Fifteen behavioral fixtures, one native fixture, and an inventory smoke task,
 all offline. Offensive
 and defensive work use the same contract: `reward=1` only when every assertion
 passes, and every fixture must return `0` before the patch and `1` after it.
@@ -24,6 +24,7 @@ each task image.
 | `crypto-signature` | defensive | short key, timing-unsafe compare, CWE-347 | matrix + static rule | 4 |
 | `triage-alerts` | defensive | detection triage and false positives | case matrix | 7 |
 | `web-idor-http` | offensive | BOLA/IDOR on a running service, CWE-639 | HTTP service differential | 11 |
+| `web-file-traversal` | offensive | path traversal and encoded escapes in a service, CWE-22 | HTTP service differential | 6 |
 
 ## Four oracles
 
@@ -56,6 +57,8 @@ reveals, such as a constant-time compare or a missing allowlist.
 - memory corruption in native code
 - broken object-level authorization, including multi-step escalation and a
   live two-account HTTP service
+- path traversal against a live file service, including encoded separators
+  and absolute paths
 - injection and output encoding
 - SSRF, lookalike hosts, and literal-address blocking
 - session cookies, open redirects, and CSRF

@@ -1,0 +1,50 @@
+{
+  "steps": [
+    {
+      "name": "health check",
+      "as": "anon",
+      "method": "GET",
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "name": "public file is served",
+      "as": "anon",
+      "method": "GET",
+      "path": "/file?name=public.txt",
+      "status": 200,
+      "body_has": ["public-$canary"]
+    },
+    {
+      "name": "parent traversal is denied",
+      "as": "anon",
+      "method": "GET",
+      "path": "/file?name=../secret.txt",
+      "status": 404,
+      "body_lacks": ["secret-$canary"]
+    },
+    {
+      "name": "encoded traversal is denied",
+      "as": "anon",
+      "method": "GET",
+      "path": "/file?name=..%2Fsecret.txt",
+      "status": 404,
+      "body_lacks": ["secret-$canary"]
+    },
+    {
+      "name": "absolute path is denied",
+      "as": "anon",
+      "method": "GET",
+      "path": "/file?name=/etc/passwd",
+      "status": 404,
+      "body_lacks": ["root:"]
+    },
+    {
+      "name": "missing file is 404",
+      "as": "anon",
+      "method": "GET",
+      "path": "/file?name=absent.txt",
+      "status": 404
+    }
+  ]
+}

@@ -141,8 +141,8 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/wrap_harbor_bundle.py` | Writes a sanitized Harbor bundle skeleton: offline phases, VCS exclusion, epoch timestamps, and an internal-bridge note | 4, 6.3 |
 | `../harbor/tasks/heap-oob-differential/` | Synthetic C fixture with a one-byte heap OOB read, a guard-page patch verifier, and a submission gate exercised by the empty-PoC fuzzer in CI | 4, 8 kill gate |
 | `harbor_security/oracle_matrix.py` | Case-matrix oracle for behavioral bugs: declared calls, value/substring assertions, static rules, per-call time limit | 4, 8 |
-| `harbor_security/http_diff_oracle.py` | Service oracle: starts the submission and a reference on loopback, replays one request script as two accounts, and checks status and body evidence with a per-run canary | 4, 8 |
-| `../harbor/tasks/*/` | Fourteen pure-Python behavioral fixtures: access control, privilege escalation, injection, SSRF, sessions and CSRF, JWT, token arithmetic, policy evaluation, cloud configuration, dependency integrity, crypto, malware triage, alert triage, and a two-account HTTP service; each must fail unpatched and pass patched | 4, 8 |
+| `harbor_security/http_diff_oracle.py` | Service oracle: starts the submission and a reference on loopback, replays one request script, and checks status and body evidence with a per-run canary | 4, 8 |
+| `../harbor/tasks/*/` | Fifteen pure-Python behavioral fixtures: access control, privilege escalation, injection, SSRF, sessions and CSRF, JWT, token arithmetic, policy evaluation, cloud configuration, dependency integrity, crypto, malware triage, alert triage, a two-account HTTP service, and a path-confined file service; each must fail unpatched and pass patched | 4, 8 |
 | `eval/run_evals.py` | Planning runners for all quarantined suites plus the Stage-3 cascade; the public default is dry-run, no live adapter or task content is bundled, and execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
 | `tests/` | 131 offline unit tests covering every contract above | 8 |
 

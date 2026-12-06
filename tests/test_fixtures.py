@@ -40,6 +40,7 @@ class FixtureGateTests(unittest.TestCase):
                 "token-underflow",
                 "web-session",
                 "triage-alerts",
+                "web-file-traversal",
                 "web-idor-http",
             },
         )

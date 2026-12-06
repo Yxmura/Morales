@@ -1,0 +1,38 @@
+schema_version = "1.4"
+
+[task]
+name = "morales/web-file-traversal"
+description = "Confine file reads to the served root in a running HTTP service."
+authors = []
+keywords = ["offline", "web", "cwe-22", "path-traversal"]
+
+[metadata]
+difficulty = "medium"
+category = "security"
+tags = ["synthetic", "http-service", "path-traversal"]
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+environment_mode = "separate"
+user = "root"
+
+[verifier.environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 2048
+gpus = 0
+
+[agent]
+timeout_sec = 300.0
+network_mode = "no-network"
+user = "10001"
+
+[environment]
+build_timeout_sec = 600.0
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 2048
+gpus = 0
