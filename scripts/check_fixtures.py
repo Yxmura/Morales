@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT / "harbor" / "tasks"
 CANONICAL_ORACLE = ROOT / "cyber-specialist-rl" / "harbor_security" / "oracle_matrix.py"
 CANONICAL_HTTP_ORACLE = ROOT / "cyber-specialist-rl" / "harbor_security" / "http_diff_oracle.py"
+CANONICAL_ANSWER_ORACLE = ROOT / "cyber-specialist-rl" / "harbor_security" / "answer_oracle.py"
 TIMEOUT_S = 30.0
 
 
@@ -183,9 +184,98 @@ def check_http_task(task: Path, docker: bool = False) -> dict:
     return row
 
 
+def run_answer_oracle(task: Path, workspace: Path) -> dict:
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(task / "tests" / "oracle_answer.py"),
+            "--workspace",
+            str(workspace),
+            "--expected",
+            str(task / "tests" / "expected.json"),
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=TIMEOUT_S,
+        check=False,
+    )
+    try:
+        report = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return {"reward": None, "error": result.stderr.strip() or result.stdout.strip()}
+    report["error"] = result.stderr.strip()
+    return report
+
+
+def check_answer_task(task: Path, docker: bool = False) -> dict:
+    name = task.name
+    expected = task / "tests" / "expected.json"
+    oracle = task / "tests" / "oracle_answer.py"
+    solve = task / "solution" / "solve.sh"
+    evidence = task / "environment" / "evidence"
+    row: dict = {"task": name, "ok": False, "detail": ""}
+
+    for path in (expected, oracle, solve):
+        if not path.is_file():
+            row["detail"] = f"missing {path.relative_to(task)}"
+            return row
+    if not evidence.is_dir():
+        row["detail"] = "missing environment/evidence"
+        return row
+
+    if digest(oracle) != digest(CANONICAL_ANSWER_ORACLE):
+        row["detail"] = "vendored oracle differs from harbor_security/answer_oracle.py"
+        return row
+
+    with tempfile.TemporaryDirectory() as tmp:
+        workspace = Path(tmp)
+        shutil.copytree(evidence, workspace / "evidence")
+
+        if docker:
+            try:
+                _build_image(task)
+            except RuntimeError as exc:
+                row["detail"] = f"image build failed: {exc}"
+                return row
+            zero = _docker_reward(task, workspace, patched=False)
+            one = _docker_reward(task, workspace, patched=True)
+            if zero != "0" or one != "1":
+                row["detail"] = f"docker rewards {zero!r}/{one!r}, expected 0/1"
+                return row
+        else:
+            before = run_answer_oracle(task, workspace)
+            if before.get("reward") != 0:
+                row["detail"] = f"unanswered reward={before.get('reward')} ({before.get('error', '')})"
+                row["before"] = before
+                return row
+
+            env = {**os.environ, "WORKSPACE": str(workspace)}
+            solved = subprocess.run(
+                ["sh", str(solve)], env=env, capture_output=True, text=True,
+                timeout=TIMEOUT_S, check=False,
+            )
+            if solved.returncode != 0:
+                row["detail"] = f"solution failed: {solved.stderr.strip()}"
+                return row
+
+            after = run_answer_oracle(task, workspace)
+            if after.get("reward") != 1:
+                row["detail"] = f"solved reward={after.get('reward')} {after.get('errors', '')}"
+                row["after"] = after
+                return row
+
+    spec = json.loads(expected.read_text())
+    row["ok"] = True
+    row["cases"] = len(spec.get("fields", {}))
+    return row
+
+
 def check_task(task: Path, docker: bool = False) -> dict:
     if (task / "tests" / "scenario.json").is_file():
         return check_http_task(task, docker)
+    if (task / "tests" / "expected.json").is_file():
+        return check_answer_task(task, docker)
 
     name = task.name
     cases = task / "tests" / "cases.json"
@@ -260,6 +350,7 @@ def main(argv: list[str] | None = None) -> int:
     tasks = sorted(
         {path.parent.parent for path in TASKS.glob("*/tests/cases.json")}
         | {path.parent.parent for path in TASKS.glob("*/tests/scenario.json")}
+        | {path.parent.parent for path in TASKS.glob("*/tests/expected.json")}
     )
     if not tasks:
         print("no case-matrix fixtures found", file=sys.stderr)

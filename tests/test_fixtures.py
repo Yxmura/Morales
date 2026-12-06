@@ -32,6 +32,7 @@ class FixtureGateTests(unittest.TestCase):
                 "cloud-iac",
                 "crypto-signature",
                 "iam-deny",
+                "incident-triage",
                 "jwt-verify",
                 "malware-triage",
                 "output-escaping",
@@ -63,6 +64,14 @@ class FixtureGateTests(unittest.TestCase):
         self.assertTrue(http_copies)
         for copy in http_copies:
             self.assertEqual(copy.read_bytes(), canonical_http, copy)
+
+        canonical_answer = (
+            ROOT / "cyber-specialist-rl" / "harbor_security" / "answer_oracle.py"
+        ).read_bytes()
+        answer_copies = sorted(TASKS.glob("*/tests/oracle_answer.py"))
+        self.assertTrue(answer_copies)
+        for copy in answer_copies:
+            self.assertEqual(copy.read_bytes(), canonical_answer, copy)
 
 
 if __name__ == "__main__":

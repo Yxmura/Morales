@@ -1,0 +1,11 @@
+{
+  "answer": "answer.json",
+  "artifacts": ["evidence/access.log", "evidence/staging.b64", "evidence/notes.txt"],
+  "decode": ["evidence/staging.b64"],
+  "fields": {
+    "attacker_ip": "198.51.100.23",
+    "traversal_path": "/files?name=../../etc/passwd",
+    "exfil_endpoint": "/upload",
+    "flag": "flag{morales-triage-7f3a}"
+  }
+}

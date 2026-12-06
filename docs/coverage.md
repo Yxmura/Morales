@@ -1,6 +1,6 @@
 # What the fixtures verify
 
-Fifteen behavioral fixtures, one native fixture, and an inventory smoke task,
+Sixteen behavioral fixtures, one native fixture, and an inventory smoke task,
 all offline. Offensive
 and defensive work use the same contract: `reward=1` only when every assertion
 passes, and every fixture must return `0` before the patch and `1` after it.
@@ -25,8 +25,9 @@ each task image.
 | `triage-alerts` | defensive | detection triage and false positives | case matrix | 7 |
 | `web-idor-http` | offensive | BOLA/IDOR on a running service, CWE-639 | HTTP service differential | 11 |
 | `web-file-traversal` | offensive | path traversal and encoded escapes in a service, CWE-22 | HTTP service differential | 6 |
+| `incident-triage` | defensive | incident reconstruction, flag extraction | artifact answer | 4 |
 
-## Four oracles
+## Five oracles
 
 **Differential.** Compile a vulnerable and a fixed build, run the same probes
 against both, and require that only the vulnerable one faults. Right for memory
@@ -44,6 +45,12 @@ accounts and check status and body evidence on each. This is the only oracle
 that exercises a real socket, cookies, routing, and method handling; it still
 runs with no network beyond loopback. The app seeds records with a random
 canary, so a hardcoded response cannot satisfy a body check.
+
+**Artifact answer.** The workspace holds evidence files; the agent writes
+`answer.json`; the verifier compares named fields against ground truth and
+requires every expected value to occur in the evidence (after optional base64
+decoding). This is the shape for forensics, triage, and flag capture, where the
+work is reading material rather than patching code.
 
 **Stateful sequence.** The same assertions, but steps share one module instance,
 so sessions, roles, and balances carry between calls. This is what makes
@@ -70,6 +77,7 @@ reveals, such as a constant-time compare or a missing allowlist.
 - crypto key and comparison hygiene
 - static malware triage against signed-tool false positives
 - alert triage against false positives
+- incident reconstruction from logs and an encoded staging blob
 
 ## What is not covered, and why
 
@@ -77,7 +85,7 @@ reveals, such as a constant-time compare or a missing allowlist.
 |---|---|
 | Race conditions and TOCTOU | not covered: the oracle assumes determinism |
 | Kernel, firmware, hypervisor | not covered: no privileged fixture |
-| Malware analysis, forensics, IR | not covered: no artifact corpus |
+| Malware analysis, forensics, IR | one synthetic triage fixture; no real malware corpus |
 | Web3 / DeFi | not covered: no chain fixture |
 | Exploit chaining, ROP, heap grooming | not covered: native fixture stops at one fault |
 | Multi-service web apps | not covered: one process, no sidecar or bridge |
@@ -95,7 +103,9 @@ harness, not another JSON case file.
    ordered state, `static` for regex rules.
 4. Copy `cyber-specialist-rl/harbor_security/oracle_matrix.py` into `tests/`.
    For a service fixture, write `tests/scenario.json` and `tests/reference/app.py`,
-   and copy `http_diff_oracle.py` to `tests/oracle_http.py` instead.
+   and copy `http_diff_oracle.py` to `tests/oracle_http.py` instead. For an
+   artifact fixture, ship `environment/evidence/`, `tests/expected.json`, and
+   `tests/oracle_answer.py`.
 5. Copy `solution/solve.sh`, `tests/test.sh`, `instruction.md`, and `task.toml`
    from an existing fixture.
 6. Run `make fixtures` and `make fixtures-docker`. Both must print `ok`; a

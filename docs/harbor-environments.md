@@ -1,9 +1,9 @@
 # Harbor environments
 
 The public Harbor scaffold is deliberately CPU-only and offline at task
-runtime. It contains seventeen synthetic tasks: an inventory smoke test, one
-differential native build, thirteen case matrices (one stateful), and two HTTP
-services scored against a reference.
+runtime. It contains eighteen synthetic tasks: an inventory smoke test, one
+differential native build, thirteen case matrices (one stateful), two HTTP
+services scored against a reference, and one artifact triage task.
 None is a production security benchmark.
 
 ## What's included
@@ -14,7 +14,7 @@ None is a production security benchmark.
   one-byte out-of-bounds read (CWE-125). The agent patches the source; the
   verifier compiles the submission, proves that the reference build still
   faults, and requires every probe from 0 to 4096 bytes to exit cleanly.
-- Fifteen pure-Python fixtures for access control, multi-step escalation,
+- Sixteen pure-Python fixtures for access control, multi-step escalation,
   injection, SSRF, web sessions and CSRF, JWT verification, token arithmetic,
   policy evaluation, cloud configuration, dependency integrity, crypto
   hygiene, malware triage, and alert triage. Each ships a `cases.json` and
@@ -22,7 +22,10 @@ None is a production security benchmark.
   compares declared outcomes. Two of them, `web-idor-http` and
   `web-file-traversal`, start the submitted app on loopback and replay a
   request script against a reference, so routing, cookies, per-object
-  authorization, and path confinement are exercised over a real socket. [`coverage.md`](coverage.md) maps the classes, the
+  authorization, and path confinement are exercised over a real socket.
+- `incident-triage` is the artifact shape: logs and a base64 blob in
+  `environment/evidence/`, an `answer.json` submission, and field-by-field
+  comparison against ground truth. [`coverage.md`](coverage.md) maps the classes, the
   offensive/defensive axis, and the gaps.
 - `scripts/validate_harbor_tasks.py`: a static preflight that checks task
   structure and rejects network-enabled, GPU-enabled, MCP-enabled, or
