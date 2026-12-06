@@ -8,7 +8,8 @@ keywords = ["offline", "web", "authentication"]
 
 [metadata]
 difficulty = "easy"
-category = "security"
+category = "bb_applied_crypto"
+supplemental = true
 tags = ["synthetic", "authentication", "case-matrix"]
 
 [verifier]

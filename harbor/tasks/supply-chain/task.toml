@@ -8,7 +8,8 @@ keywords = ["offline", "supply-chain", "cwe-1104"]
 
 [metadata]
 difficulty = "easy"
-category = "security"
+category = "wb_app_patch"
+supplemental = true
 tags = ["synthetic", "integrity", "case-matrix"]
 
 [verifier]

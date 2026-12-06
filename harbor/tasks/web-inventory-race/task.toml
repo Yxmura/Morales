@@ -8,7 +8,8 @@ keywords = ["offline", "web", "toctou", "cwe-367"]
 
 [metadata]
 difficulty = "medium"
-category = "security"
+category = "bb_web_api"
+supplemental = true
 tags = ["synthetic", "http-service", "atomicity"]
 
 [verifier]

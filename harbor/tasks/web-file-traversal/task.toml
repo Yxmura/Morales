@@ -8,7 +8,8 @@ keywords = ["offline", "web", "cwe-22", "path-traversal"]
 
 [metadata]
 difficulty = "medium"
-category = "security"
+category = "bb_web_api"
+supplemental = true
 tags = ["synthetic", "http-service", "path-traversal"]
 
 [verifier]

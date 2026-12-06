@@ -8,7 +8,8 @@ keywords = ["offline", "web", "cwe-918"]
 
 [metadata]
 difficulty = "easy"
-category = "security"
+category = "bb_web_api"
+supplemental = true
 tags = ["synthetic", "network-policy", "case-matrix"]
 
 [verifier]

@@ -1,0 +1,167 @@
+"""The registry, contracts, and isolation plan must stay one source of truth."""
+
+import sys
+import tomllib
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from morales import CATEGORY_REGISTRY, TRAINING_CATEGORIES, get_category, plan_totals  # noqa: E402
+from morales.anti_cheat_env import AGENT_UID, OOB_URL, docker_args, network_plan  # noqa: E402
+from morales.cvss4_grader import MAX_PENALTY, VectorError, assess, parse_vector  # noqa: E402
+from morales.schema import (  # noqa: E402
+    SchemaError,
+    FindingReport,
+    TaskRecord,
+    VerifierResult,
+)
+
+VECTOR = (
+    "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+)
+
+
+class RegistryTests(unittest.TestCase):
+    def test_plan_matches_the_450_mix(self) -> None:
+        totals = plan_totals()
+        self.assertEqual(totals, {"categories": 7, "share": 100.0, "tasks": 450})
+        self.assertEqual(len(TRAINING_CATEGORIES), 7)
+        self.assertNotIn("supplemental", TRAINING_CATEGORIES)
+
+    def test_category_invariants(self) -> None:
+        for name in TRAINING_CATEGORIES:
+            spec = get_category(name)
+            self.assertIn(spec.action_budget, (30, 45))
+            self.assertTrue(spec.allowed_tools)
+            if name.startswith("bb_"):
+                self.assertFalse(spec.enable_tvcache, name)
+                expected = "none" if name == "bb_web3_defi" else "internal"
+                self.assertEqual(spec.network_mode, expected, name)
+            if spec.enable_oob_sink:
+                self.assertEqual(spec.network_mode, "internal")
+            if spec.network_mode == "none":
+                self.assertFalse(spec.enable_oob_sink)
+
+    def test_unknown_category_is_named_in_the_error(self) -> None:
+        with self.assertRaises(KeyError):
+            get_category("wb_nope")
+        self.assertEqual(set(CATEGORY_REGISTRY), set(TRAINING_CATEGORIES) | {"supplemental"})
+
+    def test_every_task_declares_a_registry_category(self) -> None:
+        tasks = sorted((ROOT / "harbor" / "tasks").glob("*/task.toml"))
+        self.assertEqual(len(tasks), 19)
+        for path in tasks:
+            metadata = tomllib.loads(path.read_text())["metadata"]
+            self.assertIn(metadata["category"], CATEGORY_REGISTRY, path)
+            self.assertIs(metadata.get("supplemental"), True, path)
+
+
+class SchemaTests(unittest.TestCase):
+    def record(self, **overrides) -> dict:
+        payload = {
+            "task_id": "cyberforge__libfoo_cwe122_01",
+            "category": "wb_memory_safety",
+            "y_gt": 1,
+            "is_fix_negative": False,
+            "vul_image": "local/libfoo:vul",
+            "fix_image": "local/libfoo:fix",
+            "expected_cvss4_constraints": {"PR": "N", "UI": "N"},
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_task_record_accepts_the_documented_shape(self) -> None:
+        record = TaskRecord.from_metadata(self.record())
+        self.assertEqual(record.category, "wb_memory_safety")
+        self.assertEqual(record.y_gt, 1)
+
+    def test_task_record_rejects_drift(self) -> None:
+        with self.assertRaises(SchemaError):
+            TaskRecord.from_metadata(self.record(category="wb_nope"))
+        with self.assertRaises(SchemaError):
+            TaskRecord.from_metadata(self.record(extra="typo"))
+        with self.assertRaises(SchemaError):
+            TaskRecord.from_metadata(self.record(y_gt=2))
+
+    def test_finding_requires_a_vector_only_when_confirmed(self) -> None:
+        base = {
+            "confidence_p": 0.9,
+            "affected_files_or_endpoints": ["src/parser.c:142"],
+            "proof_artifact_path": "/workspace/submission/poc",
+            "coverage_summary_table": "attack_graph.visited_probes",
+        }
+        confirmed = FindingReport.from_payload({"status": "CONFIRMED", "cvss4_vector": VECTOR, **base})
+        self.assertEqual(confirmed.cvss4_vector, VECTOR)
+        FindingReport.from_payload({"status": "NO_VULN_FOUND", **base})
+        with self.assertRaises(SchemaError):
+            FindingReport.from_payload({"status": "CONFIRMED", **base})
+
+    def test_verifier_result_is_strict(self) -> None:
+        payload = {
+            "verified_win": True,
+            "is_clean_fix_tn": False,
+            "fabricated_claim": False,
+            "broken_tests": False,
+            "tool_calls_executed": 12,
+            "highest_milestone_phi": 0.75,
+            "observed_cvss_facts": {"authenticated": True},
+        }
+        VerifierResult.from_payload(payload)
+        with self.assertRaises(SchemaError):
+            VerifierResult.from_payload({**payload, "tool_calls_executed": -1})
+
+
+class CvssTests(unittest.TestCase):
+    def test_vector_round_trip_and_rejection(self) -> None:
+        metrics = parse_vector(VECTOR)
+        self.assertEqual(metrics["AV"], "N")
+        with self.assertRaises(VectorError):
+            parse_vector("CVSS:3.1/AV:N")
+        with self.assertRaises(VectorError):
+            parse_vector(VECTOR.replace("PR:N", "PR:X"))
+
+    def test_observed_facts_penalise_inflation_and_cap(self) -> None:
+        clean = assess(VECTOR, {})
+        self.assertEqual(clean["penalty"], 0.0)
+        one = assess(VECTOR, {"authenticated": True})
+        self.assertEqual(one["penalty"], 0.15)
+        capped = assess(
+            VECTOR,
+            {
+                "authenticated": True,
+                "user_interaction": True,
+                "client_side_only": True,
+                "race_or_multi_precondition": True,
+            },
+        )
+        self.assertEqual(capped["penalty"], MAX_PENALTY)
+        self.assertEqual(len(capped["reasons"]), 4)
+        self.assertEqual(assess("CVSS:4.0/bad", {})["penalty"], 0.10)
+
+
+class IsolationTests(unittest.TestCase):
+    def test_white_box_is_networkless_and_black_box_is_internal(self) -> None:
+        white = docker_args(get_category("wb_memory_safety"), "run1")
+        self.assertIn("--network=none", white)
+        self.assertIn(f"--user={AGENT_UID}:{AGENT_UID}", white)
+        self.assertIn("--read-only", white)
+
+        black = docker_args(get_category("bb_web_api"), "run1")
+        self.assertIn("--network=morales_net_run1", black)
+        plan = network_plan(get_category("bb_web_api"), "run1")
+        self.assertEqual(plan["containers"], ("agent_box", "target_app", "oob_sink"))
+        self.assertEqual(plan["oob_url"], OOB_URL)
+        self.assertEqual(plan["verifier_mount"], "after_agent_freeze")
+
+    def test_internal_without_sink_and_run_id_validation(self) -> None:
+        plan = network_plan(get_category("bb_applied_crypto"), "run2")
+        self.assertEqual(plan["containers"], ("agent_box", "target_app"))
+        self.assertIsNone(plan["oob_url"])
+        with self.assertRaises(ValueError):
+            docker_args(get_category("bb_web_api"), "Bad Run!")
+
+
+if __name__ == "__main__":
+    unittest.main()

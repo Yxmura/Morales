@@ -23,7 +23,7 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 162 tests, 17 fixtures both ways, layout, release guard, docs links | Python, ~12 s |
+| `make check` | 174 tests, 17 fixtures both ways, layout, release guard, docs links | Python, ~13 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make fixtures` | runs the seventeen behavioral fixtures before and after the fix | Python, ~6 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
@@ -121,7 +121,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 31 tests, no network, no GPU.
+# 43 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 131 tests covering every contract below.
@@ -148,7 +148,7 @@ fixtures. The developer guide maps modules, extension points, and failure modes:
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 31 tests in 4.926s
+Ran 43 tests in 5.453s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
@@ -186,6 +186,8 @@ flowchart LR
 | Reward | Brier term plus per-group centering; tuned coefficients and `tau` are private | `my_cyber/rewards.py` |
 | Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `my_cyber/teacher_policy.py` |
 | Launch | 91 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
+| Categories | seven training categories in one registry: tool whitelist, network mode, budget, cache use, CVSS mode | `morales/categories.py` |
+| Contracts | strict task, finding, and verifier records; unknown keys fail | `morales/schema.py` |
 | Evaluation | planning manifests for 24 benchmark suites; the public runner is dry-run only and needs a private adapter plus an authorization flag | `eval/run_evals.py` |
 
 ## 5. Safety model
@@ -234,7 +236,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | eighteen security fixtures, 162 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | eighteen security fixtures, 174 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -252,8 +254,9 @@ Morales/
 ├── harbor/tasks/          nineteen CPU-only tasks, eighteen of them security
 │   ├── offline-inventory/
 │   └── heap-oob-differential/
+├── morales/               category registry, strict schemas, CVSS calibration, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 31 tests, no network
+├── tests/                 43 tests, no network
 └── cyber-specialist-rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── my_cyber/          hooks, agent bridge, rollout, rewards, teacher
@@ -289,6 +292,7 @@ checks stay independent of the training code. The component inventory is in
 | [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) | setup, module map, extension recipes |
 | [`docs/harbor-environments.md`](docs/harbor-environments.md) | task layout and local builds |
 | [`docs/public-release-policy.md`](docs/public-release-policy.md) | what may and may not be published |
+| [`docs/categories.md`](docs/categories.md) | seven task categories, their limits, and the registry |
 | [`docs/external-bundles.md`](docs/external-bundles.md) | importing your own vul/fix bundle |
 | [`docs/roadmap.md`](docs/roadmap.md) | staged plan and current limits |
 

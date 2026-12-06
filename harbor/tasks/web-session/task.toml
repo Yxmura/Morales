@@ -8,7 +8,8 @@ keywords = ["offline", "web", "cwe-1004"]
 
 [metadata]
 difficulty = "easy"
-category = "security"
+category = "wb_auth_logic"
+supplemental = true
 tags = ["synthetic", "session-security", "case-matrix"]
 
 [verifier]

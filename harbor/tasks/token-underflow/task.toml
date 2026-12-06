@@ -8,7 +8,8 @@ keywords = ["offline", "web3", "cwe-191"]
 
 [metadata]
 difficulty = "easy"
-category = "security"
+category = "bb_web3_defi"
+supplemental = true
 tags = ["synthetic", "financial-logic", "case-matrix"]
 
 [verifier]

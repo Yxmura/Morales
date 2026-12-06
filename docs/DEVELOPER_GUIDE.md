@@ -46,6 +46,7 @@ a warning, not a failure.
 
 | Path | What lives there | Change it when |
 |---|---|---|
+| `morales/` | Category registry, strict task/finding/verifier contracts, CVSS calibration, isolation planning | adding a category or changing a tool whitelist |
 | `cyber-specialist-rl/configs/` | Miles launch script, TE BF16 indexer, Nebius K8s and bootstrap, preemptible budget model, Stage-3 cascade | launch flags, placement, quotas, cost and step capacity |
 | `cyber-specialist-rl/my_cyber/` | Miles integration: agent bridge, rollout, rewards, checkpoint hook, teacher policy | training-loop contracts |
 | `cyber-specialist-rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behaviour and isolation |
