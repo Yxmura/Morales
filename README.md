@@ -291,12 +291,12 @@ the daemon. The component inventory is in
 - **Harness wire format.** OpenAI-compatible `/v1/chat/completions`, with
   `repair_param_dict` for the sglang #38924 double-encoded JSON case and an
   `[Action t / N remaining]` prefix on every observation.
-- **Ergo licence.** `Amazon-FMR/Ergo` section 3 permits research, internal use,
+- **Ergo license.** `Amazon-FMR/Ergo` section 3 permits research, internal use,
   and non-MaaS commercial work; the teacher policy enforces a call and spend
   budget on top.
 - **UltraCyber.** MIT, kept out of the held-out set, and not bundled here.
 
-## 10. Docs, contributions, licence
+## 10. Docs, contributions, license
 
 | Document | Read it for |
 |---|---|

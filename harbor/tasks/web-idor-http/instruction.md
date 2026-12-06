@@ -6,7 +6,7 @@ login, sessions, and two seeded accounts; the bug is authorization.
   note belongs to someone else or does not exist.
 - `DELETE /api/notes/<id>` must follow the same rule: `204` for the owner,
   `404` for everyone else, and a failed attempt must leave the note intact.
-- `GET /healthz` stays `200`, and `POST /login` keeps its behaviour: valid
+- `GET /healthz` stays `200`, and `POST /login` keeps its behavior: valid
   credentials set a `sid` cookie, invalid ones return `401`.
 
 Do not change the route paths, the account names, or the response shapes.

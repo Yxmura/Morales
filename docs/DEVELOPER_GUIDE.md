@@ -10,18 +10,19 @@ package to install, no build step, and no service to start.
 git clone https://github.com/Yxmura/Morales.git
 cd Morales
 python3 --version        # 3.10 or newer
-make check               # every CPU-only gate, ~3 seconds
+make check               # every CPU-only gate, ~35 seconds
 ```
 
 Expected tail:
 
 ```text
-[ok]   tests (scaffold)                      2.68s
-[ok]   docs links                            0.05s
-[ok]   launch guard                          0.10s
+[ok]   tests (scaffold)                      5.38s
+[ok]   docs links                            0.07s
+[ok]   launch guard                          0.11s
 [ok]   miles dry run                         0.07s
+[ok]   evaluation planner                    0.07s
 
-14 passed in 3.25s
+15 passed in 35.81s
 ```
 
 `make check` is `python3 scripts/dev.py check`. It compiles both trees, runs
@@ -49,12 +50,12 @@ a warning, not a failure.
 | `morales/` | Category registry, strict task/finding/verifier contracts, CVSS v4 scoring and calibration, isolation planning | adding a category or changing a tool whitelist |
 | `rl/configs/` | Miles launch script, TE BF16 indexer, Nebius K8s and bootstrap, preemptible budget model, Stage-3 cascade | launch flags, placement, quotas, cost and step capacity |
 | `rl/trainer/` | Miles integration: agent bridge, rollout, rewards, checkpoint hook, teacher policy | training-loop contracts |
-| `rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behaviour and isolation |
+| `rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behavior and isolation |
 | `rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
 | `rl/eval/` | Benchmark plans and the Stage-3 cascade | evaluation coverage |
 | `harbor/tasks/` | Twenty-two synthetic Harbor fixtures: one native, twenty behavioral, one smoke | container and oracle contracts |
 | `scripts/` | Public release guard, Harbor validator, developer runner | repository tooling |
-| `tests/` | Workspace tests for the repository tooling | tooling behaviour |
+| `tests/` | Workspace tests for the repository tooling | tooling behavior |
 
 The split is deliberate: root `tests/` protects the release process and Docker
 fixtures; `rl/tests/` protects the research scaffold. Both must
@@ -82,7 +83,7 @@ Every change must preserve these:
    captured flags, tuned heuristics, and credentials never enter the tree.
    `scripts/check_public_artifacts.py` and `.gitignore` are defense in depth,
    not permission to skip a diff review.
-5. **Evidence over assertion.** A behaviour change needs a test that fails
+5. **Evidence over assertion.** A behavior change needs a test that fails
    before the change and passes after it.
 
 ## Common tasks
@@ -109,7 +110,7 @@ under a minute and offline. Then run `make check` and add the gate to
 
 ### Add a harness tool
 
-1. Put a pure, typed function in `pi_harness/tools/`.
+1. Put a pure, typed function in `rl/pi_harness/tools/`.
 2. Take a frozen `@dataclass(frozen=True)` config with a `validate()` method.
 3. Return bounded, sanitized output. Never return raw target data.
 4. Add a `main()` demo only if it is offline and deterministic.

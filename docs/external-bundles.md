@@ -56,7 +56,7 @@ unrelated submission scores zero, and the reference fix scores one. Without
 
 ## What the generated task does
 
-| File | Behaviour |
+| File | Behavior |
 |---|---|
 | `environment/Dockerfile` | builds both trees; refuses to build if the vulnerable one never fails |
 | `environment/` | copies `vul/` to `/workspace/src` for the agent |
@@ -65,7 +65,7 @@ unrelated submission scores zero, and the reference fix scores one. Without
 | `task.toml` | name, description, timeout |
 
 The verifier compares against the fixed build rather than a stored transcript,
-so a patch that only suppresses the crash without restoring behaviour still
+so a patch that only suppresses the crash without restoring behavior still
 fails. Outputs are compared as bytes and the exit status must be zero.
 
 ## Limits
@@ -77,9 +77,9 @@ fails. Outputs are compared as bytes and the exit status must be zero.
   and expose the entry point as `OUT`, but only that binary is probed.
 - No network. The image is built once and the container runs with network
   disabled, like every other task.
-- Licence and provenance are yours. The importer copies what you give it; it
+- License and provenance are yours. The importer copies what you give it; it
   cannot tell whether you may redistribute that source. Do not commit imported
-  bundles unless the licence allows it, and never commit one containing
+  bundles unless the license allows it, and never commit one containing
   exploit material you do not own.
 - This is a scoring path, not a curriculum. Importing a bundle does not mean
   the model was trained on it, and no result is implied until a run exists.

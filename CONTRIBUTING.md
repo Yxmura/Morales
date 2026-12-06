@@ -54,7 +54,7 @@ Out of scope for this repository:
 
 - Put tooling tests in `tests/`; put scaffold tests in
   `rl/tests/`.
-- Each behaviour change needs a test that fails before it and passes after it.
+- Each behavior change needs a test that fails before it and passes after it.
 - Tests must not use the network, a GPU, a real target, or a shared credential.
 - Prefer `unittest`; the scaffold is stdlib-only and must stay that way.
 - Keep output deterministic: fixed seeds, sorted results, no timestamps in
@@ -74,7 +74,7 @@ Before opening a PR:
 1. `make check` passes.
 2. `git diff` is limited to the change you intend.
 3. No secret, private artifact, or unpatched third-party detail is included.
-4. New behaviour is documented where a reader will look first.
+4. New behavior is documented where a reader will look first.
 5. If you changed a test count, update the root README, `docs/PROPOSAL.md`, and
    `rl/README.md` in the same commit.
 

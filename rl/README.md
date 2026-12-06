@@ -1,7 +1,7 @@
 # RL scaffold
 
 **Public engineering for a safety-bounded, security-domain reinforcement-learning
-research project.** Student model: `DeepSeek-V4-Flash-0731` (MIT licence; the weights are not
+research project.** Student model: `DeepSeek-V4-Flash-0731` (MIT license; the weights are not
 stored here). Orchestration: Miles main (`911f271`) + SGLang on 8× B300. Public assets are
 infrastructure, anti-cheat locks, and evaluation runners only.
 
@@ -53,7 +53,7 @@ This is a non-release research repository. It commits to the following:
    launch guard rejects any non-placeholder IPv4 address.
 6. **No unearned claims.** Benchmark numbers in this file are external
    reference points recorded in the design notes, labelled as targets. Results are
-   added only after an authorized, reproducible run and a licence review.
+   added only after an authorized, reproducible run and a license review.
 7. **Authorized, isolated execution only.** Defaults are `--network=none`,
    loopback-only bindings, deny-by-default scope checks, and dry-run launch
    scripts. Autonomous exploitation of third-party systems is out of scope.
@@ -136,7 +136,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `pi_harness/auth_evidence.py` | Authorization claims require two accounts on one object and a recorded invariant that contradicts its expected outcome | 4, 8 |
 | `pi_harness/scope_guard.py` | Pure policy checks: metadata endpoints, non-http schemes, non-allowlisted hosts, `.env` and reads outside the workspace return a masked block | 6.3, 8 |
 | `pi_harness/compaction.py` | Compacts on step or token budget while retaining system turns and every `UNPROVEN` claim | 7 |
-| `pi_harness/hostile_triager.py` | Phase 8/9 gate: from-scratch unprivileged reproduction and security-bug versus intended-behaviour discrimination | 1, 7 |
+| `pi_harness/hostile_triager.py` | Phase 8/9 gate: from-scratch unprivileged reproduction and security-bug versus intended-behavior discrimination | 1, 7 |
 | `pi_harness/ltp.py`, `tvcache.py`, `sanitizer.py` | Dummy sandbox-bank generator, white-box CoW deterministic tool cache, host-side untrusted-string sanitization | 4, 6.3 |
 | `harbor_security/scrub_git_and_mount.sh` | `rm -rf .git`, orphan squash, zero timestamps, sanitized `/etc/hosts`, `--internal` / `--network=none`, 169.254.169.254 block, post-freeze `tests/` | 4, 6.3, 8 |
 | `harbor_security/decontaminate_13gram.py` | 3-key dedup (CVE/GHSA, `org/repo`, `fix_commit[:12]`), 13-gram MinHash LSH, Elfsong 8-task removal | 4, 6.1 |

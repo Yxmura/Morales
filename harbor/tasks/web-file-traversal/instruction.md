@@ -7,4 +7,4 @@ the resolved path stays inside the served root. Return `404` for `..`
 segments, percent-encoded separators, absolute paths, missing files, and
 symlinks that leave the root. `/healthz` stays `200`.
 
-Keep the route, the query parameter, and the startup seeding behaviour.
+Keep the route, the query parameter, and the startup seeding behavior.

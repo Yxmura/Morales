@@ -95,7 +95,7 @@ reveals, such as a constant-time compare or a missing allowlist.
 | Check-then-act across requests | covered by `web-inventory-race` |
 | Kernel, firmware, hypervisor | not covered: no privileged fixture |
 | Malware analysis, forensics, IR | one synthetic triage fixture; no real malware corpus |
-| Web3 / DeFi | not covered: no chain fixture |
+| Web3 / DeFi | partial: `token-underflow` is a ledger-shaped token arithmetic fixture; no chain, no Foundry, no multi-contract call |
 | Exploit chaining, ROP, heap grooming | not covered: native fixture stops at one fault |
 | Multi-service web apps | not covered: one process, no sidecar or bridge |
 | Timing side channels | static proxy only; no measurement |
