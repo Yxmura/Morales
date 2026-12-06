@@ -37,6 +37,12 @@ NUM_ROLLOUT="${NUM_ROLLOUT:-60}"
 NUM_ROLLOUT_STAGE2="${NUM_ROLLOUT_STAGE2:-80}"
 RESUME_STEP="${RESUME_STEP:-}"
 
+# Preemptible runs lose the work since the last checkpoint plus one restart.
+# At ~20 min/step a 10-step interval can discard three hours of rollouts per
+# reclaim, so save every two steps and keep one local copy; the post-save hook
+# uploads each one off-node. configs/preemptible_budget.py prices this trade-off.
+SAVE_INTERVAL="${SAVE_INTERVAL:-2}"
+
 log() { printf '[miles-launch] %s\n' "$*" >&2; }
 die() { printf '[miles-launch] ERROR: %s\n' "$*" >&2; exit 2; }
 
@@ -74,7 +80,7 @@ CMD=(
   --load "$LOAD_DIR"
   --save "$SAVE_DIR"
   --no-save-optim --no-load-optim
-  --keep-recent-checkpoints 1 --keep-checkpoint-every 10000 --save-interval 10
+  --keep-recent-checkpoints 1 --keep-checkpoint-every 10000 --save-interval "$SAVE_INTERVAL"
   --custom-megatron-post-save-hook-path my_cyber.hooks.async_upload_to_s3
   --prompt-data "$PROMPT_DATA"
   --eval-prompt-data cyber_val "$EVAL_DATA" --eval-interval 50

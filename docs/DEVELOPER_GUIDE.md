@@ -46,7 +46,7 @@ a warning, not a failure.
 
 | Path | What lives there | Change it when |
 |---|---|---|
-| `cyber-specialist-rl/configs/` | Miles launch script, TE BF16 indexer, Nebius K8s and bootstrap, Stage-3 cascade | launch flags, placement, quotas |
+| `cyber-specialist-rl/configs/` | Miles launch script, TE BF16 indexer, Nebius K8s and bootstrap, preemptible budget model, Stage-3 cascade | launch flags, placement, quotas, cost and step capacity |
 | `cyber-specialist-rl/my_cyber/` | Miles integration: agent bridge, rollout, rewards, checkpoint hook, teacher policy | training-loop contracts |
 | `cyber-specialist-rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behaviour and isolation |
 | `cyber-specialist-rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
@@ -142,6 +142,7 @@ cd cyber-specialist-rl
 python3 harbor_security/launch_guard.py --all
 python3 harbor_security/launch_guard.py --script configs/miles_dsv4_colocate.sh --json
 DRY_RUN=1 bash configs/miles_dsv4_colocate.sh
+python3 configs/preemptible_budget.py --step-minutes 30 --require-steps 80
 ```
 
 The guard is static. It parses the `CMD=( ... )` block, resolves shell

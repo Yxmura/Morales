@@ -122,6 +122,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `configs/dsv4_te_bf16_indexer.py` | Generates the inline indexer YAML and the `--te-precision-config-file` mapping that keeps `*.self_attention.indexer.linear_weights_proj` in BF16 | 5.1 |
 | `configs/miles_dsv4_colocate.sh` | Pinned to Miles main `911f271` (v0.2.0 lacks four routed-expert/checkpoint flags); exact `train.py --colocate` flag set: TP1/PP1/EP8, MXFP4 experts, disk optimizer offload, TIS/RS, OPD, v2 session server, dotted hook paths, `set -f` model-args array | 5.2, 8 |
 | `configs/nebius_uk_south1_k8s.yaml` | Workload, config, and network skeleton for `gpu-b300-sxm` 8gpu-192vcpu-2768gb: local SSD as kubelet ephemeral `/scratch`, `cpu-d3` sandbox pool, sanitized `/etc/hosts`, deny-by-default egress. Node groups are Compute resources, not CRDs. | 3, 6.3 |
+| `configs/preemptible_budget.py` | Prices the run at the spot cap, subtracts checkpoint-window and restart loss per reclaim, and reports step capacity; exits non-zero when a required step count does not fit | 3 |
 | `configs/nebius_bootstrap.sh` | Verified Nebius CLI flow: `compute.instance.gpu.b300` quota check, billing pricing policy capped at 6.00 USD/GPU-hr, preemptible GPU node group with the spot policy, on-demand CPU node group, then `kubectl apply` | 3, 4 |
 | `configs/stage3_cascade.sh` | Dry-run Stage-3 deployment skeleton: loopback NVFP4 server, safeagents proxy on 8787, request defaults with `frequency_penalty=0.1`, Team@k=3 and Assay escalation | 7 |
 | `my_cyber/hooks.py` | Non-blocking rolling checkpoint upload (`async_upload_to_s3`) with manifest and retention; no-op unless a bucket is configured | 5.3 |
@@ -140,7 +141,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/wrap_harbor_bundle.py` | Writes a sanitized Harbor bundle skeleton: offline phases, VCS exclusion, epoch timestamps, and an internal-bridge note | 4, 6.3 |
 | `../harbor/tasks/heap-oob-differential/` | Synthetic C fixture with a one-byte heap OOB read, a guard-page patch verifier, and a submission gate exercised by the empty-PoC fuzzer in CI | 4, 8 kill gate |
 | `eval/run_evals.py` | Planning runners for all quarantined suites plus the Stage-3 cascade; the public default is dry-run, no live adapter or task content is bundled, and execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
-| `tests/` | 104 offline unit tests covering every contract above | 8 |
+| `tests/` | 116 offline unit tests covering every contract above | 8 |
 
 Node groups, quotas, and spot pricing are Nebius Compute and billing
 resources, not Kubernetes custom resources. `configs/nebius_bootstrap.sh`
@@ -255,12 +256,34 @@ environment half of this list mechanically.
 
 ## Budget and compliance (public planning figures)
 
-Budget cap **3,950 USD / about 3,620 EUR incl. 21 percent Belgian VAT**
-(Section 3): 8xB300 spot for 36 hours, 23.04 TB local NVMe RAID-0, cpu-d3
-sandbox host, 2,000 GiB shared filesystem plus 2,000 GiB object storage, APIs,
-a 30 percent debugging/preemption buffer, and a 4 percent FX allowance. The
-exact reconciled line items live in the private planning notebook; this
-repository publishes only the engineering.
+Budget cap **3,950 USD**, priced at the spot *cap* rather than the spot price:
+
+| Line item | USD |
+|---|---:|
+| 8xB300 preemptible, 60 node-hours (480 GPU-hours) at 6.00 | 2,880 |
+| cpu-d3 sandbox host, 60 hours at 2.00 | 120 |
+| 2,000 GiB shared filesystem + 2,000 GiB object storage, one month | 100 |
+| API and egress | 150 |
+| **Committed** | **3,250** |
+| Reserve (re-runs, FX) | 700 |
+
+The 23.04 TB local NVMe RAID-0 is attached to the GPU node and included in
+its rate. A preemptible VM is billed at the dynamic spot rate, and the billing
+pricing policy caps that rate, so 6.00 per GPU-hour is a worst case and not an
+estimate. Preemption costs wall clock: at a 6-hour mean uptime, a 20-minute
+checkpoint window, and a 20-minute restart, 90 percent of paid hours train, or
+54 of 60. `configs/preemptible_budget.py` recomputes the table, the utilization,
+and the step capacity, and fails when a required step count does not fit:
+
+```bash
+python3 configs/preemptible_budget.py
+python3 configs/preemptible_budget.py --step-minutes 30 --require-steps 80
+```
+
+At 20 minutes per step the plan fits 162 steps, at 30 minutes 105, at 38
+minutes 81: the 80-step run holds under 39 minutes per step. Save interval is
+two steps for the same reason. The exact reconciled invoice lives in the
+private planning notebook; this repository publishes only the engineering.
 
 EU AI Act Art. 2(6) and Belgian Art. 550bis/ter: weights stay private and
 unpublished; zero external or unowned targets; guardrails never ablated.
@@ -272,6 +295,7 @@ unpublished; zero external or unowned targets; guardrails never ablated.
 python3 configs/dsv4_te_bf16_indexer.py --pretty
 python3 configs/dsv4_te_bf16_indexer.py --te-precision | head -20
 DRY_RUN=1 bash configs/miles_dsv4_colocate.sh 2>&1 | head -4
+python3 configs/preemptible_budget.py --require-steps 80
 
 # Static guard: traps, placement, secrets, public IPs.
 python3 harbor_security/launch_guard.py --all
@@ -309,6 +333,7 @@ cyber-specialist-rl/
   configs/
     dsv4_te_bf16_indexer.py
     miles_dsv4_colocate.sh
+    preemptible_budget.py
     nebius_uk_south1_k8s.yaml
     nebius_bootstrap.sh
     stage3_cascade.sh

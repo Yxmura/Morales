@@ -52,6 +52,8 @@ REQUIRED_FLAGS: dict[str, tuple[str, ...] | None] = {
     "--num-steps-per-rollout": ("1",),
     "--keep-checkpoint-every": ("10000",),
     "--keep-recent-checkpoints": ("1",),
+    # Preemptible runs must not discard hours of rollouts per reclaim.
+    "--save-interval": ("1", "2", "3", "5"),
     "--no-save-optim": None,
     "--no-load-optim": None,
     "--stream-optimizer-state-to-disk": None,

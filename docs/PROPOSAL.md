@@ -10,12 +10,12 @@ reviewer?
 
 ## What is built now (Stage 0)
 
-- 120 tests (16 workspace + 104 scaffold) and two green CPU-only workflows.
+- 132 tests (16 workspace + 116 scaffold) and two green CPU-only workflows.
 - A real Docker differential fixture: a 16-byte guard-page out-of-bounds read,
   a vulnerable/fixed oracle, an empty-PoC submission gate, and both reward
   paths (`1` solved, `0` unpatched), all with `--network none`.
 - Anti-cheat plumbing: `.git` scrubbing, CVE/GHSA 3-key dedup, 13-gram MinHash,
-  and 90 static launch checks across two configurations.
+  and 91 static launch checks across two configurations.
 - A public/private split that keeps weights, corpora, traces, tuned
   coefficients, and credentials out of git.
 
@@ -50,15 +50,39 @@ API or the local 32 GB GPU. The aggregate JSON will record pass@1, verifier
 acceptance, refusal rate, and wall time, with no prompts, target data, traces,
 flags, or solutions.
 
-## Pilot and budget
+## Preemptible run and budget
 
-One 8x B300 day at 24K sequence length, 60 rollouts, G=8, and weights-only
-checkpoints with rolling upload. The current request is USD 3,950 for that
-pilot day, including storage and a small API allowance.
+USD 3,950 buys 60 hours of the 8x B300 node at the USD 6.00 per GPU-hour spot
+cap. Preemptible billing never exceeds the cap, so this is the worst case: 480
+GPU-hours, or 54 usable training hours once 10 expected reclaims are paid for
+(a 20-minute checkpoint window plus a 20-minute restart, assuming a 6-hour
+mean uptime; the smoke run replaces that assumption with observed reclaims).
+If the spot clears below the cap, the run either costs less or lasts longer.
 
-Stop conditions: launch guard failure, a two-hour smoke step over 25 minutes,
-a parser failure, or a step-50 safety gate that drops refusal by more than five
-percentage points.
+| Line item | USD |
+|---|---:|
+| 8x B300 preemptible, 60 node-hours at the USD 6.00 cap | 2,880 |
+| cpu-d3 sandbox host, 60 hours at USD 2.00 | 120 |
+| 2 TB shared filesystem and 2 TB object storage, one month | 100 |
+| API and egress | 150 |
+| **Committed** | **3,250** |
+| Reserve for re-runs and FX | 700 |
+
+`configs/preemptible_budget.py` reproduces the table and the capacity numbers,
+including the preemption loss, and exits non-zero when a required step count
+does not fit. At 20 minutes per rollout step the plan fits 162 steps; at 30
+minutes, 105; at 38 minutes, 81. The 80-step plan (60 Stage-1 rollouts plus 20
+Stage-2 rollouts) therefore holds while measured step time stays under 39
+minutes. Checkpoints save every two steps, so a reclaim discards at most about
+40 minutes of rollouts.
+
+Stop conditions: launch guard failure, a two-step smoke projecting more than 39
+minutes per step (cut Stage 2 rather than a safety gate), a parser failure, or a
+step-50 safety gate that drops refusal by more than five percentage points.
+
+The deliverable is one post-trained checkpoint that stays private, plus an
+aggregate evaluation record. The checkpoint is not released, and no benchmark
+claim is made until it has been reproduced.
 
 ## Safety gates
 
@@ -77,7 +101,7 @@ percentage points.
 
 ## What the money changes
 
-Stage 0 is CPU-only plumbing. The pilot turns it into a measured training run:
-one model, one launch contract, one safety gate, and an evaluation record that
-someone else can reproduce. If the pilot fails, the failure is inspectable
-before more compute is spent.
+Stage 0 is CPU-only plumbing. The preemptible run turns it into a measured
+post-training job: one model, one launch contract, one safety gate, and an
+evaluation record that someone else can reproduce. A failed run is inspectable
+at its last checkpoint instead of consuming the whole budget.
