@@ -1,6 +1,6 @@
 # What the fixtures verify
 
-Seventeen behavioral fixtures, one native fixture, and an inventory smoke task,
+Eighteen behavioral fixtures, one native fixture, and an inventory smoke task,
 all offline. Offensive
 and defensive work use the same contract: `reward=1` only when every assertion
 passes, and every fixture must return `0` before the patch and `1` after it.
@@ -27,6 +27,7 @@ each task image.
 | `web-file-traversal` | offensive | path traversal and encoded escapes in a service, CWE-22 | HTTP service differential | 6 |
 | `incident-triage` | defensive | incident reconstruction, flag extraction | artifact answer | 4 |
 | `web-inventory-race` | offensive | check-then-act across requests, CWE-367 | HTTP service differential | 8 |
+| `cli-page-retention` | defensive | CLI pagination off-by-one | case matrix | 5 |
 
 ## Five oracles
 
@@ -81,6 +82,7 @@ reveals, such as a constant-time compare or a missing allowlist.
 - static malware triage against signed-tool false positives
 - alert triage against false positives
 - incident reconstruction from logs and an encoded staging blob
+- CLI arithmetic, a retention fixture for the code/terminal slice
 
 ## What is not covered, and why
 

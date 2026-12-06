@@ -35,7 +35,9 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
 - **CVSS calibration.** `morales/cvss4_grader.py` parses the v4 vector and
   penalises claims contradicted by observed facts (session used but `PR:N`,
   victim interaction but `UI:N`, client-side-only but `VC:H`, race but `AT:N`),
-  capped at 0.25 total.
+  capped at 0.25 total. `my_cyber/rewards.py` subtracts the stamped
+  `metadata["cvss4_penalty"]` before group centering and rejects a value
+  outside [0, 0.25].
 - **Isolation.** `morales/anti_cheat_env.py` turns a spec into Docker argv and
   a container plan: `none` is one networkless container; `internal` is a bridge
   with `target_app` and, when enabled, `oob_sink` at `oob.internal:8888`. The
@@ -52,9 +54,9 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
 - **No dataset adapters in this repository.** The ingest adapters and the 450
   task manifests stay private, since they point at task content. The registry,
   schema, and isolation plan they need are public.
-- **No claim that all seven categories have live fixtures.** The six service
-  and artifact fixtures here exercise the oracles; they are not one per
-  category, and they are marked `supplemental`.
+- **Every category has a fixture, none is a training manifest.** The 20 CPU
+  fixtures are marked `supplemental` and between them exercise all seven
+  categories, but they are CI smoke tests, not the 450-task mix.
 
 ## Adding a category
 

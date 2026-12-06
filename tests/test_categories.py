@@ -51,11 +51,14 @@ class RegistryTests(unittest.TestCase):
 
     def test_every_task_declares_a_registry_category(self) -> None:
         tasks = sorted((ROOT / "harbor" / "tasks").glob("*/task.toml"))
-        self.assertEqual(len(tasks), 19)
+        self.assertEqual(len(tasks), 20)
+        declared = set()
         for path in tasks:
             metadata = tomllib.loads(path.read_text())["metadata"]
             self.assertIn(metadata["category"], CATEGORY_REGISTRY, path)
             self.assertIs(metadata.get("supplemental"), True, path)
+            declared.add(metadata["category"])
+        self.assertTrue(set(TRAINING_CATEGORIES) <= declared)
 
 
 class SchemaTests(unittest.TestCase):

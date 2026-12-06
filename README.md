@@ -23,10 +23,10 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 208 tests, 17 fixtures both ways, layout, release guard, docs links | Python, ~16 s |
+| `make check` | 211 tests, 18 fixtures both ways, layout, release guard, docs links | Python, ~17 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
-| `make fixtures` | runs the seventeen behavioral fixtures before and after the fix | Python, ~6 s |
+| `make fixtures` | runs the eighteen behavioral fixtures before and after the fix | Python, ~7 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
@@ -72,7 +72,7 @@ submissions, none accepted. The last two are the real verifier on an empty
 submission and on the published patch. Summary fields only; the full JSON
 includes DWARF locations and per-iteration detail.
 
-`make harbor` is the native fixture. Seventeen behavioral fixtures also run
+`make harbor` is the native fixture. Eighteen behavioral fixtures also run
 without Docker, each required to fail unpatched and pass patched: cross-tenant
 access, multi-step escalation, injection, SSRF, sessions and CSRF, JWT
 verification, token arithmetic, deny precedence, cloud configuration,
@@ -125,7 +125,7 @@ The longer form, if you want the pieces separately:
 # 43 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 165 tests covering every contract below.
+# 168 tests covering every contract below.
 python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
 
 # Static contracts: Harbor layout, release boundary, 91 launch checks.
@@ -153,7 +153,7 @@ Ran 43 tests in 5.453s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
-Ran 165 tests in 4.532s
+Ran 168 tests in 4.508s
 OK
 
 $ python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
@@ -237,7 +237,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | eighteen security fixtures, 208 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | nineteen security fixtures, 211 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -252,7 +252,7 @@ No stage is claimed before its output exists.
 Morales/
 ├── README.md
 ├── docs/                  proposal, policy, roadmap, developer guide
-├── harbor/tasks/          nineteen CPU-only tasks, eighteen of them security
+├── harbor/tasks/          twenty CPU-only tasks, nineteen of them security
 │   ├── offline-inventory/
 │   └── heap-oob-differential/
 ├── morales/               category registry, strict schemas, CVSS calibration, isolation plan
@@ -264,7 +264,7 @@ Morales/
     ├── pi_harness/        tools, attack graph, cache, sanitizer
     ├── harbor_security/   scrub, decon, fuzz, oracle, launch guard
     ├── eval/              plans plus one aggregate receipt
-    └── tests/             165 tests
+    └── tests/             168 tests
 ```
 
 The split matters: `harbor/`, `scripts/`, and `tests/` are the CPU-only

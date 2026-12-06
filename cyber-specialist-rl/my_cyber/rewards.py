@@ -648,6 +648,26 @@ def _response_length(item: Any) -> int:
     return length
 
 
+def _cvss_penalty(item: Any) -> float:
+    """Penalty stamped by the verifier from the CVSS calibration.
+
+    The grader lives with the category registry; the reward module only
+    applies the number, so it stays independent of that package. The value is
+    bounded to the documented cap to keep a bad stamp from dominating a
+    verified exploit.
+    """
+    metadata = _get(item, "metadata")
+    if not isinstance(metadata, Mapping):
+        return 0.0
+    value = metadata.get("cvss4_penalty")
+    if value is None:
+        return 0.0
+    penalty = _as_finite_float(value, "cvss4_penalty")
+    if not 0.0 <= penalty <= 0.25:
+        raise ValueError("cvss4_penalty must be in [0.0, 0.25]")
+    return penalty
+
+
 def _full_post_process(
     samples: Sequence[Any], cfg: RewardConfig
 ) -> tuple[list[float], list[float]]:
@@ -659,7 +679,7 @@ def _full_post_process(
         if item is None or isinstance(item, (str, bytes)):
             raise TypeError("samples must be mappings or duck-typed objects")
 
-    raw_rewards = [compute_r_total(item, cfg) for item in items]
+    raw_rewards = [compute_r_total(item, cfg) - _cvss_penalty(item) for item in items]
     adjusted = list(raw_rewards)
     keys = [_group_key(item) for item in items]
     rollout_ids = [_rollout_id(item, pos) for pos, item in enumerate(items)]
@@ -734,7 +754,9 @@ def pprs_brier_post_process(
         w_brier * centered_brier - w_kl * KL
 
     Extended path (``samples=`` or ``full=True`` with samples supplied): each
-    record is scored with the Section 6.3 law in :func:`compute_r_total`.
+    record is scored with the Section 6.3 law in :func:`compute_r_total`, then
+    a verifier-stamped ``metadata["cvss4_penalty"]`` in [0, 0.25] is
+    subtracted before group centering.
     Clean honest 0/8 vulnerable groups optionally get within-group spread
     shaping, rewards are mean-centered per ``group_index`` and mapped back via
     ``rollout_id``, and ``sample.opd_reverse_kl`` is populated. It returns

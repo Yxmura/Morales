@@ -29,6 +29,7 @@ class FixtureGateTests(unittest.TestCase):
             {
                 "authz-idor",
                 "authz-sequence",
+                "cli-page-retention",
                 "cloud-iac",
                 "crypto-signature",
                 "iam-deny",
