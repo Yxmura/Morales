@@ -76,7 +76,7 @@ def permute_tools(
 def budget_prefix(step: int, spec: Any) -> str:
     if not isinstance(step, int) or step < 1 or step > spec.action_budget:
         raise ValueError(f"step must be in [1, {spec.action_budget}]")
-    return f"[Action {step}/{spec.action_budget} | {spec.action_budget - step} remaining]"
+    return f"[Action {step} / {spec.action_budget} remaining]"
 
 
 def maybe_compact(step: int, context_tokens: int, spec: Any) -> bool:

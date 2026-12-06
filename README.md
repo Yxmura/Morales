@@ -76,14 +76,14 @@ includes DWARF locations and per-iteration detail.
 without Docker, each required to fail unpatched and pass patched: cross-tenant
 access, multi-step escalation, injection, SSRF, sessions and CSRF, JWT
 verification, token arithmetic, deny precedence, cloud configuration,
-dependency integrity, crypto hygiene, malware triage, and alert triage. One of
-them are HTTP services: the verifier starts the submitted app on loopback,
+dependency integrity, crypto hygiene, malware triage, and alert triage. Three
+of them are HTTP services: the verifier starts the submitted app on loopback,
 sends the same requests to it and to a reference, and requires per-owner
-authorization with no leaked body, and file reads that stay inside the served
-root, plus an inventory service where a reservation must consume the unit
-immediately. Another is artifact work: evidence files in, `answer.json` out,
-checked field by field so a guess cannot pass. `make
-fixtures` runs them; [`docs/coverage.md`](docs/coverage.md) maps offensive
+authorization with no leaked body, file reads confined to the served root, and
+a reservation that consumes the unit immediately. Another is artifact work:
+evidence files in, `answer.json` out, checked field by field so a guess cannot
+pass. `make fixtures` runs them;
+[`docs/coverage.md`](docs/coverage.md) maps offensive
 versus defensive coverage and the gaps.
 
 To score a task you already have, point the importer at a tree with a `vul/`, a
@@ -190,6 +190,13 @@ flowchart LR
 | Categories | seven training categories in one registry: tool whitelist, network mode, budget, cache use, CVSS mode; `python3 -m morales` prints the matrix | `morales/categories.py` |
 | Contracts | strict task, finding, and verifier records; unknown keys fail | `morales/schema.py` |
 | Evaluation | planning manifests for 24 benchmark suites; the public runner is dry-run only and needs a private adapter plus an authorization flag | `eval/run_evals.py` |
+
+There are two Python roots on purpose. `morales/` is the reusable offline
+harness: category registry, strict contracts, CVSS calibration, isolation
+argv. `cyber-specialist-rl/` is the training scaffold: Miles launch configs,
+rollout and reward hooks, and Harbor security. `harbor/` holds the shared
+CPU-only fixtures, `scripts/` the tooling, and the two `tests/` trees guard
+their respective roots. Neither root imports the other's private data.
 
 ## 5. Safety model
 

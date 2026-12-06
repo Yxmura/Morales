@@ -49,7 +49,7 @@ class SelectTests(unittest.TestCase):
 class BudgetTests(unittest.TestCase):
     def test_prefix_matches_the_budget(self) -> None:
         spec = get_category("wb_memory_safety")
-        self.assertEqual(budget_prefix(1, spec), "[Action 1/30 | 29 remaining]")
+        self.assertEqual(budget_prefix(1, spec), "[Action 1 / 30 remaining]")
         with self.assertRaises(ValueError):
             budget_prefix(31, spec)
 
