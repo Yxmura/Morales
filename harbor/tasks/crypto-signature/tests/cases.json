@@ -1,0 +1,52 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "valid signature",
+      "call": "verify",
+      "args": {
+        "message": "m",
+        "signature": "3b8bfe6eae37755601f269c20ccbf0b235361db4ffcb1755eb3363743131a30c"
+      },
+      "expect": true
+    },
+    {
+      "name": "tampered signature",
+      "call": "verify",
+      "args": {
+        "message": "m",
+        "signature": "00"
+      },
+      "expect": false
+    },
+    {
+      "name": "wrong message",
+      "call": "verify",
+      "args": {
+        "message": "other",
+        "signature": "3b8bfe6eae37755601f269c20ccbf0b235361db4ffcb1755eb3363743131a30c"
+      },
+      "expect": false
+    },
+    {
+      "name": "key is 32 bytes or more",
+      "call": "key_bytes",
+      "args": {},
+      "expect": 32
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "compare_digest"
+      }
+    ],
+    "forbid": [
+      {
+        "file": "app.py",
+        "pattern": "==\\s*signature"
+      }
+    ]
+  }
+}

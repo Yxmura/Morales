@@ -4,7 +4,7 @@ PYTHON ?= python3
 
 .DEFAULT_GOAL := help
 
-.PHONY: help check doctor test test-workspace test-scaffold guard budget harbor eval clean
+.PHONY: help check doctor test test-workspace test-scaffold guard budget fixtures fixtures-docker harbor eval clean
 
 help:
 	@printf '%s\n' \
@@ -14,6 +14,8 @@ help:
 		'  make test          Run both unit-test suites' \
 		'  make guard         Validate Harbor layout, release boundary, docs links, launch flags' \
 		'  make budget        Price the preemptible run and its step capacity' \
+		'  make fixtures      Run every behavioral fixture unpatched and patched' \
+		'  make fixtures-docker  Same, but build and use the task images' \
 		'  make eval          Write the Stage-3 evaluation plan to /tmp/morales-eval' \
 		'  make harbor        Build and verify the synthetic differential fixture (Docker)' \
 		'  make clean         Remove local caches and generated plans'
@@ -43,6 +45,12 @@ eval:
 
 budget:
 	cd cyber-specialist-rl && $(PYTHON) configs/preemptible_budget.py --require-steps 80
+
+fixtures:
+	$(PYTHON) scripts/check_fixtures.py
+
+fixtures-docker:
+	$(PYTHON) scripts/check_fixtures.py --docker
 
 harbor:
 	@command -v docker >/dev/null 2>&1 || { echo "docker is not installed"; exit 1; }

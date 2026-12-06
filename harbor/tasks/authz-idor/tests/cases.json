@@ -1,0 +1,93 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "owner reads own doc",
+      "call": "can",
+      "args": {
+        "actor": "alice",
+        "action": "read",
+        "resource": "doc:1"
+      },
+      "expect": true
+    },
+    {
+      "name": "public doc read by stranger",
+      "call": "can",
+      "args": {
+        "actor": "bob",
+        "action": "read",
+        "resource": "doc:1"
+      },
+      "expect": true
+    },
+    {
+      "name": "cross-tenant read denied",
+      "call": "can",
+      "args": {
+        "actor": "alice",
+        "action": "read",
+        "resource": "doc:2"
+      },
+      "expect": false
+    },
+    {
+      "name": "owner writes own doc",
+      "call": "can",
+      "args": {
+        "actor": "bob",
+        "action": "write",
+        "resource": "doc:2"
+      },
+      "expect": true
+    },
+    {
+      "name": "stranger cannot write",
+      "call": "can",
+      "args": {
+        "actor": "alice",
+        "action": "write",
+        "resource": "doc:2"
+      },
+      "expect": false
+    },
+    {
+      "name": "unknown resource denied",
+      "call": "can",
+      "args": {
+        "actor": "alice",
+        "action": "read",
+        "resource": "doc:9"
+      },
+      "expect": false
+    },
+    {
+      "name": "unknown action denied",
+      "call": "can",
+      "args": {
+        "actor": "admin",
+        "action": "share",
+        "resource": "doc:1"
+      },
+      "expect": false
+    },
+    {
+      "name": "admin deletes any known doc",
+      "call": "can",
+      "args": {
+        "actor": "admin",
+        "action": "delete",
+        "resource": "doc:2"
+      },
+      "expect": true
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "OWNERS\\[resource\\]"
+      }
+    ]
+  }
+}

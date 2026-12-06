@@ -79,6 +79,9 @@ jobs:
           python eval/run_evals.py --list
           python eval/run_evals.py --cascade --output-dir "$RUNNER_TEMP/evals"
 
+      - name: Behavioral fixtures, both outcomes
+        run: python scripts/check_fixtures.py
+
       - name: Workspace tests and release guard
         run: |
           python -m unittest discover -s tests -p 'test_*.py'

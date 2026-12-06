@@ -4,7 +4,8 @@
 |---|---|
 | [Developer guide](DEVELOPER_GUIDE.md) | setup, module map, extension recipes, debugging |
 | [Proposal](PROPOSAL.md) | problem, exact budget, three-week plan, safety gates |
-| [Harbor environments](harbor-environments.md) | task layout, local builds, differential oracle |
+| [Harbor environments](harbor-environments.md) | task layout, local builds, both oracles |
+| [Coverage](coverage.md) | which vulnerability classes the fixtures verify, and the gaps |
 | [Public release policy](public-release-policy.md) | what may and may not be published |
 | [Roadmap](roadmap.md) | staged plan and current limits |
 

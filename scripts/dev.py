@@ -97,6 +97,12 @@ def build_checks(python: str | None = None) -> list[Check]:
             hint="python3 scripts/validate_harbor_tasks.py harbor/tasks",
         ),
         Check(
+            "oracle fixtures",
+            (py, "scripts/check_fixtures.py"),
+            ROOT,
+            hint="python3 scripts/check_fixtures.py",
+        ),
+        Check(
             "release boundary",
             (py, "scripts/check_public_artifacts.py"),
             ROOT,

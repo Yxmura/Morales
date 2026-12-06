@@ -1,0 +1,113 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "allowed read",
+      "call": "allowed",
+      "args": {
+        "policy": {
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        },
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "expect": true
+    },
+    {
+      "name": "explicit deny wins",
+      "call": "allowed",
+      "args": {
+        "policy": {
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "s3:DeleteBucket",
+              "Resource": "arn:aws:s3:::b"
+            }
+          ]
+        },
+        "action": "s3:DeleteBucket",
+        "resource": "arn:aws:s3:::b"
+      },
+      "expect": false
+    },
+    {
+      "name": "deny before allow still wins",
+      "call": "allowed",
+      "args": {
+        "policy": {
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Action": "s3:DeleteBucket",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        },
+        "action": "s3:DeleteBucket",
+        "resource": "arn:aws:s3:::b"
+      },
+      "expect": false
+    },
+    {
+      "name": "unmatched action denied",
+      "call": "allowed",
+      "args": {
+        "policy": {
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        },
+        "action": "iam:CreateUser",
+        "resource": "*"
+      },
+      "expect": false
+    },
+    {
+      "name": "wildcard resource allow",
+      "call": "allowed",
+      "args": {
+        "policy": {
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:Get*",
+              "Resource": "arn:aws:s3:::b/*"
+            }
+          ]
+        },
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "expect": true
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "Deny"
+      }
+    ]
+  }
+}

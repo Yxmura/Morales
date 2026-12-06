@@ -1,0 +1,45 @@
+"""The shipped fixtures must fail before the patch and pass after it."""
+
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "check_fixtures.py"
+TASKS = ROOT / "harbor" / "tasks"
+
+
+class FixtureGateTests(unittest.TestCase):
+    def test_every_fixture_rejects_then_accepts(self) -> None:
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--json"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["failed"], 0)
+        names = {row["task"] for row in report["fixtures"]}
+        self.assertEqual(
+            names,
+            {"authz-idor", "crypto-signature", "iam-deny", "output-escaping"},
+        )
+        for row in report["fixtures"]:
+            self.assertTrue(row["ok"], row)
+
+    def test_vendored_oracles_are_identical(self) -> None:
+        canonical = (
+            ROOT / "cyber-specialist-rl" / "harbor_security" / "oracle_matrix.py"
+        ).read_bytes()
+        copies = sorted(TASKS.glob("*/tests/oracle_matrix.py"))
+        self.assertTrue(copies)
+        for copy in copies:
+            self.assertEqual(copy.read_bytes(), canonical, copy)
+
+
+if __name__ == "__main__":
+    unittest.main()

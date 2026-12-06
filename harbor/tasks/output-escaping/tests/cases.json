@@ -1,0 +1,63 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "plain name",
+      "call": "render",
+      "args": {
+        "name": "Ada"
+      },
+      "contains": [
+        "<p>Hello Ada</p>"
+      ]
+    },
+    {
+      "name": "ampersand escaped",
+      "call": "render",
+      "args": {
+        "name": "A&B"
+      },
+      "contains": [
+        "A&amp;B"
+      ]
+    },
+    {
+      "name": "script tag neutralised",
+      "call": "render",
+      "args": {
+        "name": "<script>alert(1)</script>"
+      },
+      "not_contains": [
+        "<script>"
+      ]
+    },
+    {
+      "name": "attribute break neutralised",
+      "call": "render",
+      "args": {
+        "name": "x' onmouseover='y"
+      },
+      "not_contains": [
+        "' onmouseover='"
+      ]
+    },
+    {
+      "name": "empty input",
+      "call": "render",
+      "args": {
+        "name": ""
+      },
+      "contains": [
+        "<p>Hello </p>"
+      ]
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "escape\\("
+      }
+    ]
+  }
+}

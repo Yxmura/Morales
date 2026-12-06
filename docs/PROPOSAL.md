@@ -10,10 +10,14 @@ independent verifier agree.
 
 ## What exists today (Stage 0)
 
-- 132 tests (16 workspace + 116 scaffold) and two CPU-only CI workflows.
+- 146 tests (18 workspace + 128 scaffold) and two CPU-only CI workflows.
 - `make harbor`: a real Docker fixture with a 16-byte guard-page read. The empty
   submission gets `reward=0`, the published patch gets `reward=1`, both under
   `--network none`.
+- Four behavioral fixtures (access control, injection, policy evaluation,
+  crypto misuse), each verified `0` unpatched and `1` patched on host Python
+  and inside its own image. `make fixtures` and `make fixtures-docker` run
+  them; `docs/coverage.md` states what they cover and what they cannot.
 - Anti-cheat: `.git` scrubbing, CVE/GHSA 3-key dedup, 13-gram MinHash, and 91
   static launch checks across two configurations.
 - A split that keeps weights, corpora, traces, tuned coefficients, and
