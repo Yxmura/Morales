@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from my_cyber.rewards import (
+from trainer.rewards import (
     RewardConfig,
     build_opd_reverse_kl,
     compute_r_total,

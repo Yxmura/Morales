@@ -185,11 +185,11 @@ flowchart LR
 
 | Piece | What it does | Where |
 |---|---|---|
-| Harness | tool whitelist and permutation per category, budget tag, compaction trigger, argument repair, scope blocks, auth-invariant prompt rule | `pi_harness/`, `my_cyber/harbor_agent.py` |
-| Rollout | splices the sampled token IDs back into training, teacher log-probs stay `None` | `my_cyber/rollout.py` |
-| Reward | Brier term plus per-group centering; tuned coefficients and `tau` are private | `my_cyber/rewards.py` |
+| Harness | tool whitelist and permutation per category, budget tag, compaction trigger, argument repair, scope blocks, auth-invariant prompt rule | `pi_harness/`, `trainer/harbor_agent.py` |
+| Rollout | splices the sampled token IDs back into training, teacher log-probs stay `None` | `trainer/rollout.py` |
+| Reward | Brier term plus per-group centering; tuned coefficients and `tau` are private | `trainer/rewards.py` |
 | Scoring | CVSS v4.0 base score from the specification tables, plus the evidence-calibrated penalty | `morales/cvss4.py`, `morales/cvss4_data.py`, `morales/cvss4_grader.py` |
-| Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `my_cyber/teacher_policy.py` |
+| Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `trainer/teacher_policy.py` |
 | Launch | 91 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
 | Categories | seven training categories in one registry: tool whitelist, network mode, budget, cache use, CVSS mode; `python3 -m morales` prints the matrix | `morales/categories.py` |
 | Contracts | strict task, finding, and verifier records; unknown keys fail | `morales/schema.py` |
@@ -272,7 +272,7 @@ Morales/
 ├── tests/                 59 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
-    ├── my_cyber/          hooks, agent bridge, rollout, rewards, teacher
+    ├── trainer/          hooks, agent bridge, rollout, rewards, teacher
     ├── pi_harness/        tools, attack graph, cache, sanitizer
     ├── harbor_security/   scrub, decon, fuzz, oracle, launch guard
     ├── eval/              plans plus one aggregate receipt

@@ -39,7 +39,7 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
   reinvention. `morales/cvss4_grader.py` adds the evidence check: it penalises
   claims contradicted by observed facts (session used but `PR:N`, victim
   interaction but `UI:N`, client-side-only but `VC:H`, race but `AT:N`), capped
-  at 0.25 total. `my_cyber/rewards.py` subtracts the stamped
+  at 0.25 total. `trainer/rewards.py` subtracts the stamped
   `metadata["cvss4_penalty"]` before group centering and rejects a value
   outside [0, 0.25]. `scripts/score_finding.py` is the verifier-side stamp: it
   validates the report, prints the base score and band, and prints the penalty

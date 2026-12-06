@@ -2,7 +2,7 @@
 """Stamp the CVSS calibration penalty for one submitted finding.
 
 The verifier runs this after parsing ``answer.json``/the final report; the
-printed ``penalty`` is what ``my_cyber.rewards`` subtracts from the reward.
+printed ``penalty`` is what ``trainer.rewards`` subtracts from the reward.
 Exit 0 when the finding is valid (penalty may be non-zero), 2 when the vector
 is malformed or the report violates the contract.
 """

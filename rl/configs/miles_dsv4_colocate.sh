@@ -81,7 +81,7 @@ CMD=(
   --save "$SAVE_DIR"
   --no-save-optim --no-load-optim
   --keep-recent-checkpoints 1 --keep-checkpoint-every 10000 --save-interval "$SAVE_INTERVAL"
-  --custom-megatron-post-save-hook-path my_cyber.hooks.async_upload_to_s3
+  --custom-megatron-post-save-hook-path trainer.hooks.async_upload_to_s3
   --prompt-data "$PROMPT_DATA"
   --eval-prompt-data cyber_val "$EVAL_DATA" --eval-interval 50
   --input-key prompt --metadata-key metadata
@@ -107,8 +107,8 @@ CMD=(
   --use-session-server v2 --session-server-port 30000 --use-dynamic-global-batch-size
   --tito-model deepseekv4
   --custom-generate-function-path common.harbor_abort.generate
-  --custom-agent-function-path my_cyber.harbor_agent.run
-  --rollout-function-path my_cyber.rollout.SDPOHarborRolloutFn
+  --custom-agent-function-path trainer.harbor_agent.run
+  --rollout-function-path trainer.rollout.SDPOHarborRolloutFn
   --dynamic-sampling-filter-path common.harbor_rollout.check_no_infra_failure
   --rollout-num-gpus-per-engine 8 --sglang-tp-size 8 --sglang-dp-size 1 --sglang-ep-size 8
   --sglang-router-port 31000 --sglang-moe-runner-backend flashinfer_mxfp4
@@ -124,7 +124,7 @@ CMD=(
   --use-rollout-routing-replay
   --use-opd --opd-type sglang --opd-kl-coef 0.05
   --custom-rm-path common.harbor_rollout.reward_func --rm-url http://127.0.0.1:31000/generate
-  --custom-reward-post-process-path my_cyber.rewards.pprs_brier_post_process
+  --custom-reward-post-process-path trainer.rewards.pprs_brier_post_process
 )
 
 # Stage 2 FC-SWE resumes from step 60 with --num-rollout 80 (design note 4).

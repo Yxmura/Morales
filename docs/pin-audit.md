@@ -26,8 +26,8 @@ subject ci(k8s): home five megatron 8-GPU tests on the Kubernetes stage (#5163)
 | `--no-save-optim` | handled in the argument normalization list |
 
 The local launch script passes all of these, uses dotted hook paths only
-(`my_cyber.hooks.async_upload_to_s3`, `my_cyber.harbor_agent.run`,
-`my_cyber.rollout.SDPOHarborRolloutFn`), and keeps `sample.teacher_log_probs`
+(`trainer.hooks.async_upload_to_s3`, `trainer.harbor_agent.run`,
+`trainer.rollout.SDPOHarborRolloutFn`), and keeps `sample.teacher_log_probs`
 `None`; the SDPO signal travels as `metadata["sdpo_teacher_log_probs"]`.
 
 ## What this does not prove

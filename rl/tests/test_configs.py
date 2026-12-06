@@ -71,7 +71,7 @@ class LaunchGuardTests(unittest.TestCase):
             "--use-opd",
             "--te-precision-config-file",
             "--offload-train-target  disk",
-            "--custom-agent-function-path  my_cyber.harbor_agent.run",
+            "--custom-agent-function-path  trainer.harbor_agent.run",
         ):
             self.assertIn(expected, proc.stdout)
 

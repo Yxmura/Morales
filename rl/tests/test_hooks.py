@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from my_cyber.hooks import RollingCheckpointHook, S3UploadConfig
+from trainer.hooks import RollingCheckpointHook, S3UploadConfig
 
 
 class FakeS3:
@@ -200,7 +200,7 @@ class HookTests(unittest.TestCase):
                 S3UploadConfig(bucket="bucket", prefix="ckpt", keep_last=1),
                 client_factory=lambda: client,
             )
-            with self.assertLogs("my_cyber.hooks", level="WARNING") as captured:
+            with self.assertLogs("trainer.hooks", level="WARNING") as captured:
                 report = asyncio.run(hook(checkpoint, step=30))
             self.assertEqual(len(captured.records), 3)
             self.assertTrue(report.errors)

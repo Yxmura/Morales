@@ -48,7 +48,7 @@ a warning, not a failure.
 |---|---|---|
 | `morales/` | Category registry, strict task/finding/verifier contracts, CVSS v4 scoring and calibration, isolation planning | adding a category or changing a tool whitelist |
 | `rl/configs/` | Miles launch script, TE BF16 indexer, Nebius K8s and bootstrap, preemptible budget model, Stage-3 cascade | launch flags, placement, quotas, cost and step capacity |
-| `rl/my_cyber/` | Miles integration: agent bridge, rollout, rewards, checkpoint hook, teacher policy | training-loop contracts |
+| `rl/trainer/` | Miles integration: agent bridge, rollout, rewards, checkpoint hook, teacher policy | training-loop contracts |
 | `rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behaviour and isolation |
 | `rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
 | `rl/eval/` | Benchmark plans and the Stage-3 cascade | evaluation coverage |

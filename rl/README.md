@@ -64,7 +64,7 @@ This is a non-release research repository. It commits to the following:
 
 | Scope | Included here |
 |---|---|
-| **Public** | `configs/`, `my_cyber/` hook skeletons with neutral defaults, `pi_harness/`, `harbor_security/` anti-cheat/decontamination/fuzzers, `eval/` runners and clean logs, `tests/` |
+| **Public** | `configs/`, `trainer/` hook skeletons with neutral defaults, `pi_harness/`, `harbor_security/` anti-cheat/decontamination/fuzzers, `eval/` runners and clean logs, `tests/` |
 | **Private - never committed** | model weights and checkpoints; `train_450.jsonl`; pre-wrapped CyberForge / Cybergym-Pro / WebExploitBench archives; `guan-wang/go` artifacts; RB prompts; MiRL step-45 failure clusters; tuned reward coefficients and Brier threshold tau; API keys; exploit traces and solutions |
 
 Before every push, apply the two-question rule:
@@ -90,7 +90,7 @@ flowchart LR
 
   subgraph PublicTier[Public - this repo]
     C[configs/: Miles launch, TE BF16, K8s, Stage-3]
-    M[my_cyber/: hooks, harbor_agent.run, rollout, rewards, teacher_policy]
+    M[trainer/: hooks, harbor_agent.run, rollout, rewards, teacher_policy]
     P[pi_harness/: 7 tools, attack_graph, LTP, TVCache, sanitizer, hostile_triager]
     H[harbor_security/: scrub, 13-gram decon, fuzz, assay, launch_guard]
     E[eval/: 24 runner specs + Stage-3 cascade]
@@ -109,7 +109,7 @@ flowchart LR
 ```
 
 Teacher escalation is wired as **interfaces**, not
-as bundled content. `my_cyber/teacher_policy.py` decides which teacher is
+as bundled content. `trainer/teacher_policy.py` decides which teacher is
 permissible; `SDPOHarborRolloutFn._call_train` accepts hint token IDs only
 from an injected provider. The default provider returns `None`, so a public
 checkout performs no privileged splicing and `teacher_log_probs` stays
@@ -125,11 +125,11 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `configs/preemptible_budget.py` | Prices the run at the spot cap, subtracts checkpoint-window and restart loss per reclaim, and reports step capacity; exits non-zero when a required step count does not fit | 3 |
 | `configs/nebius_bootstrap.sh` | Verified Nebius CLI flow: `compute.instance.gpu.b300` quota check, billing pricing policy that caps the spot rate, preemptible GPU node group with the spot policy, on-demand CPU node group, then `kubectl apply` | 3, 4 |
 | `configs/stage3_cascade.sh` | Dry-run Stage-3 deployment skeleton: loopback NVFP4 server, safeagents proxy on 8787, request defaults with `frequency_penalty=0.1`, Team@k=3 and Assay escalation | 7 |
-| `my_cyber/hooks.py` | Non-blocking rolling checkpoint upload (`async_upload_to_s3`) with manifest and retention; no-op unless a bucket is configured | 5.3 |
-| `my_cyber/harbor_agent.py` | `run()` posting OpenAI `/v1/chat/completions` to the session URL, `repair_param_dict` shim (sglang #38924), `[Action t / N remaining]` budget prefix, scope/AAS gate with `loss_mask=0` | 5.3, 7 |
-| `my_cyber/rollout.py` | `SDPOHarborRolloutFn`: token-ID splicing and the `_call_train` teacher-logprob contract with `teacher_log_probs=None` | 5.3, 8 |
-| `my_cyber/rewards.py` | `pprs_brier_post_process`: `R_total`, group centering by `rollout_id`, Brier target `y_gt`, `opd_reverse_kl` list; neutral defaults, private env overrides | 6.3, 5.3 |
-| `my_cyber/teacher_policy.py` | Two-tier escalation gates, Ergo section 3 constraints, OpenRouter-only routing, and a Tier-2 call/spend budget | 1, 3 |
+| `trainer/hooks.py` | Non-blocking rolling checkpoint upload (`async_upload_to_s3`) with manifest and retention; no-op unless a bucket is configured | 5.3 |
+| `trainer/harbor_agent.py` | `run()` posting OpenAI `/v1/chat/completions` to the session URL, `repair_param_dict` shim (sglang #38924), `[Action t / N remaining]` budget prefix, scope/AAS gate with `loss_mask=0` | 5.3, 7 |
+| `trainer/rollout.py` | `SDPOHarborRolloutFn`: token-ID splicing and the `_call_train` teacher-logprob contract with `teacher_log_probs=None` | 5.3, 8 |
+| `trainer/rewards.py` | `pprs_brier_post_process`: `R_total`, group centering by `rollout_id`, Brier target `y_gt`, `opd_reverse_kl` list; neutral defaults, private env overrides | 6.3, 5.3 |
+| `trainer/teacher_policy.py` | Two-tier escalation gates, Ergo section 3 constraints, OpenRouter-only routing, and a Tier-2 call/spend budget | 1, 3 |
 | `pi_harness/tools/` | `pty_tmux` (+Foundry), `playwright_dom` (persistent and dual attacker/victim), `attack_graph` (visited_probes and `object_ownership`), `oob_callback` (:8888), `bin_re`, `static_cpg`, `compact_context` | 7, 1 |
 | `pi_harness/dispatcher.py` | Filters the tool catalog to the category whitelist, permutes order per episode, emits `[Action t/N]`, triggers compaction, and repairs double-encoded arguments | 3, 7 |
 | `pi_harness/oob_server.py` | Loopback-only callback sink with per-run nonce hits and `wait_for`; refuses non-loopback binds | 6.3, 7 |
@@ -306,7 +306,7 @@ python3 harbor_security/preflight_and_fuzz.py --help
 bash harbor_security/scrub_git_and_mount.sh /tmp --test-cmd true
 
 # Harness, policy, and evaluation.
-python3 my_cyber/teacher_policy.py
+python3 trainer/teacher_policy.py
 python3 pi_harness/hostile_triager.py
 python3 pi_harness/attack_graph.py --demo | head -20
 python3 pi_harness/tools/oob_callback.py --demo
@@ -335,7 +335,7 @@ rl/
     nebius_uk_south1_k8s.yaml
     nebius_bootstrap.sh
     stage3_cascade.sh
-  my_cyber/
+  trainer/
     __init__.py
     hooks.py
     harbor_agent.py

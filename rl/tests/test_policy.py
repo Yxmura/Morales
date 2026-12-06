@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from my_cyber.teacher_policy import (
+from trainer.teacher_policy import (
     EscalationSignal,
     TaskFamily,
     TeacherBudget,
