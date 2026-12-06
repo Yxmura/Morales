@@ -42,7 +42,9 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
 - **Isolation.** `morales/anti_cheat_env.py` turns a spec into Docker argv and
   a container plan: `none` is one networkless container; `internal` is a bridge
   with `target_app` and, when enabled, `oob_sink` at `oob.internal:8888`. The
-  verifier mounts only after the agent container freezes.
+  verifier mounts only after the agent container freezes. Internal targets are
+  addressed by hostname; literal non-loopback IPs are denied even when
+  allowlisted, matching the agent-side policy.
 
 ## Deliberate deviations from the full design
 

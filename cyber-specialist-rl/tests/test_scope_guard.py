@@ -30,6 +30,11 @@ class UrlTests(unittest.TestCase):
         for url in ("file:///etc/passwd", "gopher://app.test/", "ftp://app.test/"):
             self.assertFalse(check_url(url, {"app.test"}).allowed, url)
 
+    def test_credentials_and_literal_non_loopback_ips_are_blocked(self) -> None:
+        self.assertFalse(check_url("http://user:pass@127.0.0.1/").allowed)
+        self.assertFalse(check_url("http://240.0.0.1/", {"240.0.0.1"}).allowed)
+        self.assertFalse(check_url("http://10.0.0.5/", {"10.0.0.5"}).allowed)
+
     def test_link_local_and_unspecified_are_blocked(self) -> None:
         self.assertFalse(check_url("http://169.254.1.1/", {"169.254.1.1"}).allowed)
         self.assertFalse(check_url("http://0.0.0.0/", {"0.0.0.0"}).allowed)

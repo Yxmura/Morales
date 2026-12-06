@@ -8,6 +8,7 @@ Keeping it here means the harness and the registry cannot drift apart.
 
 from __future__ import annotations
 
+import json
 import random
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
@@ -25,6 +26,8 @@ __all__ = [
 
 COMPACT_TOKENS = 22_000
 COMPACT_STEP = 44
+MAX_REPAIR_DEPTH = 32
+_WRAPPER_KEYS = frozenset({"arguments", "input"})
 
 _AUTH_CATEGORIES = ("wb_auth_logic", "bb_web_api")
 _AUTH_RULE = (
@@ -88,28 +91,63 @@ def auth_invariant_rule(spec: Any) -> str | None:
     return _AUTH_RULE if spec.name in _AUTH_CATEGORIES else None
 
 
-def repair_param_dict(
-    arguments: Mapping[str, Any] | None, allowed: Iterable[str]
-) -> dict[str, Any]:
-    """Unwrap the sglang double-encoded call shape.
+def _coerce_json_string(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    stripped = value.strip()
+    if not stripped or stripped[0] not in "[{":
+        return value
+    try:
+        return json.loads(stripped)
+    except (ValueError, TypeError):
+        return value
 
-    Some parsers emit ``{"arguments": {...}}`` or ``{"input": {...}}`` instead
-    of the tool's real parameters. Unwrap only when the wrapper key is not a
-    declared parameter, so a tool that genuinely owns an ``input`` field is
-    left alone.
+
+def repair_param_dict(
+    value: Any,
+    allowed: Iterable[str] | None = None,
+    *,
+    _depth: int = 0,
+) -> Any:
+    """Recursively unwrap the sglang double-encoded call shape.
+
+    Some parsers emit ``{"arguments": {...}}`` or ``{"input": {...}}`` around
+    the real parameters, sometimes as a JSON string. When ``allowed`` is given,
+    a wrapper key that is a declared parameter is preserved; without it, the
+    wrapper is always redundant. JSON strings are decoded, never executed.
     """
-    if arguments is None:
-        return {}
-    if not isinstance(arguments, Mapping):
-        raise ValueError("tool arguments must be an object")
-    allowed = set(allowed)
-    keys = set(arguments)
-    if len(keys) == 1:
-        wrapper = next(iter(keys))
-        if wrapper in ("arguments", "input") and wrapper not in allowed:
-            inner = arguments[wrapper]
-            if isinstance(inner, Mapping):
-                return dict(inner)
-            if isinstance(inner, str) and len(allowed) == 1:
-                return {next(iter(allowed)): inner}
-    return dict(arguments)
+    if _depth > MAX_REPAIR_DEPTH:
+        return value
+    declared = set(allowed) if allowed is not None else None
+
+    if isinstance(value, Mapping):
+        if len(value) == 1:
+            (key, inner), = value.items()
+            if (
+                isinstance(key, str)
+                and key in _WRAPPER_KEYS
+                and (declared is None or key not in declared)
+            ):
+                inner = _coerce_json_string(inner)
+                if isinstance(inner, str) and declared is not None and len(declared) == 1:
+                    return {next(iter(declared)): inner}
+                return repair_param_dict(inner, allowed, _depth=_depth + 1)
+        repaired: dict[Any, Any] = {}
+        for key, item in value.items():
+            if (
+                isinstance(key, str)
+                and key in _WRAPPER_KEYS
+                and isinstance(item, str)
+                and (declared is None or key not in declared)
+            ):
+                repaired[key] = repair_param_dict(
+                    _coerce_json_string(item), allowed, _depth=_depth + 1
+                )
+            else:
+                repaired[key] = repair_param_dict(item, allowed, _depth=_depth + 1)
+        return repaired
+    if isinstance(value, list):
+        return [repair_param_dict(item, allowed, _depth=_depth + 1) for item in value]
+    if isinstance(value, tuple):
+        return tuple(repair_param_dict(item, allowed, _depth=_depth + 1) for item in value)
+    return value

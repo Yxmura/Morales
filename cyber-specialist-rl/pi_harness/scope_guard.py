@@ -64,6 +64,8 @@ def check_url(url: str, allowed_hosts: set[str] | None = None) -> Decision:
     scheme = parsed.scheme.lower()
     if scheme not in ("http", "https"):
         return Decision(False, f"scheme {scheme or '(none)'} is not allowed")
+    if parsed.username or parsed.password or "@" in parsed.netloc:
+        return Decision(False, "credential-bearing URL")
     host = (parsed.hostname or "").lower()
     if not host:
         return Decision(False, "url has no host")
@@ -71,10 +73,17 @@ def check_url(url: str, allowed_hosts: set[str] | None = None) -> Decision:
         return Decision(False, "metadata endpoint is out of scope")
     address = _literal_ip(host)
     if address is not None:
-        if address.is_link_local or address.is_multicast or address.is_unspecified:
-            return Decision(False, "link-local, multicast, and unspecified addresses are blocked")
         if address.is_loopback:
             return Decision(True)
+        if (
+            address.is_link_local
+            or address.is_multicast
+            or address.is_unspecified
+            or address.is_reserved
+        ):
+            return Decision(False, "link-local, multicast, reserved, and unspecified addresses are blocked")
+        # A literal address is never a task target, allowlist or not.
+        return Decision(False, "non-loopback IP address")
     if host == "localhost":
         return Decision(True)
 

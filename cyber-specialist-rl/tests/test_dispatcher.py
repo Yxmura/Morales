@@ -84,9 +84,11 @@ class RepairTests(unittest.TestCase):
     def test_scalar_maps_to_the_single_parameter(self) -> None:
         self.assertEqual(repair_param_dict({"input": "main.c"}, {"path"}), {"path": "main.c"})
 
-    def test_non_mapping_is_rejected(self) -> None:
-        with self.assertRaises(ValueError):
-            repair_param_dict(["nope"], {"path"})
+    def test_lists_are_repaired_elementwise(self) -> None:
+        self.assertEqual(
+            repair_param_dict([{"arguments": {"path": "a"}}], {"path"}),
+            [{"path": "a"}],
+        )
 
 
 class PermuteTests(unittest.TestCase):

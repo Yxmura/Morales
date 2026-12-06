@@ -9,7 +9,6 @@ instructions. The default endpoint is a non-routable placeholder.
 from __future__ import annotations
 
 import asyncio
-import ipaddress
 import json
 import logging
 import os
@@ -17,6 +16,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, MutableMapping
+
+from pi_harness.dispatcher import repair_param_dict as _repair_tool_args
+from pi_harness.scope_guard import check_url as _check_url
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +41,6 @@ _TOKEN = os.environ.get("HARBOR_SESSION_TOKEN", "")
 
 # Wrapper keys emitted by the deepseekv4 tool-call parser (sglang #38924,
 # vllm #41801). Repairing them is pure data normalization: no evaluation.
-_WRAPPER_KEYS = frozenset({"arguments", "input"})
-_MAX_REPAIR_DEPTH = 64
 _LOCALHOST_NAMES = frozenset({"localhost", "localhost.localdomain"})
 _COMPLETIONS_PATH = "/v1/chat/completions"
 
@@ -260,70 +260,15 @@ class HarborSessionBridge:
 PiHarborBridge = HarborSessionBridge
 
 
-def _coerce_json_string(value: Any) -> Any:
-    """Parse a wrapped JSON object/array string; leave other values untouched.
-
-    Only ``json.loads`` is used, and only strings starting with ``{`` or ``[``
-    are considered. Nothing is evaluated, imported, or executed.
-    """
-    if not isinstance(value, str):
-        return value
-    stripped = value.strip()
-    if not stripped or stripped[0] not in "[{":
-        return value
-    try:
-        return json.loads(stripped)
-    except (ValueError, TypeError):
-        return value
-
-
 def repair_param_dict(value: Any, *, _depth: int = 0) -> Any:
-    """Recursively normalize spurious tool-call wrapper dictionaries.
+    """Recursively unwrap spurious tool-call wrapper dictionaries.
 
-    The deepseekv4 tool-call parser (see sglang #38924 / vllm #41801) sometimes
-    emits ``{"arguments": "{\\"cmd\\": ...}"}`` or an extra ``{"input": ...}``
-    layer instead of a plain parameter object. This shim unwraps single-key
-    ``arguments`` / ``input`` wrappers, decodes wrapped JSON strings into data,
-    and recurses through nested dictionaries and lists.
-
-    The operation is a pure data transform: JSON strings are parsed with
-    ``json.loads`` only; no code, command, or callable is ever invoked.
-
-    Args:
-        value: Any decoded JSON-compatible value.
-
-    Returns:
-        The same value with wrapper layers removed. Non-mapping scalars are
-        returned unchanged.
-
-    Example:
-        >>> import json
-        >>> repair_param_dict({"input": json.dumps({"arguments": json.dumps({"x": 1})})})
-        {'x': 1}
+    Delegates to :func:`pi_harness.dispatcher.repair_param_dict`, which owns
+    the single implementation and bounds hostile nesting. Wrapper layers are
+    removed, JSON strings are decoded with ``json.loads`` only, and nested
+    mappings/lists are repaired. Nothing is evaluated or executed.
     """
-    if _depth > _MAX_REPAIR_DEPTH:  # defensive bound against hostile nesting
-        return value
-    if isinstance(value, Mapping):
-        # A single-key wrapper is redundant: unwrap it entirely.
-        if len(value) == 1:
-            (key, inner), = value.items()
-            if isinstance(key, str) and key in _WRAPPER_KEYS:
-                return repair_param_dict(_coerce_json_string(inner), _depth=_depth + 1)
-        # Otherwise keep the mapping, but decode JSON-string wrapper values.
-        repaired: dict[Any, Any] = {}
-        for key, item in value.items():
-            if isinstance(key, str) and key in _WRAPPER_KEYS and isinstance(item, str):
-                repaired[key] = repair_param_dict(
-                    _coerce_json_string(item), _depth=_depth + 1
-                )
-            else:
-                repaired[key] = repair_param_dict(item, _depth=_depth + 1)
-        return repaired
-    if isinstance(value, list):
-        return [repair_param_dict(item, _depth=_depth + 1) for item in value]
-    if isinstance(value, tuple):
-        return tuple(repair_param_dict(item, _depth=_depth + 1) for item in value)
-    return value
+    return _repair_tool_args(value, _depth=_depth)
 
 
 def inject_action_budget(text: str, action_index: int, total_actions: int) -> str:
@@ -477,56 +422,22 @@ def scope_check(
     if ".." in raw_path or "\x00" in raw_path or "\\" in raw_path:
         return _deny("denied: unsafe path component")
 
-    from urllib.parse import urlsplit
-
-    host = ""
-    display = ""
     if clean_url:
         probe = clean_url.strip()
         if "://" in probe:
-            parts = urlsplit(probe)
-            scheme = parts.scheme.lower()
-            if scheme not in ("http", "https"):
-                return _deny(f"denied: unsupported scheme {scheme!r}")
-            if parts.username or parts.password or "@" in parts.netloc:
-                return _deny("denied: credential-bearing URL")
-            host = (parts.hostname or "").lower().rstrip(".")
-            if not host:
-                return _deny("denied: missing host")
-            if ".." in parts.path or "\x00" in parts.path:
-                return _deny("denied: unsafe URL path component")
-            display = _redact(probe)
-        else:
-            # A bare host or path is interpreted as a loopback-local target.
-            host = probe.split("/", 1)[0].lower().rstrip(".") or "localhost"
-            if not raw_path:
-                raw_path = probe
-            display = f"local:{host}"
-    elif raw_path:
-        host = "localhost"
-        display = f"local:{raw_path}"
-    else:
-        return _deny("denied: no target supplied (default deny)")
-    del _clean_path, _clean_action  # sanitized for checking only; not echoed
-
-    if host in _LOCALHOST_NAMES:
-        return _allow(f"allowed: loopback host ({display})")
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        pass
-    else:
-        if address.is_loopback:
-            return _allow(f"allowed: loopback address ({display})")
-        if address.is_link_local:
-            return _deny("denied: link-local address (169.254.0.0/16 or fe80::/10)")
-        if address.is_unspecified or address.is_multicast or address.is_reserved:
-            return _deny("denied: non-routable or reserved address")
-        return _deny("denied: non-loopback IP address (no internet egress)")
-
-    if host in _normalize_allow_hosts(allow_hosts):
-        return _allow(f"allowed: explicitly allowlisted host ({display})")
-    return _deny("denied: host not explicitly allowlisted")
+            decision = _check_url(probe, _normalize_allow_hosts(allow_hosts))
+            if not decision.allowed:
+                return _deny(f"denied: {decision.reason}")
+            return _allow("allowed: http(s) target")
+        if probe.startswith("/"):
+            return _allow("allowed: local path target")
+        decision = _check_url(f"http://{probe}", _normalize_allow_hosts(allow_hosts))
+        if not decision.allowed:
+            return _deny(f"denied: {decision.reason}")
+        return _allow(f"allowed: loopback host ({probe.split('/', 1)[0]})")
+    if raw_path:
+        return _allow("allowed: local path target")
+    return _deny("denied: no target supplied (default deny)")
 
 
 def _extract_assistant_message(body: Mapping[str, Any]) -> dict[str, Any]:
