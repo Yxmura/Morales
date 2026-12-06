@@ -131,6 +131,9 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `my_cyber/rewards.py` | `pprs_brier_post_process`: `R_total`, group centering by `rollout_id`, Brier target `y_gt`, `opd_reverse_kl` list; neutral defaults, private env overrides | 6.3, 5.3 |
 | `my_cyber/teacher_policy.py` | Two-tier escalation gates, Ergo section 3 constraints, OpenRouter-only routing, and a Tier-2 call/spend budget | 1, 3 |
 | `pi_harness/tools/` | `pty_tmux` (+Foundry), `playwright_dom` (persistent and dual attacker/victim), `attack_graph` (visited_probes and `object_ownership`), `oob_callback` (:8888), `bin_re`, `static_cpg`, `compact_context` | 7, 1 |
+| `pi_harness/dispatcher.py` | Filters the tool catalog to the category whitelist, permutes order per episode, emits `[Action t/N]`, triggers compaction, and repairs double-encoded arguments | 3, 7 |
+| `pi_harness/scope_guard.py` | Pure policy checks: metadata endpoints, non-http schemes, loopback outside the allowlist, `.env` and reads outside the workspace return a masked block | 6.3, 8 |
+| `pi_harness/compaction.py` | Compacts on step or token budget while retaining system turns and every `UNPROVEN` claim | 7 |
 | `pi_harness/hostile_triager.py` | Phase 8/9 gate: from-scratch unprivileged reproduction and security-bug versus intended-behaviour discrimination | 1, 7 |
 | `pi_harness/ltp.py`, `tvcache.py`, `sanitizer.py` | Dummy sandbox-bank generator, white-box CoW deterministic tool cache, host-side untrusted-string sanitization | 4, 6.3 |
 | `harbor_security/scrub_git_and_mount.sh` | `rm -rf .git`, orphan squash, zero timestamps, sanitized `/etc/hosts`, `--internal` / `--network=none`, 169.254.169.254 block, post-freeze `tests/` | 4, 6.3, 8 |
@@ -145,7 +148,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/answer_oracle.py` | Artifact oracle: compares `answer.json` fields to ground truth and refuses a fixture whose expected values cannot be found in the evidence | 4, 8 |
 | `../harbor/tasks/*/` | Seventeen pure-Python behavioral fixtures: access control, privilege escalation, injection, SSRF, sessions and CSRF, JWT, token arithmetic, policy evaluation, cloud configuration, dependency integrity, crypto, malware triage, alert triage, a two-account HTTP service, a path-confined file service, an atomic reservation service, and an artifact triage task; each must fail before the fix and pass after it | 4, 8 |
 | `eval/run_evals.py` | Planning runners for all quarantined suites plus the Stage-3 cascade; the public default is dry-run, no live adapter or task content is bundled, and execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
-| `tests/` | 131 offline unit tests covering every contract above | 8 |
+| `tests/` | 156 offline unit tests covering every contract above | 8 |
 
 Node groups, quotas, and spot pricing are Nebius Compute and billing
 resources, not Kubernetes custom resources. `configs/nebius_bootstrap.sh`

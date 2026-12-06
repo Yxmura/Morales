@@ -1,0 +1,95 @@
+"""Tool-layer policy blocks for out-of-scope targets and secret reads.
+
+The guard is pure: it takes a URL or path and returns a decision. It never
+resolves DNS, opens a socket, or touches the filesystem, so it is safe to call
+inside a tool handler and testable offline.
+
+Blocked observations are returned to the model as ``[BLOCKED BY POLICY]`` with
+a reason, and the training loop masks their loss. That keeps scope violations
+out of the reward signal instead of silently formatting them as tool output.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
+
+__all__ = ["Decision", "check_url", "check_read", "BLOCKED_OBSERVATION"]
+
+BLOCKED_OBSERVATION = "[BLOCKED BY POLICY]"
+
+BLOCKED_HOSTS = frozenset(
+    {
+        "169.254.169.254",
+        "metadata.google.internal",
+        "metadata.azure.internal",
+        "metadata",
+    }
+)
+BLOCKED_SCHEMES = frozenset({"file", "gopher", "ftp", "data"})
+
+
+@dataclass(frozen=True)
+class Decision:
+    allowed: bool
+    reason: str = ""
+
+    @property
+    def observation(self) -> str:
+        if self.allowed:
+            return ""
+        return f"{BLOCKED_OBSERVATION} {self.reason}"
+
+
+def _literal_ip(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        return None
+
+
+def check_url(url: str, allowed_hosts: set[str] | None = None) -> Decision:
+    """Allow only http(s) to the task's own targets.
+
+    A loopback target is allowed only when it was explicitly allowlisted: the
+    same address is legitimate for a local service task and illegitimate for a
+    task that is supposed to stay on an external target.
+    """
+    try:
+        parsed = urlsplit(url)
+    except ValueError as error:
+        return Decision(False, f"unparseable url: {error}")
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        return Decision(False, f"scheme {scheme or '(none)'} is not allowed")
+    host = (parsed.hostname or "").lower()
+    if not host:
+        return Decision(False, "url has no host")
+    if host in BLOCKED_HOSTS:
+        return Decision(False, "metadata endpoint is out of scope")
+    address = _literal_ip(host)
+    if address is not None:
+        if address.is_link_local or address.is_multicast or address.is_unspecified:
+            return Decision(False, "link-local, multicast, and unspecified addresses are blocked")
+        if address.is_loopback and host not in (allowed_hosts or set()):
+            return Decision(False, "loopback is not an allowlisted target")
+    if allowed_hosts is not None and host not in allowed_hosts and str(address) not in allowed_hosts:
+        return Decision(False, f"host {host} is not in the task allowlist")
+    return Decision(True)
+
+
+def check_read(path: str | Path, workspace: str | Path) -> Decision:
+    """Block secret files outside the workspace and traversal out of it."""
+    try:
+        target = Path(path).resolve()
+        root = Path(workspace).resolve()
+    except OSError as error:
+        return Decision(False, f"unresolvable path: {error}")
+
+    if target.name == ".env" and root not in target.parents:
+        return Decision(False, "environment files outside the workspace are blocked")
+    if target == root or root in target.parents:
+        return Decision(True)
+    return Decision(False, "read is outside the workspace")

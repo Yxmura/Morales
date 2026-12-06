@@ -10,9 +10,12 @@ __version__ = "0.1.0"
 
 __all__ = [
     "attack_graph",
+    "compaction",
+    "dispatcher",
     "hostile_triager",
     "ltp",
     "sanitizer",
+    "scope_guard",
     "tvcache",
     "tools",
 ]
