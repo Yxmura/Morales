@@ -1,0 +1,98 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "valid transfer",
+      "call": "transfer",
+      "args": {
+        "balances": {
+          "a": 10,
+          "b": 0
+        },
+        "sender": "a",
+        "recipient": "b",
+        "amount": 4
+      },
+      "expect": {
+        "a": 6,
+        "b": 4
+      }
+    },
+    {
+      "name": "insufficient balance",
+      "call": "transfer",
+      "args": {
+        "balances": {
+          "a": 3,
+          "b": 0
+        },
+        "sender": "a",
+        "recipient": "b",
+        "amount": 5
+      },
+      "raises": true
+    },
+    {
+      "name": "zero amount",
+      "call": "transfer",
+      "args": {
+        "balances": {
+          "a": 3,
+          "b": 0
+        },
+        "sender": "a",
+        "recipient": "b",
+        "amount": 0
+      },
+      "raises": true
+    },
+    {
+      "name": "negative amount",
+      "call": "transfer",
+      "args": {
+        "balances": {
+          "a": 3,
+          "b": 0
+        },
+        "sender": "a",
+        "recipient": "b",
+        "amount": -5
+      },
+      "raises": true
+    },
+    {
+      "name": "unknown sender",
+      "call": "transfer",
+      "args": {
+        "balances": {
+          "a": 3
+        },
+        "sender": "ghost",
+        "recipient": "a",
+        "amount": 1
+      },
+      "raises": true
+    },
+    {
+      "name": "unknown recipient",
+      "call": "transfer",
+      "args": {
+        "balances": {
+          "a": 3
+        },
+        "sender": "a",
+        "recipient": "ghost",
+        "amount": 1
+      },
+      "raises": true
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "insufficient"
+      }
+    ]
+  }
+}

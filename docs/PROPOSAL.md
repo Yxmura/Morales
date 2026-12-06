@@ -14,11 +14,12 @@ independent verifier agree.
 - `make harbor`: a real Docker fixture with a 16-byte guard-page read. The empty
   submission gets `reward=0`, the published patch gets `reward=1`, both under
   `--network none`.
-- Nine behavioral fixtures across offensive and defensive work: access
-  control, multi-step privilege escalation, injection, SSRF, policy
-  evaluation, cloud configuration, dependency integrity, crypto hygiene, and
-  alert triage. Each is verified `0` unpatched and `1` patched on host Python
-  and inside its own image. `make fixtures` and `make fixtures-docker` run
+- Thirteen behavioral fixtures across offensive and defensive work: access
+  control, multi-step escalation, injection, SSRF, web sessions and CSRF,
+  JWT verification, token arithmetic, policy evaluation, cloud configuration,
+  dependency integrity, crypto hygiene, malware triage, and alert triage. Each
+  is verified `0` unpatched and `1` patched on host Python and inside its own
+  image. `make fixtures` and `make fixtures-docker` run
   them; `docs/coverage.md` states what they cover and what they cannot.
 - Anti-cheat: `.git` scrubbing, CVE/GHSA 3-key dedup, 13-gram MinHash, and 91
   static launch checks across two configurations.

@@ -51,7 +51,7 @@ a warning, not a failure.
 | `cyber-specialist-rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behaviour and isolation |
 | `cyber-specialist-rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
 | `cyber-specialist-rl/eval/` | Benchmark plans and the Stage-3 cascade | evaluation coverage |
-| `harbor/tasks/` | Ten synthetic Harbor fixtures: one native, eight behavioral, one smoke | container and oracle contracts |
+| `harbor/tasks/` | Fifteen synthetic Harbor fixtures: one native, thirteen behavioral, one smoke | container and oracle contracts |
 | `scripts/` | Public release guard, Harbor validator, developer runner | repository tooling |
 | `tests/` | Workspace tests for the repository tooling | tooling behaviour |
 

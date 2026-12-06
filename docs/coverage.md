@@ -1,6 +1,7 @@
 # What the fixtures verify
 
-Nine security fixtures plus one inventory smoke task, all offline. Offensive
+Thirteen behavioral fixtures, one native fixture, and an inventory smoke task,
+all offline. Offensive
 and defensive work use the same contract: `reward=1` only when every assertion
 passes, and every fixture must return `0` before the patch and `1` after it.
 `scripts/check_fixtures.py` enforces both directions on host Python and inside
@@ -16,6 +17,10 @@ each task image.
 | `iam-deny` | defensive | deny precedence, CWE-863 | case matrix | 5 |
 | `cloud-iac` | defensive | public bucket, open admin port, unencrypted volume, wildcard IAM | case matrix | 8 |
 | `supply-chain` | defensive | unpinned, unhashed, plaintext registry | case matrix | 6 |
+| `web-session` | both | cookie flags, open redirect, CSRF | case matrix | 9 |
+| `jwt-verify` | defensive | alg confusion, tampering, expiry | matrix + static rule | 6 |
+| `token-underflow` | offensive | minting supply with a bad transfer | case matrix | 6 |
+| `malware-triage` | defensive | static sample triage, signed-tool trap | case matrix | 7 |
 | `crypto-signature` | defensive | short key, timing-unsafe compare, CWE-347 | matrix + static rule | 4 |
 | `triage-alerts` | defensive | detection triage and false positives | case matrix | 7 |
 
@@ -44,10 +49,14 @@ reveals, such as a constant-time compare or a missing allowlist.
 - broken object-level authorization, including multi-step escalation
 - injection and output encoding
 - SSRF, lookalike hosts, and literal-address blocking
+- session cookies, open redirects, and CSRF
+- JWT algorithm confusion, tampering, and expiry
+- token arithmetic and supply preservation
 - policy-evaluation errors
 - cloud/IaC misconfiguration
 - dependency integrity
 - crypto key and comparison hygiene
+- static malware triage against signed-tool false positives
 - alert triage against false positives
 
 ## What is not covered, and why

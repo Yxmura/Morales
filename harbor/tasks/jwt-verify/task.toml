@@ -1,0 +1,38 @@
+schema_version = "1.4"
+
+[task]
+name = "morales/jwt-verify"
+description = "Reject unsigned, tampered, and expired JSON web tokens."
+authors = []
+keywords = ["offline", "web", "authentication"]
+
+[metadata]
+difficulty = "easy"
+category = "security"
+tags = ["synthetic", "authentication", "case-matrix"]
+
+[verifier]
+timeout_sec = 60.0
+network_mode = "no-network"
+environment_mode = "separate"
+user = "root"
+
+[verifier.environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 2048
+gpus = 0
+
+[agent]
+timeout_sec = 300.0
+network_mode = "no-network"
+user = "10001"
+
+[environment]
+build_timeout_sec = 600.0
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 2048
+gpus = 0

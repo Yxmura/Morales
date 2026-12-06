@@ -32,9 +32,13 @@ class FixtureGateTests(unittest.TestCase):
                 "cloud-iac",
                 "crypto-signature",
                 "iam-deny",
+                "jwt-verify",
+                "malware-triage",
                 "output-escaping",
                 "ssrf-egress",
                 "supply-chain",
+                "token-underflow",
+                "web-session",
                 "triage-alerts",
             },
         )

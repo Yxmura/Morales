@@ -1,0 +1,106 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "cookie flags",
+      "call": "login",
+      "args": {
+        "user": "alice",
+        "password": "pw-alice"
+      },
+      "contains": [
+        "HttpOnly",
+        "Secure",
+        "SameSite=Lax"
+      ]
+    },
+    {
+      "name": "bad password",
+      "call": "login",
+      "args": {
+        "user": "alice",
+        "password": "nope"
+      },
+      "expect": {}
+    },
+    {
+      "name": "relative redirect",
+      "call": "redirect",
+      "args": {
+        "next_url": "/home"
+      },
+      "expect": {
+        "Location": "/home"
+      }
+    },
+    {
+      "name": "absolute redirect blocked",
+      "call": "redirect",
+      "args": {
+        "next_url": "https://evil.test/"
+      },
+      "raises": true
+    },
+    {
+      "name": "scheme-relative blocked",
+      "call": "redirect",
+      "args": {
+        "next_url": "//evil.test/"
+      },
+      "raises": true
+    },
+    {
+      "name": "backslash trick blocked",
+      "call": "redirect",
+      "args": {
+        "next_url": "/\\evil.test"
+      },
+      "raises": true
+    },
+    {
+      "name": "post with token",
+      "call": "submit",
+      "args": {
+        "request": {
+          "method": "POST",
+          "headers": {
+            "X-CSRF": "csrf-token"
+          }
+        }
+      },
+      "expect": 200
+    },
+    {
+      "name": "get rejected",
+      "call": "submit",
+      "args": {
+        "request": {
+          "method": "GET",
+          "headers": {
+            "X-CSRF": "csrf-token"
+          }
+        }
+      },
+      "expect": 403
+    },
+    {
+      "name": "missing token",
+      "call": "submit",
+      "args": {
+        "request": {
+          "method": "POST",
+          "headers": {}
+        }
+      },
+      "expect": 403
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "X-CSRF"
+      }
+    ]
+  }
+}

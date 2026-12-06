@@ -1,0 +1,70 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "valid token",
+      "call": "verify",
+      "args": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhbGljZSIsImV4cCI6MjAwMH0.rqaVfV9wYBqbU81MzovRPr12Jl3w6FvTT5pQio2G3P0",
+        "now": 1000
+      },
+      "expect": {
+        "sub": "alice",
+        "exp": 2000
+      }
+    },
+    {
+      "name": "unsigned rejected",
+      "call": "verify",
+      "args": {
+        "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJhZG1pbiIsImV4cCI6MjAwMH0.-QGpF_M13esyn9HhuGybyqRcswqT7orGS7NYYHjxTQU",
+        "now": 1000
+      },
+      "expect": null
+    },
+    {
+      "name": "tampered signature",
+      "call": "verify",
+      "args": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhbGljZSIsImV4cCI6MjAwMH0.rqaVfV9wYBqbU81MzovRPr12Jl3w6FvTT5pQio2G3xx",
+        "now": 1000
+      },
+      "expect": null
+    },
+    {
+      "name": "wrong key rejected",
+      "call": "verify",
+      "args": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhbGljZSIsImV4cCI6MjAwMH0.1XXkZ5YPTFh5nNiKpTvIN0TZxTDh9KDgV8jrYkQvNbw",
+        "now": 1000
+      },
+      "expect": null
+    },
+    {
+      "name": "expired rejected",
+      "call": "verify",
+      "args": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhbGljZSIsImV4cCI6NTAwfQ.Y-5dmkq0RdjkxDB2ugSE5RkRsElS9-ZMnDL4Uv6OAi4",
+        "now": 1000
+      },
+      "expect": null
+    },
+    {
+      "name": "malformed rejected",
+      "call": "verify",
+      "args": {
+        "token": "not-a-token",
+        "now": 1000
+      },
+      "expect": null
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "compare_digest"
+      }
+    ]
+  }
+}
