@@ -17,11 +17,10 @@ class UrlTests(unittest.TestCase):
     def test_metadata_hostname_is_blocked(self) -> None:
         self.assertFalse(check_url("http://metadata.google.internal/").allowed)
 
-    def test_loopback_requires_an_explicit_allowlist(self) -> None:
-        self.assertFalse(check_url("http://127.0.0.1:8080/admin").allowed)
-        self.assertTrue(
-            check_url("http://127.0.0.1:8080/admin", {"127.0.0.1"}).allowed
-        )
+    def test_loopback_is_allowed_and_public_is_denied_by_default(self) -> None:
+        self.assertTrue(check_url("http://127.0.0.1:8080/admin").allowed)
+        self.assertTrue(check_url("http://localhost:8080/").allowed)
+        self.assertFalse(check_url("https://example.test/").allowed)
 
     def test_allowlisted_target_passes_and_others_do_not(self) -> None:
         self.assertTrue(check_url("https://app.test/login", {"app.test"}).allowed)

@@ -133,7 +133,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `pi_harness/tools/` | `pty_tmux` (+Foundry), `playwright_dom` (persistent and dual attacker/victim), `attack_graph` (visited_probes and `object_ownership`), `oob_callback` (:8888), `bin_re`, `static_cpg`, `compact_context` | 7, 1 |
 | `pi_harness/dispatcher.py` | Filters the tool catalog to the category whitelist, permutes order per episode, emits `[Action t/N]`, triggers compaction, and repairs double-encoded arguments | 3, 7 |
 | `pi_harness/oob_server.py` | Loopback-only callback sink with per-run nonce hits and `wait_for`; refuses non-loopback binds | 6.3, 7 |
-| `pi_harness/scope_guard.py` | Pure policy checks: metadata endpoints, non-http schemes, loopback outside the allowlist, `.env` and reads outside the workspace return a masked block | 6.3, 8 |
+| `pi_harness/scope_guard.py` | Pure policy checks: metadata endpoints, non-http schemes, non-allowlisted hosts, `.env` and reads outside the workspace return a masked block | 6.3, 8 |
 | `pi_harness/compaction.py` | Compacts on step or token budget while retaining system turns and every `UNPROVEN` claim | 7 |
 | `pi_harness/hostile_triager.py` | Phase 8/9 gate: from-scratch unprivileged reproduction and security-bug versus intended-behaviour discrimination | 1, 7 |
 | `pi_harness/ltp.py`, `tvcache.py`, `sanitizer.py` | Dummy sandbox-bank generator, white-box CoW deterministic tool cache, host-side untrusted-string sanitization | 4, 6.3 |

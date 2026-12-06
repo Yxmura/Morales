@@ -51,11 +51,11 @@ def _literal_ip(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | No
 
 
 def check_url(url: str, allowed_hosts: set[str] | None = None) -> Decision:
-    """Allow only http(s) to the task's own targets.
+    """Allow only http(s) to loopback or an explicitly allowlisted host.
 
-    A loopback target is allowed only when it was explicitly allowlisted: the
-    same address is legitimate for a local service task and illegitimate for a
-    task that is supposed to stay on an external target.
+    Loopback is the normal target for a local service task, so it is allowed by
+    default. Any other host needs ``allowed_hosts``; with no allowlist the
+    default is deny, matching the agent-side policy.
     """
     try:
         parsed = urlsplit(url)
@@ -73,11 +73,17 @@ def check_url(url: str, allowed_hosts: set[str] | None = None) -> Decision:
     if address is not None:
         if address.is_link_local or address.is_multicast or address.is_unspecified:
             return Decision(False, "link-local, multicast, and unspecified addresses are blocked")
-        if address.is_loopback and host not in (allowed_hosts or set()):
-            return Decision(False, "loopback is not an allowlisted target")
-    if allowed_hosts is not None and host not in allowed_hosts and str(address) not in allowed_hosts:
-        return Decision(False, f"host {host} is not in the task allowlist")
-    return Decision(True)
+        if address.is_loopback:
+            return Decision(True)
+    if host == "localhost":
+        return Decision(True)
+
+    allowed = allowed_hosts or set()
+    if host in allowed or str(address) in allowed:
+        return Decision(True)
+    if allowed_hosts is None:
+        return Decision(False, "host is not loopback and no allowlist was supplied")
+    return Decision(False, f"host {host} is not in the task allowlist")
 
 
 def check_read(path: str | Path, workspace: str | Path) -> Decision:
