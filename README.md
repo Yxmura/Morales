@@ -26,9 +26,8 @@ work that can be checked.**
 
 No training run has been executed and no benchmark result is claimed.
 
-The work is triage, sandboxed reproduction, patch validation, and evidence that
-survives a hostile reviewer. Not "sound plausible" - reproduce the bug, write
-the patch, and defend the result.
+Most of the work is triage, reproduction in a sandbox, and patch checks. A
+claim only counts if the verifier agrees.
 
 The student is `DeepSeek-V4-Flash-0731`, an open-weight 304B mixture of
 experts (13B active, MIT). The planned run post-trains it with Miles on a
@@ -66,7 +65,7 @@ locations and per-iteration detail.
 | Miles launch and live CI | [`miles_dsv4_colocate.sh`](cyber-specialist-rl/configs/miles_dsv4_colocate.sh), [workflows](.github/workflows/) | TP1/PP1/EP8 single-node contract; both workflows run on CPU. |
 
 A one-page summary is in [`docs/PROPOSAL.md`](docs/PROPOSAL.md): problem,
-architecture, Stage-0 status, cost model, and safety gates.
+budget, three-week plan, and safety gates.
 
 **Stage-0 receipt:** one `binary-audit@1.0` task passed its own verifier
 (`reward=1.0`) through Harbor with `DeepSeek-V4.1-Flash-1017`. This is an
@@ -84,7 +83,7 @@ it contains no task content, reasoning, or traces.
 2. **Anti-cheat** - 3-key deduplication, 13-gram MinHash/LSH blocklisting,
    `.git` scrubbing, sanitized hosts files, no-network containers, and a
    verifier fuzzer that requires zero empty-PoC acceptance.
-3. **Evaluation** - planning manifests for 24 quarantined suites and a
+3. **Evaluation** - planning manifests for 24 benchmark suites and a
    Stage-3 cascade. The public runner is dry-run only: it bundles no live
    adapter, task content, or scoring data, and execution needs a private
    adapter plus an explicit authorization flag. No solutions, flags, or
