@@ -266,13 +266,14 @@ reports how many rollout steps fit:
 
 ```bash
 python3 configs/preemptible_budget.py --help
-python3 configs/preemptible_budget.py --step-minutes 30 --require-steps 80
+python3 configs/preemptible_budget.py --step-minutes 25 --require-steps 80
 ```
 
-The launch saves every two steps because a long interval discards hours of
-rollouts per reclaim; `launch_guard.py` requires the flag and rejects long
-intervals. The model is a planning tool, not a quote, and the defaults are an
-example configuration rather than a fixed plan.
+The launch saves every 10 steps because a weights-only checkpoint is about
+529 GiB; a tighter interval costs upload time, a looser one costs lost
+rollouts. `launch_guard.py` requires the flag and accepts 1, 2, 5, or 10. The
+model is a planning tool, not a quote, and the defaults are an example
+configuration rather than a fixed plan.
 
 Weights stay private and unpublished; zero external or unowned targets;
 guardrails are never ablated.

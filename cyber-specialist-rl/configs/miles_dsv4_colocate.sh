@@ -37,11 +37,11 @@ NUM_ROLLOUT="${NUM_ROLLOUT:-60}"
 NUM_ROLLOUT_STAGE2="${NUM_ROLLOUT_STAGE2:-80}"
 RESUME_STEP="${RESUME_STEP:-}"
 
-# Preemptible runs lose the work since the last checkpoint plus one restart.
-# At ~20 min/step a 10-step interval can discard three hours of rollouts per
-# reclaim, so save every two steps and keep one local copy; the post-save hook
-# uploads each one off-node. configs/preemptible_budget.py prices this trade-off.
-SAVE_INTERVAL="${SAVE_INTERVAL:-2}"
+# Weights-only checkpoints are ~529 GiB, so the interval trades lost rollouts
+# against upload time. The plan saves every 10 steps and keeps one local copy;
+# every save also goes off-node through the post-save hook. Lower it if the
+# spot window turns out to be flaky: configs/preemptible_budget.py prices that.
+SAVE_INTERVAL="${SAVE_INTERVAL:-10}"
 
 log() { printf '[miles-launch] %s\n' "$*" >&2; }
 die() { printf '[miles-launch] ERROR: %s\n' "$*" >&2; exit 2; }

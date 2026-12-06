@@ -24,28 +24,30 @@ from configs.preemptible_budget import (
 class PlanTests(unittest.TestCase):
     def test_default_plan_fits_budget_and_covers_target(self) -> None:
         row = capacity(Plan())
-        self.assertLessEqual(row["total_usd"], Plan().budget_usd)
+        self.assertLessEqual(row["gross_usd"], Plan().budget_usd)
         self.assertGreaterEqual(row["steps"], 80)
-        self.assertEqual(row["headroom_usd"], 700.0)
+        self.assertEqual(row["gross_usd"], 3799.42)
+        self.assertEqual(row["headroom_usd"], 150.58)
 
     def test_gpu_cost_is_the_worst_case_cap_not_the_spot_price(self) -> None:
-        plan = Plan(gpu_node_hours=60.0, gpus=8, price_cap_usd_per_gpu_hour=6.0)
-        self.assertEqual(gpu_cost(plan), 2880.0)
+        plan = Plan(gpu_node_hours=36.0, gpus=8, price_cap_usd_per_gpu_hour=6.0)
+        self.assertEqual(gpu_cost(plan), 1728.0)
 
     def test_longer_steps_fit_fewer_steps(self) -> None:
-        rows = sweep(Plan(), (10, 20, 40))
+        rows = sweep(Plan(), (20, 25, 40))
         self.assertGreater(rows[0]["steps"], rows[1]["steps"])
         self.assertGreater(rows[1]["steps"], rows[2]["steps"])
 
     def test_long_mean_uptime_approaches_full_utilization(self) -> None:
         plan = Plan(mean_uptime_hours=100000.0)
         self.assertAlmostEqual(utilization(plan), 1.0, places=4)
-        self.assertGreaterEqual(capacity(plan)["steps"], 179)
+        self.assertGreaterEqual(capacity(plan)["steps"], 107)
 
     def test_checkpoint_interval_trades_wall_clock_for_restart_safety(self) -> None:
         fast = Plan(checkpoint_steps=1)
         slow = Plan(checkpoint_steps=10)
         self.assertEqual(checkpoint_window_hours(fast) * 60.0, 10.0)
+        self.assertEqual(checkpoint_window_hours(slow) * 60.0, 100.0)
         self.assertGreater(utilization(fast), utilization(slow))
         self.assertGreater(capacity(fast)["steps"], capacity(slow)["steps"])
 
@@ -85,6 +87,7 @@ class CliTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         for key in (
             "gpu_cost_usd",
+            "gross_usd",
             "utilization",
             "usable_hours",
             "expected_reclaims",
@@ -99,7 +102,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(feasible.returncode, 0, feasible.stderr)
         infeasible = self._run("--step-minutes", "60", "--require-steps", "80")
         self.assertEqual(infeasible.returncode, 1)
-        self.assertIn("49 steps fit", infeasible.stderr)
+        self.assertIn("31 steps fit", infeasible.stderr)
 
     def test_over_budget_exits_two(self) -> None:
         result = self._run("--budget", "10", "--json")

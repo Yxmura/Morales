@@ -15,8 +15,8 @@ its data stay private.
 > claimed. What exists is the harness, the gates, the cost model, and one
 > end-to-end smoke receipt.
 
-**The setup.** The student is `DeepSeek-V4-Flash-0731`, an open-weight 304B
-mixture of experts (13B active, MIT). The planned run post-trains it with Miles
+**The setup.** The student is `DeepSeek-V4-Flash-0731`, an open-weight 284B mixture of
+experts (13B active, MIT). The planned run post-trains it with Miles
 on a single 8-GPU B300 node at 24K context.
 
 ## What works today

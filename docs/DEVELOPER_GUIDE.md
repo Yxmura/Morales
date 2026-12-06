@@ -142,7 +142,7 @@ cd cyber-specialist-rl
 python3 harbor_security/launch_guard.py --all
 python3 harbor_security/launch_guard.py --script configs/miles_dsv4_colocate.sh --json
 DRY_RUN=1 bash configs/miles_dsv4_colocate.sh
-python3 configs/preemptible_budget.py --step-minutes 30 --require-steps 80
+python3 configs/preemptible_budget.py --step-minutes 25 --require-steps 80
 ```
 
 The guard is static. It parses the `CMD=( ... )` block, resolves shell

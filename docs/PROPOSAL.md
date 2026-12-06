@@ -33,33 +33,35 @@ proves the plumbing works and says nothing about `DeepSeek-V4-Flash-0731`.
 
 | Line item | USD |
 |---|---:|
-| 8x B300 preemptible, 60 node-hours at the 6.00 spot cap | 2,880 |
-| cpu-d3 sandbox host, 60 hours at 2.00 | 120 |
-| 2 TB shared filesystem and 2 TB object storage, one month | 100 |
-| API and egress | 150 |
-| **Committed** | **3,250** |
-| Headroom (unspent) | 700 |
+| 8x B300 preemptible, 36 node-hours at the 6.00 spot cap | 1,728.00 |
+| local NVMe, 21,458 GiB at 1.911/hour | 68.78 |
+| cpu-d3 sandbox host, 60 hours at 2.112 | 126.72 |
+| 2,000 GiB shared filesystem and 2,000 GiB object storage | 189.00 |
+| APIs: baseline, filter, both teacher tiers, evals | 210.00 |
+| **Direct** | **2,322.50** |
+| +30% debugging and preemption buffer | 3,019.25 |
+| **+21% VAT, +4% FX** | **3,799.42** |
+| Headroom against the ask | 150.58 |
 
-Every figure comes from `configs/preemptible_budget.py`, which takes the rates
-as flags and can be rerun by anyone. The 6.00 per GPU-hour is the billing cap,
-so the compute line is a ceiling, not a forecast. If VAT applies where I buy
-(21% in Belgium), the gross figure is about 3,620 EUR, and a VAT-registered
-buyer reclaims it.
+`configs/preemptible_budget.py` reproduces every line and takes the rates as
+flags. The 6.00 per GPU-hour is the billing cap, not a forecast: at the 3.375
+spot the same plan invoices about 2,563, so the ask is a ceiling. VAT is
+compounded because that is how the invoice arrives; a VAT-registered buyer
+reclaims it.
 
-The run is 60 node-hours at 24K context, 60 rollouts, G=8, and weights-only
-checkpoints every two steps with rolling upload. After 10 expected reclaims (a
-20-minute checkpoint window plus a 20-minute restart at a 6-hour mean uptime)
-about 54 hours actually train. The same script converts measured step time into
-steps: 162 at 20 minutes, 105 at 30, 81 at 38. A two-step smoke decides. Above
-39 minutes per step I cut Stage 2, never a safety gate.
+The run is 36 node-hours: 2 for the smoke, 26 for steps 1-60, 8 for the
+FC-SWE tail. 24K context, G=8, weights-only checkpoints every 10 steps with
+rolling upload. At a 25-minute step the model fits exactly 80 steps; at 20
+minutes, 102. A two-step smoke decides. Above 25 minutes per step I cut
+Stage 2, never a safety gate.
 
 ## Three weeks
 
 - **Week 1.** Run the `0731` baseline that is missing today: 10 authorized
   tasks through Harbor on stock `DeepSeek-V4-Flash-0731`, aggregate JSON only.
   Fix whatever the baseline breaks in the harness.
-- **Week 2.** Preemptible post-training run. Checkpoints upload every two steps.
-  Stop on launch-guard failure, a smoke over 39 minutes per step, or a parser
+- **Week 2.** Preemptible post-training run. Checkpoints upload every 10 steps.
+  Stop on launch-guard failure, a smoke over 25 minutes per step, or a parser
   failure.
 - **Week 3.** Held-out pass, CyberSecEval and CyberDualEval at step 50, and a
   report with the numbers and the failures. Weights stay private.
@@ -80,7 +82,8 @@ held-out evaluation`.
 
 The launch is pinned to Miles upstream `911f271` because the `v0.2.0` tag
 predates four flags used by the DSV4 routed-expert path; a static audit of all
-117 launch flags found them all on `911f271`. Teacher hints enter only through
+117 launch flags found them all on `911f271`. The student is 284B total (277B
+routed, 7B dense/MLA) with 13B active plus DSpark, 167 GB in MXFP4. Teacher hints enter only through
 an injected provider, and `teacher_log_probs` stays `None` on every sample.
 
 ## Next measurement
