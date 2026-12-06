@@ -1,9 +1,10 @@
 """Read a Harbor task bundle into a TaskRecord.
 
-The adapter is deliberately conservative: it reads only the manifest, requires
-a registry category, and never inspects task content. Image names follow the
-local convention ``morales/<slug>:vul`` and ``:fix``; a private adapter can
-replace them.
+The adapter is deliberately conservative: it reads only the manifest, maps the
+declared category onto the registry (or refuses when the metadata carries no
+signal), and never inspects task content. Image names follow the local
+convention ``morales/<slug>:vul`` and ``:fix``; a private adapter can replace
+them.
 """
 
 from __future__ import annotations
@@ -35,7 +36,6 @@ def record_from_task(
     metadata = config.get("metadata", {})
     task = config.get("task", {})
     name = task.get("name")
-    category = metadata.get("category")
     if not isinstance(name, str) or not name:
         raise ValueError(f"{config_path}: [task].name is required")
     if metadata.get("supplemental"):
