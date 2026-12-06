@@ -41,7 +41,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(result))
     else:
-        print(f"penalty={result['penalty']:.2f} valid={result['valid']}")
+        print(
+            f"penalty={result['penalty']:.2f} valid={result['valid']} "
+            f"base={result['base_score']} severity={result['severity']}"
+        )
         for reason in result["reasons"]:
             print(f"  {reason}")
     return 0 if result["valid"] else 2

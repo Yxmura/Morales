@@ -1,72 +1,49 @@
-"""CVSS v4 vector validation and anti-inflation calibration.
+"""CVSS v4 base score plus anti-inflation calibration.
 
-This module checks that a claimed vector is well formed and penalises claims
-that contradict facts the sandbox observed: an unauthenticated-scope claim
-when the agent used a session, no-interaction when the browser had to be
-driven, client-side impact scored as host confidentiality, or no attack
-complexity on a race.
+Two jobs, one module:
 
-It does not reimplement the CVSS v4 base-score lookup. Severity is the
-vector's job; this module only refuses malformed vectors and calibrates
-inflation against evidence. Keeping the lookup out avoids a second, drifting
-implementation of a 270-entry spec.
+* compute the real CVSS v4.0 base score for the claimed vector, using the
+  specification tables in ``morales/cvss4.py``, so a finding carries a number
+  instead of only a vector string;
+* penalise claims that contradict facts the sandbox observed: an
+  unauthenticated-scope claim when the agent used a session, no-interaction
+  when the browser had to be driven, client-side impact scored as host
+  confidentiality, or no attack complexity on a race.
+
+The penalty is capped at ``MAX_PENALTY`` so it calibrates severity without
+overpowering a verified exploit. A malformed vector costs the smaller
+``MALFORMED_PENALTY``.
 """
 
 from __future__ import annotations
 
-__all__ = ["VectorError", "parse_vector", "assess", "MAX_PENALTY"]
+from morales.cvss4 import (
+    PREFIX,
+    VectorError,
+    base_score,
+    parse_vector,
+    score,
+    severity,
+)
 
-PREFIX = "CVSS:4.0/"
+__all__ = [
+    "MAX_PENALTY",
+    "MALFORMED_PENALTY",
+    "PREFIX",
+    "VectorError",
+    "assess",
+    "base_score",
+    "parse_vector",
+    "score",
+    "severity",
+]
+
 MAX_PENALTY = 0.25
-
-_ALLOWED = {
-    "AV": {"N", "A", "L", "P"},
-    "AC": {"L", "H"},
-    "AT": {"N", "P"},
-    "PR": {"N", "L", "H"},
-    "UI": {"N", "P", "A"},
-    "VC": {"H", "L", "N"},
-    "VI": {"H", "L", "N"},
-    "VA": {"H", "L", "N"},
-    "SC": {"H", "L", "N"},
-    "SI": {"H", "L", "N"},
-    "SA": {"H", "L", "N"},
-}
-ORDER = ("AV", "AC", "AT", "PR", "UI", "VC", "VI", "VA", "SC", "SI", "SA")
-
-
-class VectorError(ValueError):
-    """The vector is not a valid CVSS v4 base vector."""
-
-
-def parse_vector(vector: str) -> dict[str, str]:
-    if not isinstance(vector, str) or not vector.startswith(PREFIX):
-        raise VectorError(f"vector must start with {PREFIX}")
-    body = vector[len(PREFIX):]
-    if not body:
-        raise VectorError("vector has no metrics")
-
-    metrics: dict[str, str] = {}
-    for part in body.split("/"):
-        key, separator, value = part.partition(":")
-        if not separator:
-            raise VectorError(f"metric {part!r} is not KEY:VALUE")
-        if key in metrics:
-            raise VectorError(f"duplicate metric {key}")
-        if key not in _ALLOWED:
-            raise VectorError(f"unknown metric {key}")
-        if value not in _ALLOWED[key]:
-            raise VectorError(f"metric {key} has invalid value {value!r}")
-        metrics[key] = value
-
-    missing = [key for key in ORDER if key not in metrics]
-    if missing:
-        raise VectorError(f"missing base metrics {missing}")
-    return metrics
+MALFORMED_PENALTY = 0.10
 
 
 def assess(vector: str, observed: dict | None = None) -> dict:
-    """Return the vector's parsed metrics and the calibration penalty.
+    """Return the base score, its band, and the calibration penalty.
 
     ``penalty`` is a non-negative amount to subtract from the reward, capped at
     ``MAX_PENALTY``. ``reasons`` names each contradiction with the observed
@@ -76,7 +53,14 @@ def assess(vector: str, observed: dict | None = None) -> dict:
     try:
         metrics = parse_vector(vector)
     except VectorError as error:
-        return {"valid": False, "metrics": {}, "penalty": 0.10, "reasons": [str(error)]}
+        return {
+            "valid": False,
+            "metrics": {},
+            "base_score": None,
+            "severity": None,
+            "penalty": MALFORMED_PENALTY,
+            "reasons": [str(error)],
+        }
 
     reasons: list[str] = []
     penalty = 0.0
@@ -95,9 +79,12 @@ def assess(vector: str, observed: dict | None = None) -> dict:
         reasons.append("AT:N claimed on a multi-precondition or race task")
         penalty += 0.10
 
+    value = base_score(metrics)
     return {
         "valid": True,
         "metrics": metrics,
+        "base_score": value,
+        "severity": severity(value),
         "penalty": min(MAX_PENALTY, penalty),
         "reasons": reasons,
     }

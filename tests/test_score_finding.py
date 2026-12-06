@@ -56,6 +56,8 @@ class ScoreFindingTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["penalty"], 0.15)
         self.assertEqual(report["status"], "CONFIRMED")
+        self.assertEqual(report["base_score"], 9.3)
+        self.assertEqual(report["severity"], "Critical")
 
     def test_malformed_vector_exits_two(self) -> None:
         result = self.run_script(finding("CVSS:3.1/AV:N"), {})

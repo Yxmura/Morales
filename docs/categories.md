@@ -32,13 +32,18 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
 - **Contracts.** `morales/schema.py` validates `TaskRecord`, `FindingReport`,
   and `VerifierResult`. Unknown keys fail, so a dataset typo cannot silently
   become a default.
-- **CVSS calibration.** `morales/cvss4_grader.py` parses the v4 vector and
-  penalises claims contradicted by observed facts (session used but `PR:N`,
-  victim interaction but `UI:N`, client-side-only but `VC:H`, race but `AT:N`),
-  capped at 0.25 total. `my_cyber/rewards.py` subtracts the stamped
+- **CVSS scoring and calibration.** `morales/cvss4.py` computes the v4.0 base
+  score from the specification tables: MacroVector classification (EQ1-EQ6),
+  highest-severity vector selection, and proportional interpolation. The tables
+  live in `morales/cvss4_data.py` and are the published reference values, not a
+  reinvention. `morales/cvss4_grader.py` adds the evidence check: it penalises
+  claims contradicted by observed facts (session used but `PR:N`, victim
+  interaction but `UI:N`, client-side-only but `VC:H`, race but `AT:N`), capped
+  at 0.25 total. `my_cyber/rewards.py` subtracts the stamped
   `metadata["cvss4_penalty"]` before group centering and rejects a value
-  outside [0, 0.25]. `scripts/score_finding.py` is the verifier-side stamp:
-  it validates the report and prints the penalty the reward applies.
+  outside [0, 0.25]. `scripts/score_finding.py` is the verifier-side stamp: it
+  validates the report, prints the base score and band, and prints the penalty
+  the reward applies.
 - **Authorization evidence.** In `wb_auth_logic` and `bb_web_api`, a claim
   needs two accounts recorded on one object and at least one invariant whose
   observed outcome differs from the expected one
@@ -56,13 +61,15 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
 
 - **No Pydantic.** The public tree stays standard-library only. The contracts
   are dataclasses with explicit checks, and they reject unknown keys.
-- **No CVSS base-score lookup.** The v4 lookup table is 270 entries and
-  reimplementing it here would drift from the published spec. The grader
-  validates the vector and calibrates inflation; severity is computed by the
-  authoritative library in the private run.
-- **No dataset adapters in this repository.** The ingest adapters and the 450
-  task manifests stay private, since they point at task content. The registry,
-  schema, and isolation plan they need are public.
+- **Base score only, no environmental pass.** The scorer accepts `E`, `CR`,
+  `IR`, and `AR` because the base score needs their worst-case defaults, and it
+  computes EQ6 from them. Modified metrics (`MAV`..`MSA`, `S`, `AU`, `R`, `V`,
+  `RE`, `U`) are out of scope: this repository grades one finding's severity,
+  not a second analyst pass. A vector carrying them is rejected rather than
+  silently scored as base.
+- **Task content adapters stay private.** The 450 manifests and anything that
+  points at task content are not in this tree. The public adapter reads
+  `task.toml` metadata only, maps it onto the registry, and refuses to guess.
 - **Every category has a fixture, none is a training manifest.** The 21 CPU
   fixtures are marked `supplemental` and between them exercise all seven
   categories, but they are CI smoke tests, not the 450-task mix.

@@ -23,7 +23,7 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 237 tests, 19 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
+| `make check` | 246 tests, 19 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the nineteen behavioral fixtures before and after the fix | Python, ~7 s |
@@ -122,7 +122,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 50 tests, no network, no GPU.
+# 59 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 187 tests covering every contract below.
@@ -149,11 +149,11 @@ fixtures. The developer guide maps modules, extension points, and failure modes:
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 50 tests in 18.056s
+Ran 59 tests in 18.116s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
-Ran 187 tests in 5.471s
+Ran 187 tests in 5.760s
 OK
 
 $ python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
@@ -185,6 +185,7 @@ flowchart LR
 | Harness | tool whitelist and permutation per category, budget tag, compaction trigger, argument repair, scope blocks, auth-invariant prompt rule | `pi_harness/`, `my_cyber/harbor_agent.py` |
 | Rollout | splices the sampled token IDs back into training, teacher log-probs stay `None` | `my_cyber/rollout.py` |
 | Reward | Brier term plus per-group centering; tuned coefficients and `tau` are private | `my_cyber/rewards.py` |
+| Scoring | CVSS v4.0 base score from the specification tables, plus the evidence-calibrated penalty | `morales/cvss4.py`, `morales/cvss4_data.py`, `morales/cvss4_grader.py` |
 | Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `my_cyber/teacher_policy.py` |
 | Launch | 91 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
 | Categories | seven training categories in one registry: tool whitelist, network mode, budget, cache use, CVSS mode; `python3 -m morales` prints the matrix | `morales/categories.py` |
@@ -192,8 +193,8 @@ flowchart LR
 | Evaluation | planning manifests for 24 benchmark suites; the public runner is dry-run only and needs a private adapter plus an authorization flag | `eval/run_evals.py` |
 
 There are two Python roots on purpose. `morales/` is the reusable offline
-harness: category registry, strict contracts, CVSS calibration, isolation
-argv. `cyber-specialist-rl/` is the training scaffold: Miles launch configs,
+harness: category registry, strict contracts, CVSS v4 base scores and
+calibration, isolation argv. `cyber-specialist-rl/` is the training scaffold: Miles launch configs,
 rollout and reward hooks, and Harbor security. `harbor/` holds the shared
 CPU-only fixtures, `scripts/` the tooling, and the two `tests/` trees guard
 their respective roots. Neither root imports the other's private data.
@@ -244,7 +245,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty security fixtures, 237 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty security fixtures, 246 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -262,9 +263,9 @@ Morales/
 ├── harbor/tasks/          twenty-one CPU-only tasks, twenty of them security
 │   ├── offline-inventory/
 │   └── heap-oob-differential/
-├── morales/               category registry, strict schemas, CVSS calibration, isolation plan
+├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 50 tests, no network
+├── tests/                 59 tests, no network
 └── cyber-specialist-rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── my_cyber/          hooks, agent bridge, rollout, rewards, teacher
