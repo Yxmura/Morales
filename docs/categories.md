@@ -70,7 +70,7 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
 - **Task content adapters stay private.** The 450 manifests and anything that
   points at task content are not in this tree. The public adapter reads
   `task.toml` metadata only, maps it onto the registry, and refuses to guess.
-- **Every category has a fixture, none is a training manifest.** The 21 CPU
+- **Every category has a fixture, none is a training manifest.** The 22 CPU
   fixtures are marked `supplemental` and between them exercise all seven
   categories, but they are CI smoke tests, not the 450-task mix.
 

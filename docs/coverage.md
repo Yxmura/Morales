@@ -1,6 +1,6 @@
 # What the fixtures verify
 
-Nineteen behavioral fixtures, one native fixture, and an inventory smoke task,
+Twenty behavioral fixtures, one native fixture, and an inventory smoke task,
 all offline. Offensive
 and defensive work use the same contract: `reward=1` only when every assertion
 passes, and every fixture must return `0` before the patch and `1` after it.
@@ -12,6 +12,7 @@ each task image.
 | `heap-oob-differential` | both | memory safety, CWE-125 | differential native builds | 16 probes |
 | `authz-idor` | offensive | cross-tenant read, CWE-639 | case matrix | 8 |
 | `authz-sequence` | offensive | privilege escalation, CWE-269 | stateful sequence | 11 |
+| `authz-revocation` | defensive | disabled-account bypass and session revocation, CWE-613 | stateful sequence | 17 |
 | `output-escaping` | offensive | HTML/attribute injection, CWE-79 | case matrix | 5 |
 | `ssrf-egress` | offensive | SSRF and egress policy, CWE-918 | case matrix | 7 |
 | `iam-deny` | defensive | deny precedence, CWE-863 | case matrix | 5 |

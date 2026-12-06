@@ -51,7 +51,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_every_task_declares_a_registry_category(self) -> None:
         tasks = sorted((ROOT / "harbor" / "tasks").glob("*/task.toml"))
-        self.assertEqual(len(tasks), 21)
+        self.assertEqual(len(tasks), 22)
         declared = set()
         for path in tasks:
             metadata = tomllib.loads(path.read_text())["metadata"]

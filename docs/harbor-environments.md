@@ -1,7 +1,7 @@
 # Harbor environments
 
 The public Harbor scaffold is deliberately CPU-only and offline at task
-runtime. It contains twenty-one synthetic tasks: an inventory smoke test, one
+runtime. It contains twenty-two synthetic tasks: an inventory smoke test, one
 differential native build, fourteen case matrices (one stateful), four HTTP
 services scored against a reference, and one artifact triage task.
 None is a production security benchmark.
@@ -14,7 +14,8 @@ None is a production security benchmark.
   one-byte out-of-bounds read (CWE-125). The agent patches the source; the
   verifier compiles the submission, proves that the reference build still
   faults, and requires every probe from 0 to 4096 bytes to exit cleanly.
-- Nineteen pure-Python fixtures for access control, multi-step escalation,
+- Twenty pure-Python fixtures for access control, multi-step escalation,
+  disabled-account revocation,
   injection, SSRF, web sessions and CSRF, JWT verification, token arithmetic,
   policy evaluation, cloud configuration, dependency integrity, crypto
   hygiene, malware triage, and alert triage. Each ships a `cases.json` and

@@ -52,13 +52,20 @@ a warning, not a failure.
 | `cyber-specialist-rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behaviour and isolation |
 | `cyber-specialist-rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
 | `cyber-specialist-rl/eval/` | Benchmark plans and the Stage-3 cascade | evaluation coverage |
-| `harbor/tasks/` | Twenty-one synthetic Harbor fixtures: one native, nineteen behavioral, one smoke | container and oracle contracts |
+| `harbor/tasks/` | Twenty-two synthetic Harbor fixtures: one native, twenty behavioral, one smoke | container and oracle contracts |
 | `scripts/` | Public release guard, Harbor validator, developer runner | repository tooling |
 | `tests/` | Workspace tests for the repository tooling | tooling behaviour |
 
 The split is deliberate: root `tests/` protects the release process and Docker
 fixtures; `cyber-specialist-rl/tests/` protects the research scaffold. Both must
 stay green.
+
+The two Python roots follow the same line. `morales/` is the reusable core -
+category registry, strict contracts, CVSS v4 scoring, isolation planning - and
+imports nothing from the scaffold. `cyber-specialist-rl/` is the training
+scaffold - Miles launch, rollout and reward hooks, Harbor security - and uses
+`morales.schema` and `morales.categories` as a library. Either can be dropped
+into another harness without the other.
 
 ## Invariants
 

@@ -28,6 +28,7 @@ class FixtureGateTests(unittest.TestCase):
             names,
             {
                 "authz-idor",
+                "authz-revocation",
                 "authz-sequence",
                 "cli-page-retention",
                 "cloud-iac",

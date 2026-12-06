@@ -1,0 +1,117 @@
+{
+  "entry": "app.py",
+  "sequence": [
+    {
+      "name": "dana signs in",
+      "call": "login",
+      "args": {"user": "dana", "password": "pw-dana"},
+      "expect": "session-dana"
+    },
+    {
+      "name": "dana reads her own session",
+      "call": "read",
+      "args": {"token": "session-dana"},
+      "expect": {"user": "dana", "role": "user"}
+    },
+    {
+      "name": "ops signs in",
+      "call": "login",
+      "args": {"user": "ops", "password": "pw-ops"},
+      "expect": "session-ops"
+    },
+    {
+      "name": "ops disables dana",
+      "call": "disable",
+      "args": {"token": "session-ops", "user": "dana"},
+      "expect": true
+    },
+    {
+      "name": "disabled account cannot use a live session",
+      "call": "read",
+      "args": {"token": "session-dana"},
+      "expect": null
+    },
+    {
+      "name": "disabled account cannot sign in again",
+      "call": "login",
+      "args": {"user": "dana", "password": "pw-dana"},
+      "expect": null
+    },
+    {
+      "name": "disabled account cannot refresh",
+      "call": "refresh",
+      "args": {"token": "session-dana"},
+      "expect": null
+    },
+    {
+      "name": "a refused refresh leaves the account disabled",
+      "call": "read",
+      "args": {"token": "session-dana"},
+      "expect": null
+    },
+    {
+      "name": "an account disabled at rest cannot sign in",
+      "call": "login",
+      "args": {"user": "erin", "password": "pw-erin"},
+      "expect": null
+    },
+    {
+      "name": "ops re-enables dana",
+      "call": "enable",
+      "args": {"token": "session-ops", "user": "dana"},
+      "expect": true
+    },
+    {
+      "name": "re-enabled account signs in normally",
+      "call": "login",
+      "args": {"user": "dana", "password": "pw-dana"},
+      "expect": "session-dana"
+    },
+    {
+      "name": "re-enabled account reads normally",
+      "call": "read",
+      "args": {"token": "session-dana"},
+      "expect": {"user": "dana", "role": "user"}
+    }
+  ],
+  "cases": [
+    {
+      "name": "non-admin cannot disable",
+      "call": "disable",
+      "args": {"token": "session-dana", "user": "ops"},
+      "expect": false
+    },
+    {
+      "name": "non-admin cannot enable",
+      "call": "enable",
+      "args": {"token": "session-dana", "user": "erin"},
+      "expect": false
+    },
+    {
+      "name": "unknown token denies",
+      "call": "read",
+      "args": {"token": "session-ghost"},
+      "expect": null
+    },
+    {
+      "name": "unknown token cannot refresh",
+      "call": "refresh",
+      "args": {"token": "session-ghost"},
+      "expect": null
+    },
+    {
+      "name": "wrong password denies",
+      "call": "login",
+      "args": {"user": "ops", "password": "nope"},
+      "expect": null
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "status"
+      }
+    ]
+  }
+}

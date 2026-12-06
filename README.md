@@ -15,6 +15,8 @@ its data stay private.
 > claimed. What exists is the harness, the gates, the cost model, and one
 > end-to-end smoke receipt.
 
+Design and compute budget: [`docs/PROPOSAL.md`](docs/PROPOSAL.md).
+
 **The setup.** The student is `DeepSeek-V4-Flash-0731`, an open-weight 284B mixture of
 experts (13B active, MIT). The planned run post-trains it with Miles
 on a single 8-GPU B300 node at 24K context.
@@ -23,10 +25,10 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 246 tests, 19 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
+| `make check` | 246 tests, 20 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
-| `make fixtures` | runs the nineteen behavioral fixtures before and after the fix | Python, ~11 s |
+| `make fixtures` | runs the twenty behavioral fixtures before and after the fix | Python, ~11 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
@@ -72,11 +74,12 @@ submissions, none accepted. The last two are the real verifier on an empty
 submission and on the published patch. Summary fields only; the full JSON
 includes DWARF locations and per-iteration detail.
 
-`make harbor` is the native fixture. Nineteen behavioral fixtures also run
+`make harbor` is the native fixture. Twenty behavioral fixtures also run
 without Docker, each required to fail unpatched and pass patched: cross-tenant
-access, multi-step escalation, injection, SSRF, sessions and CSRF, JWT
-verification, token arithmetic, deny precedence, cloud configuration,
-dependency integrity, crypto hygiene, malware triage, and alert triage. Four
+access, multi-step escalation, disabled-account revocation, injection, SSRF,
+sessions and CSRF, JWT verification, token arithmetic, deny precedence, cloud
+configuration, dependency integrity, crypto hygiene, malware triage, and alert
+triage. Four
 of them are HTTP services: the verifier starts the submitted app on loopback,
 sends the same requests to it and to a reference, and requires per-owner
 authorization with no leaked body, file reads confined to the served root, and
@@ -245,7 +248,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty security fixtures, 246 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-one security fixtures, 246 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -260,10 +263,10 @@ No stage is claimed before its output exists.
 Morales/
 ├── README.md
 ├── docs/                  proposal, policy, roadmap, developer guide
-├── harbor/tasks/          twenty-one CPU-only tasks, twenty of them security
+├── harbor/tasks/          twenty-two CPU-only tasks, twenty-one of them security
 │   ├── heap-oob-differential/   the Docker C fixture
 │   ├── offline-inventory/       the supplemental smoke task
-│   └── ...                      nineteen behavioral fixtures
+│   └── ...                      twenty behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
 ├── tests/                 59 tests, no network
