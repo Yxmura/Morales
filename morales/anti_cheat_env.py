@@ -12,7 +12,14 @@ import re
 
 from morales.categories import CategorySpec
 
-__all__ = ["AGENT_UID", "OOB_URL", "validate_run_id", "docker_args", "network_plan"]
+__all__ = [
+    "AGENT_UID",
+    "OOB_URL",
+    "validate_run_id",
+    "docker_args",
+    "run_command",
+    "network_plan",
+]
 
 AGENT_UID = 10001
 OOB_URL = "http://oob.internal:8888"
@@ -73,3 +80,29 @@ def network_plan(spec: CategorySpec, run_id: str = "local") -> dict:
         "verifier_mount": "after_agent_freeze",
         "start_command": ["docker", "network", "create", "--internal", f"morales_net_{run_id}"],
     }
+
+
+def run_command(
+    spec: CategorySpec,
+    image: str,
+    *,
+    run_id: str = "local",
+    mounts: tuple[str, ...] = (),
+    command: tuple[str, ...] = (),
+) -> list[str]:
+    """Build the full ``docker run`` argv for one task container.
+
+    ``mounts`` are ``src:dst[:ro]`` strings and are passed through as-is: this
+    function does not expand paths or run a shell. The verifier mount is not
+    added here; it belongs after the agent container freezes.
+    """
+    if not image or not isinstance(image, str):
+        raise ValueError("image must be a non-empty string")
+    argv = ["docker", "run", "--rm", *docker_args(spec, run_id)]
+    for mount in mounts:
+        if not isinstance(mount, str) or mount.count(":") < 1:
+            raise ValueError(f"bad mount {mount!r}; expected src:dst[:ro]")
+        argv += ["-v", mount]
+    argv.append(image)
+    argv.extend(command)
+    return argv

@@ -59,6 +59,17 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
   fixtures are marked `supplemental` and between them exercise all seven
   categories, but they are CI smoke tests, not the 450-task mix.
 
+## Inspect the matrix
+
+```bash
+python3 -m morales            # table: share, tasks, network, budget, cache
+python3 -m morales --json     # the same data for tooling
+python3 -m morales --check-tasks harbor/tasks
+```
+
+The last command fails if a task names an unknown category or if any of the
+seven categories has no fixture. It is what CI runs through the test suite.
+
 ## Adding a category
 
 1. Add a `CategorySpec` in `morales/categories.py` and include it in `_SPECS`.

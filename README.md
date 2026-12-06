@@ -23,7 +23,7 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 213 tests, 18 fixtures both ways, layout, release guard, docs links | Python, ~18 s |
+| `make check` | 218 tests, 18 fixtures both ways, layout, release guard, docs links | Python, ~19 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the eighteen behavioral fixtures before and after the fix | Python, ~7 s |
@@ -122,7 +122,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 45 tests, no network, no GPU.
+# 50 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 168 tests covering every contract below.
@@ -149,7 +149,7 @@ fixtures. The developer guide maps modules, extension points, and failure modes:
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 45 tests in 5.273s
+Ran 50 tests in 6.188s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
@@ -187,7 +187,7 @@ flowchart LR
 | Reward | Brier term plus per-group centering; tuned coefficients and `tau` are private | `my_cyber/rewards.py` |
 | Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `my_cyber/teacher_policy.py` |
 | Launch | 91 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
-| Categories | seven training categories in one registry: tool whitelist, network mode, budget, cache use, CVSS mode | `morales/categories.py` |
+| Categories | seven training categories in one registry: tool whitelist, network mode, budget, cache use, CVSS mode; `python3 -m morales` prints the matrix | `morales/categories.py` |
 | Contracts | strict task, finding, and verifier records; unknown keys fail | `morales/schema.py` |
 | Evaluation | planning manifests for 24 benchmark suites; the public runner is dry-run only and needs a private adapter plus an authorization flag | `eval/run_evals.py` |
 
@@ -237,7 +237,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | nineteen security fixtures, 213 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | nineteen security fixtures, 218 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -257,7 +257,7 @@ Morales/
 │   └── heap-oob-differential/
 ├── morales/               category registry, strict schemas, CVSS calibration, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 45 tests, no network
+├── tests/                 50 tests, no network
 └── cyber-specialist-rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── my_cyber/          hooks, agent bridge, rollout, rewards, teacher

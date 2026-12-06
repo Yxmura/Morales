@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from morales import CATEGORY_REGISTRY, TRAINING_CATEGORIES, get_category, plan_totals  # noqa: E402
-from morales.anti_cheat_env import AGENT_UID, OOB_URL, docker_args, network_plan  # noqa: E402
+from morales.anti_cheat_env import AGENT_UID, OOB_URL, docker_args, network_plan, run_command  # noqa: E402
 from morales.cvss4_grader import MAX_PENALTY, VectorError, assess, parse_vector  # noqa: E402
 from morales.schema import (  # noqa: E402
     SchemaError,
@@ -157,6 +157,26 @@ class IsolationTests(unittest.TestCase):
         self.assertEqual(plan["containers"], ("agent_box", "target_app", "oob_sink"))
         self.assertEqual(plan["oob_url"], OOB_URL)
         self.assertEqual(plan["verifier_mount"], "after_agent_freeze")
+
+    def test_full_run_command_is_offline_and_unprivileged(self) -> None:
+        argv = run_command(
+            get_category("wb_memory_safety"),
+            "morales/example:vul",
+            run_id="run3",
+            mounts=("src:/workspace:ro",),
+            command=("python3", "/tests/test.sh"),
+        )
+        self.assertEqual(argv[:3], ["docker", "run", "--rm"])
+        self.assertIn("--network=none", argv)
+        self.assertIn("src:/workspace:ro", argv)
+        self.assertEqual(argv[-2:], ["python3", "/tests/test.sh"])
+        self.assertLess(argv.index("morales/example:vul"), argv.index("python3"))
+
+    def test_run_command_rejects_bad_inputs(self) -> None:
+        with self.assertRaises(ValueError):
+            run_command(get_category("wb_memory_safety"), "")
+        with self.assertRaises(ValueError):
+            run_command(get_category("wb_memory_safety"), "x", mounts=("nopath",))
 
     def test_internal_without_sink_and_run_id_validation(self) -> None:
         plan = network_plan(get_category("bb_applied_crypto"), "run2")
