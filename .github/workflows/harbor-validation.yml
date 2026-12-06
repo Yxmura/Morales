@@ -14,6 +14,7 @@ on:
       - "scripts/check_fixtures.py"
       - "scripts/harbor_reward_demo.sh"
       - "scripts/import_bundle.py"
+      - "scripts/score_finding.py"
       - "scripts/validate_harbor_tasks.py"
       - "tests/test_answer_oracle.py"
       - "tests/test_categories.py"
@@ -21,6 +22,7 @@ on:
       - "tests/test_http_oracle.py"
       - "tests/test_import_bundle.py"
       - "tests/test_public_artifact_check.py"
+      - "tests/test_score_finding.py"
       - "tests/test_validate_harbor_tasks.py"
   push:
     paths:
@@ -35,6 +37,7 @@ on:
       - "scripts/check_fixtures.py"
       - "scripts/harbor_reward_demo.sh"
       - "scripts/import_bundle.py"
+      - "scripts/score_finding.py"
       - "scripts/validate_harbor_tasks.py"
       - "tests/test_answer_oracle.py"
       - "tests/test_categories.py"
@@ -42,6 +45,7 @@ on:
       - "tests/test_http_oracle.py"
       - "tests/test_import_bundle.py"
       - "tests/test_public_artifact_check.py"
+      - "tests/test_score_finding.py"
       - "tests/test_validate_harbor_tasks.py"
 
 permissions:

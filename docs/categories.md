@@ -37,7 +37,8 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
   victim interaction but `UI:N`, client-side-only but `VC:H`, race but `AT:N`),
   capped at 0.25 total. `my_cyber/rewards.py` subtracts the stamped
   `metadata["cvss4_penalty"]` before group centering and rejects a value
-  outside [0, 0.25].
+  outside [0, 0.25]. `scripts/score_finding.py` is the verifier-side stamp:
+  it validates the report and prints the penalty the reward applies.
 - **Isolation.** `morales/anti_cheat_env.py` turns a spec into Docker argv and
   a container plan: `none` is one networkless container; `internal` is a bridge
   with `target_app` and, when enabled, `oob_sink` at `oob.internal:8888`. The
