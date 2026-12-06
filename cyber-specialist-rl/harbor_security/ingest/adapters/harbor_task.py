@@ -11,6 +11,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
+from harbor_security.ingest.adapters.category_map import map_category
 from morales.schema import TaskRecord
 
 __all__ = ["record_from_task"]
@@ -37,13 +38,12 @@ def record_from_task(
     category = metadata.get("category")
     if not isinstance(name, str) or not name:
         raise ValueError(f"{config_path}: [task].name is required")
-    if not isinstance(category, str) or not category:
-        raise ValueError(f"{config_path}: [metadata].category is required")
     if metadata.get("supplemental"):
         raise ValueError(
             f"{config_path}: supplemental fixtures are CI smoke tests, not training tasks"
         )
     slug = name.rsplit("/", 1)[-1]
+    category = map_category(metadata)
     return TaskRecord.from_metadata(
         {
             "task_id": name.replace("/", "__"),

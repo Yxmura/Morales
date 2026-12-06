@@ -136,6 +136,31 @@ python3 eval/run_evals.py --benchmark <key> --output-dir /tmp/eval
 Plans are written as JSON. Execution needs `--execute --i-have-authorization`
 and a private adapter; there is no public adapter and no task content.
 
+### Ingest a third-party Harbor bundle
+
+External bundles carry `category = "cybersecurity"` and tags, not this
+repository's category ids. `record_from_task` maps them through
+`harbor_security/ingest/adapters/category_map.py`:
+
+```bash
+cd cyber-specialist-rl
+python3 - <<'PY'
+from pathlib import Path
+from harbor_security.ingest.adapters.harbor_task import record_from_task
+
+for task in sorted(Path("/bundle").glob("*/task.toml")):
+    record = record_from_task(task.parent)
+    print(record.task_id, record.category, record.vul_image)
+PY
+```
+
+Mapping is exact-token. `defensive`, `source-audit`, `remediation`, `patch`,
+and `secure-code-review` win first and mean `wb_app_patch`; otherwise a
+specific tag (`cwe-125`, `heap-oob`, `idor`, `cwe-284`, `jwt`, `solidity`,
+`pwn`, `ssrf`, ...) decides. A bundle with no signal raises instead of
+guessing, and a `supplemental` bundle is refused because those are CI smoke
+tests. Only metadata is read; task content is never copied into this tree.
+
 ### Inspect the launch contract
 
 ```bash

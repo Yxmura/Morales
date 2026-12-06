@@ -11,7 +11,6 @@ sys.path.insert(0, str(ROOT.parent))
 
 from harbor_security.ingest.adapters.harbor_task import record_from_task  # noqa: E402
 from harbor_security.ingest.manifest import load_manifest  # noqa: E402
-from morales.schema import SchemaError  # noqa: E402
 
 
 class HarborAdapterTests(unittest.TestCase):
@@ -36,8 +35,8 @@ class HarborAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             record_from_task(self.task(supplemental=True))
 
-    def test_unknown_category_is_rejected(self) -> None:
-        with self.assertRaises(SchemaError):
+    def test_unknown_category_without_tags_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
             record_from_task(self.task(category="wb_nope"))
 
 
