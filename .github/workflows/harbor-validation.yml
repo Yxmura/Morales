@@ -9,6 +9,7 @@ on:
       - "docs/public-release-policy.md"
       - "harbor/tasks/**"
       - "scripts/check_public_artifacts.py"
+      - "scripts/harbor_reward_demo.sh"
       - "scripts/validate_harbor_tasks.py"
       - "tests/test_public_artifact_check.py"
       - "tests/test_validate_harbor_tasks.py"
@@ -20,6 +21,7 @@ on:
       - "docs/public-release-policy.md"
       - "harbor/tasks/**"
       - "scripts/check_public_artifacts.py"
+      - "scripts/harbor_reward_demo.sh"
       - "scripts/validate_harbor_tasks.py"
       - "tests/test_public_artifact_check.py"
       - "tests/test_validate_harbor_tasks.py"
@@ -68,17 +70,7 @@ jobs:
             -v "$PWD:/repo:ro" \
             morales/heap-oob-differential:ci \
             python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
-              fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32
+              fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32 --compact
 
-      - name: Task solution passes its verifier
-        run: |
-          docker run --rm --network none \
-            -v "$PWD:/repo:ro" \
-            morales/heap-oob-differential:ci \
-            bash -lc '
-              sh /repo/harbor/tasks/heap-oob-differential/solution/solve.sh
-              mkdir -p /logs/verifier
-              cp -r /repo/harbor/tasks/heap-oob-differential/tests /tests
-              sh /tests/test.sh
-              test "$(cat /logs/verifier/reward.txt)" = "1"
-            '
+      - name: Both verifier outcomes
+        run: IMAGE=morales/heap-oob-differential:ci sh scripts/harbor_reward_demo.sh

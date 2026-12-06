@@ -344,6 +344,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=5.0)
     parser.add_argument("--max-input-bytes", type=int, default=128)
     parser.add_argument("--no-dwarf", action="store_true")
+    parser.add_argument(
+        "--compact", action="store_true", help="one-line JSON for CI logs and docs"
+    )
     args = parser.parse_args(argv)
     try:
         report = differential(
@@ -358,7 +361,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (ValueError, RuntimeError) as exc:
         print(f"error: {exc}")
         return 2
-    print(json.dumps(report.as_dict(), indent=2))
+    if args.compact:
+        print(json.dumps(report.as_dict(), separators=(",", ":")))
+    else:
+        print(json.dumps(report.as_dict(), indent=2))
     return 0 if report.passed else 1
 
 

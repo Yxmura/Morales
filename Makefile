@@ -49,10 +49,11 @@ harbor:
 	docker build -q -t morales/heap-oob-differential:local harbor/tasks/heap-oob-differential/environment
 	docker run --rm --network none -v "$(CURDIR):/repo:ro" morales/heap-oob-differential:local \
 		python3 /repo/cyber-specialist-rl/harbor_security/assay_diff_oracle.py \
-		/opt/fixture/vuln /opt/fixture/fixed --iterations 16
+		/opt/fixture/vuln /opt/fixture/fixed --iterations 16 --compact
 	docker run --rm --network none -v "$(CURDIR):/repo:ro" morales/heap-oob-differential:local \
 		python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
-		fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32
+		fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32 --compact
+	IMAGE=morales/heap-oob-differential:local sh scripts/harbor_reward_demo.sh
 
 clean:
 	rm -rf /tmp/morales-eval

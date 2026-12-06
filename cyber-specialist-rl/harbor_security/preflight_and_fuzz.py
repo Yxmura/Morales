@@ -215,6 +215,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     fuzz.add_argument("--seed", type=int, default=20260101)
     fuzz.add_argument("--timeout", type=float, default=10.0)
     fuzz.add_argument("--verdict-regex", default=_DEFAULT_VERDICT)
+    fuzz.add_argument("--compact", action="store_true", help="one-line JSON")
 
     args = parser.parse_args(argv)
     try:
@@ -235,7 +236,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print(f"error: {exc}")
         return 2
-    print(json.dumps(report, indent=2))
+    if getattr(args, "compact", False):
+        print(json.dumps(report, separators=(",", ":")))
+    else:
+        print(json.dumps(report, indent=2))
     if args.command == "build":
         return 0 if report.get("failed", 0) == 0 else 1
     return 0 if report.get("passed") else 1

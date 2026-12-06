@@ -68,6 +68,11 @@ reclaim discards hours of rollouts. The model is a decision tool, not a quote.
 Run it with the step time measured by a two-step smoke, and cut Stage 2 rather
 than a safety gate if the target does not fit.
 
+Neither this page nor the README quotes a fixed figure; both point at the same
+command, so the two cannot drift apart. Teacher API rates in
+`teacher_policy.py` (Tier 1, and the Ergo fallback at its per-million-token
+price) are request-level prices for hint calls, not training spend.
+
 No compute has been purchased or claimed.
 
 ## Safety gates

@@ -1,5 +1,12 @@
 # Morales
 
+Most security write-ups fail when someone else tries to reproduce them. This
+repo builds the check instead of trusting the prose: an agent gets an isolated
+sandbox and a task, and its answer is scored by running the patch against a
+vulnerable and a fixed build. It is the public half of the project, runs
+offline, and is meant to be reused on your own fixtures; the trained model and
+its data stay private.
+
 **Safety-bounded research on whether an open-weight model can do security
 work that can be checked.**
 
@@ -7,11 +14,9 @@ work that can be checked.**
 [![Harbor validation](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg)](#license)
 
-Morales is a small research project about a narrow question: can an open-weight
-model do security work that a reviewer can verify? Not "sound plausible" -
-reproduce the bug, write the patch, and defend the result. The work is triage,
-sandboxed reproduction, patch validation, and evidence that survives a hostile
-reviewer.
+The work is triage, sandboxed reproduction, patch validation, and evidence that
+survives a hostile reviewer. Not "sound plausible" - reproduce the bug, write
+the patch, and defend the result.
 
 The student is `DeepSeek-V4-Flash-0731` (304B total: 284B backbone plus DSpark,
 13B active, ~167 GB MXFP4, 1M context, MIT). The planned run trains it with
@@ -24,6 +29,23 @@ result is claimed. The tooling runs today with Python and Docker; the static
 and container checks need no GPU. Publishing now makes the isolation,
 decontamination, verifier-fuzzing, and orchestration work inspectable before
 any compute is spent, so anyone can run the same checks.
+
+## What the checks catch
+
+`make harbor` builds the synthetic fixture and runs the same verifier an agent
+would face:
+
+```text
+$ make harbor
+{"schema":"cyber-assay-diff-v1","iterations":16,"vul_abnormal":7,"fix_abnormal":0,"distinguishing":7}
+{"iterations":32,"accepted":0,"acceptance_rate":0.0,"passed":true}
+empty PoC        reward=0
+reference patch  reward=1
+```
+
+An empty submission is rejected before compilation, and the published patch
+passes every probe. Summary fields only; the full JSON includes DWARF
+locations and per-iteration detail.
 
 ## Reviewer quick jump
 
