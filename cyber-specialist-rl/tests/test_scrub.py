@@ -1,7 +1,6 @@
 """Release-hardening script: .git scrub, hosts file, frozen mtimes."""
 
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path

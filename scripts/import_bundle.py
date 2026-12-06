@@ -24,7 +24,6 @@ bundle you are licensed to use. Nothing is downloaded.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import shutil
 import subprocess

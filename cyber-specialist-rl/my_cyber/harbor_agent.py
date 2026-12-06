@@ -684,7 +684,6 @@ async def run(
 
 def main(argv: list[str] | None = None) -> int:
     import argparse
-    import json
 
     parser = argparse.ArgumentParser(description="Check a Harbor v2 session server.")
     parser.add_argument("--base-url", default=None)

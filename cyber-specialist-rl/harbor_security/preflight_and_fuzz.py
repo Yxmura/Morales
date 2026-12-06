@@ -16,9 +16,9 @@ import random
 import re
 import subprocess
 import tempfile
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Sequence
 
 __all__ = ["BuildSpec", "FuzzConfig", "check_builds", "fuzz_empty_poc"]
 
