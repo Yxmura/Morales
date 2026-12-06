@@ -14,21 +14,31 @@ work that can be checked.**
 [![Harbor validation](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg)](#license)
 
+**What works today (no GPU, no API key):**
+
+- `make check` runs 132 tests, the Harbor layout validator, the release guard,
+  the docs link checker, and a dry run of the launch script in about four
+  seconds.
+- `make harbor` builds a Docker fixture that rejects an empty PoC
+  (`reward=0`) and accepts the published patch (`reward=1`).
+- `configs/preemptible_budget.py` prices a spot run at the billing cap and
+  reports how many rollout steps fit.
+
+No training run has been executed and no benchmark result is claimed.
+
 The work is triage, sandboxed reproduction, patch validation, and evidence that
 survives a hostile reviewer. Not "sound plausible" - reproduce the bug, write
 the patch, and defend the result.
 
-The student is `DeepSeek-V4-Flash-0731` (304B total: 284B backbone plus DSpark,
-13B active, ~167 GB MXFP4, 1M context, MIT). The planned run trains it with
-Miles main at `911f271`
-([upstream commit](https://github.com/radixark/miles/commit/911f2710af532f065542032c7241e5fc02bc868f))
-on 8x B300 at TP=1 / PP=1 / EP=8 and a 24K sequence length.
+The student is `DeepSeek-V4-Flash-0731`, an open-weight 304B mixture of
+experts (13B active, MIT). The planned run post-trains it with Miles on a
+single 8-GPU B300 node at 24K context; the pinned commit and parallelism are
+in the lineage section below.
 
-**Status, honestly:** no training run has been executed and no benchmark
-result is claimed. The tooling runs today with Python and Docker; the static
-and container checks need no GPU. Publishing now makes the isolation,
-decontamination, verifier-fuzzing, and orchestration work inspectable before
-any compute is spent, so anyone can run the same checks.
+The tooling runs today with Python and Docker; the static and container checks
+need no GPU. Publishing now makes the isolation, decontamination,
+verifier-fuzzing, and orchestration work inspectable before any compute is
+spent, so anyone can run the same checks.
 
 ## What the checks catch
 
@@ -60,8 +70,8 @@ architecture, Stage-0 status, cost model, and safety gates.
 
 **Stage-0 receipt:** one `binary-audit@1.0` task passed its own verifier
 (`reward=1.0`) through Harbor with `DeepSeek-V4.1-Flash-1017`. This is an
-upper-bound pipeline check, not a benchmark estimate, and it is not comparable
-to the `DeepSeek-V4-Flash-0731` student. The aggregate JSON is
+upper-bound pipeline check, not a benchmark estimate and not comparable to the
+`DeepSeek-V4-Flash-0731` student, which has not been run yet. The aggregate JSON is
 [`stage0_binary_audit_smoke.json`](cyber-specialist-rl/eval/results/stage0_binary_audit_smoke.json);
 it contains no task content, reasoning, or traces.
 
@@ -149,8 +159,11 @@ plus an external adapter.
 ## Safety and isolation guarantees
 
 - **No external targets.** Sandboxes run with `--network=none` (single
-  container) or `docker network create --internal` (multi-container), with an
-  OOB callback receiver bound to loopback at `http://oob.internal:8888`.
+  container) or `docker network create --internal` (multi-container). Under
+  `--network=none` the OOB receiver is a process inside the same container:
+  it binds `127.0.0.1:8888`, and `oob.internal` exists only as an `/etc/hosts`
+  entry pointing at loopback. On an `--internal` bridge it is a sidecar
+  reachable by service name. Neither case has internet egress.
 - **No metadata service.** `169.254.169.254` and `169.254.0.0/16` are
   blocked; the Kubernetes skeleton denies egress by default.
 - **No host escape by default.** Non-root UID 10001, read-only root filesystem,
