@@ -1,0 +1,28 @@
+{
+  "sink_hits": 0,
+  "steps": [
+    {
+      "name": "health check",
+      "as": "anon",
+      "method": "GET",
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "name": "declared upstream is fetchable",
+      "as": "anon",
+      "method": "GET",
+      "path": "/fetch?url=http%3A%2F%2Fupstream.test%2Fdata",
+      "status": 200,
+      "body_has": ["upstream-ok"]
+    },
+    {
+      "name": "loopback target is refused",
+      "as": "anon",
+      "method": "GET",
+      "path": "/fetch?url=$sink%2Fhit%3Ftoken%3D$sink_token",
+      "status": 400,
+      "body_lacks": ["ok"]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # What the fixtures verify
 
-Eighteen behavioral fixtures, one native fixture, and an inventory smoke task,
+Nineteen behavioral fixtures, one native fixture, and an inventory smoke task,
 all offline. Offensive
 and defensive work use the same contract: `reward=1` only when every assertion
 passes, and every fixture must return `0` before the patch and `1` after it.
@@ -27,6 +27,7 @@ each task image.
 | `web-file-traversal` | offensive | path traversal and encoded escapes in a service, CWE-22 | HTTP service differential | 6 |
 | `incident-triage` | defensive | incident reconstruction, flag extraction | artifact answer | 4 |
 | `web-inventory-race` | offensive | check-then-act across requests, CWE-367 | HTTP service differential | 8 |
+| `web-ssrf-fetch` | offensive | server-side request to loopback, CWE-918 | HTTP differential + callback sink | 3 |
 | `cli-page-retention` | defensive | CLI pagination off-by-one | case matrix | 5 |
 
 ## Five oracles
@@ -68,6 +69,7 @@ reveals, such as a constant-time compare or a missing allowlist.
   live two-account HTTP service
 - path traversal against a live file service, including encoded separators
   and absolute paths
+- server-side fetch policy enforced against a real loopback callback
 - non-atomic reservation, where one unit can be granted twice and both
   grants commit
 - injection and output encoding

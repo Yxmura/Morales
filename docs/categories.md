@@ -63,7 +63,7 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
 - **No dataset adapters in this repository.** The ingest adapters and the 450
   task manifests stay private, since they point at task content. The registry,
   schema, and isolation plan they need are public.
-- **Every category has a fixture, none is a training manifest.** The 20 CPU
+- **Every category has a fixture, none is a training manifest.** The 21 CPU
   fixtures are marked `supplemental` and between them exercise all seven
   categories, but they are CI smoke tests, not the 450-task mix.
 

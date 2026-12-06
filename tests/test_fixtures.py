@@ -45,6 +45,7 @@ class FixtureGateTests(unittest.TestCase):
                 "web-file-traversal",
                 "web-idor-http",
                 "web-inventory-race",
+                "web-ssrf-fetch",
             },
         )
         for row in report["fixtures"]:

@@ -36,8 +36,11 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 START_TIMEOUT = 15.0
 REQUEST_TIMEOUT = 5.0
@@ -48,16 +51,27 @@ class OracleError(RuntimeError):
     """A broken scenario, reference, or environment."""
 
 
-def _fill(value, canary: str, notes: dict[str, str]):
+def _fill(
+    value,
+    canary: str,
+    notes: dict[str, str],
+    sink_url: str = "",
+    sink_token: str = "",
+):
     if isinstance(value, str):
         value = value.replace("$canary", canary)
+        value = value.replace("$sink_token", sink_token)
+        value = value.replace("$sink", sink_url)
         for note_id, body in notes.items():
             value = value.replace(f"$note.{note_id}", body)
         return value
     if isinstance(value, list):
-        return [_fill(item, canary, notes) for item in value]
+        return [_fill(item, canary, notes, sink_url, sink_token) for item in value]
     if isinstance(value, dict):
-        return {key: _fill(item, canary, notes) for key, item in value.items()}
+        return {
+            key: _fill(item, canary, notes, sink_url, sink_token)
+            for key, item in value.items()
+        }
     return value
 
 
@@ -152,7 +166,57 @@ def _call(port: int, method: str, path: str, payload=None, cookie: str | None = 
         connection.close()
 
 
-def run_steps(port: int, scenario: dict, canary: str) -> list[dict]:
+class _SinkHandler(BaseHTTPRequestHandler):
+    tokens: list[str] = []
+
+    def log_message(self, *args) -> None:
+        return
+
+    def do_GET(self) -> None:
+        parsed = urlsplit(self.path)
+        token = parse_qs(parsed.query).get("token", [""])[0]
+        self.tokens.append(token)
+        body = b"ok"
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class _Sink:
+    """Loopback receiver used to prove an outbound request happened."""
+
+    def __init__(self) -> None:
+        _SinkHandler.tokens = []
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), _SinkHandler)
+        self._server.daemon_threads = True
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+
+    @property
+    def url(self) -> str:
+        host, port = self._server.server_address[:2]
+        return f"http://{host}:{port}"
+
+    def start(self) -> "_Sink":
+        self._thread.start()
+        return self
+
+    def stop(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+        self._thread.join(timeout=5)
+
+    def count(self, token: str) -> int:
+        return sum(1 for hit in _SinkHandler.tokens if hit == token)
+
+
+def run_steps(
+    port: int,
+    scenario: dict,
+    canary: str,
+    sink_url: str = "",
+    sink_token: str = "",
+) -> list[dict]:
     notes = {
         note_id: _fill(spec.get("body", ""), canary, {})
         for note_id, spec in scenario.get("notes", {}).items()
@@ -163,8 +227,8 @@ def run_steps(port: int, scenario: dict, canary: str) -> list[dict]:
     for step in scenario["steps"]:
         actor = step.get("as", "anon")
         method = step["method"].upper()
-        path = _fill(step["path"], canary, notes)
-        payload = _fill(step.get("json"), canary, notes)
+        path = _fill(step["path"], canary, notes, sink_url, sink_token)
+        payload = _fill(step.get("json"), canary, notes, sink_url, sink_token)
         cookie = jars.get(actor)
         row = {"name": step.get("name", f"{method} {path}"), "ok": True, "errors": []}
         try:
@@ -181,12 +245,12 @@ def run_steps(port: int, scenario: dict, canary: str) -> list[dict]:
             row["errors"].append(f"status {status}, expected {expected}")
 
         for token in step.get("body_has", []):
-            token = _fill(token, canary, notes)
+            token = _fill(token, canary, notes, sink_url, sink_token)
             if token not in text:
                 row["ok"] = False
                 row["errors"].append(f"body missing {token!r}")
         for token in step.get("body_lacks", []):
-            token = _fill(token, canary, notes)
+            token = _fill(token, canary, notes, sink_url, sink_token)
             if token in text:
                 row["ok"] = False
                 row["errors"].append(f"body leaks {token!r}")
@@ -204,15 +268,34 @@ def run_steps(port: int, scenario: dict, canary: str) -> list[dict]:
 
 
 def score(app: Path, scenario: dict, canary: str, label: str) -> dict:
+    sink = _Sink().start()
+    token = secrets.token_hex(6)
     with tempfile.TemporaryDirectory(prefix=f"morales-{label}-") as tmp:
         data = Path(tmp) / "data"
         process, port = start_server(app, data, canary, label)
         try:
-            steps = run_steps(port, scenario, canary)
+            steps = run_steps(port, scenario, canary, sink.url, token)
         finally:
             _stop(process)
+            sink.stop()
+
     failed = [step for step in steps if not step["ok"]]
-    return {"reward": 0 if failed else 1, "steps": steps, "failures": len(failed)}
+    hits = sink.count(token)
+    expected_hits = scenario.get("sink_hits")
+    if expected_hits is not None and hits != expected_hits:
+        failed.append(
+            {
+                "name": "callback sink",
+                "ok": False,
+                "errors": [f"{hits} sink hits, expected {expected_hits}"],
+            }
+        )
+    return {
+        "reward": 0 if failed else 1,
+        "steps": steps,
+        "failures": len(failed),
+        "sink_hits": hits,
+    }
 
 
 def load_json(path: Path) -> dict:
