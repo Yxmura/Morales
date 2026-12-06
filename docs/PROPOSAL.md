@@ -14,15 +14,15 @@ independent verifier agree.
 - `make harbor`: a real Docker fixture with a 16-byte guard-page read. The empty
   submission gets `reward=0`, the published patch gets `reward=1`, both under
   `--network none`.
-- Twenty behavioral fixtures across offensive and defensive work, five of
-  them outside the call-and-compare shape: three live HTTP services and one
-  artifact reconstruction: access
-  control, multi-step escalation, injection, SSRF, web sessions and CSRF,
-  JWT verification, token arithmetic, policy evaluation, cloud configuration,
-  dependency integrity, crypto hygiene, malware triage, and alert triage. Each
-  is verified `0` unpatched and `1` patched on host Python and inside its own
-  image. `make fixtures` and `make fixtures-docker` run
-  them; `docs/coverage.md` states what they cover and what they cannot.
+- Twenty behavioral fixtures across offensive and defensive work: access
+  control, multi-step escalation, disabled-account revocation, injection,
+  SSRF, web sessions and CSRF, JWT verification, token arithmetic, policy
+  evaluation, cloud configuration, dependency integrity, crypto hygiene,
+  malware triage, and alert triage. Five sit outside the call-and-compare
+  shape: four live HTTP services and one artifact reconstruction. Each is
+  verified `0` unpatched and `1` patched on host Python and inside its own
+  image; `make fixtures` and `make fixtures-docker` run them, and
+  `docs/coverage.md` states what they cover and what they cannot.
 - Anti-cheat: `.git` scrubbing, CVE/GHSA 3-key dedup, 13-gram MinHash, and 91
   static launch checks across two configurations.
 - A split that keeps weights, corpora, traces, tuned coefficients, and
@@ -38,7 +38,7 @@ proves the plumbing works and says nothing about `DeepSeek-V4-Flash-0731`.
 
 | Line item | USD |
 |---|---:|
-| 8x B300 preemptible, 36 node-hours at the 6.00 spot cap | 1,728.00 |
+| 8× B300 preemptible, 36 node-hours at the 6.00 spot cap | 1,728.00 |
 | local NVMe, 21,458 GiB at 1.911/hour | 68.78 |
 | cpu-d3 sandbox host, 60 hours at 2.112 | 126.72 |
 | 2,000 GiB shared filesystem and 2,000 GiB object storage | 189.00 |
@@ -86,8 +86,8 @@ public half is enough for someone else to rerun the checks and audit the claim.
 held-out evaluation`.
 
 The launch is pinned to Miles upstream `911f271` because the `v0.2.0` tag
-predates four flags used by the DSV4 routed-expert path; a static audit of all
-117 launch flags found them all on `911f271`. The student is 284B total (277B
+predates four flags used by the DSV4 routed-expert path; `docs/pin-audit.md`
+records where that commit defines each flag the script relies on. The student is 284B total (277B
 routed, 7B dense/MLA) with 13B active plus DSpark, 167 GB in MXFP4. Teacher hints enter only through
 an injected provider, and `teacher_log_probs` stays `None` on every sample.
 
