@@ -4,8 +4,7 @@
 The launch plan is priced at the spot *cap* rather than the spot *price*. A
 Nebius preemptible VM is billed at the dynamic spot rate, and the billing
 pricing policy guarantees that rate never exceeds the configured maximum. So
-the worst case is known in advance: ``gpu_hours * gpus * price_cap``. If the
-spot clears below the cap the run either costs less or lasts longer.
+the worst case is known in advance: ``gpu_hours * gpus * price_cap``.
 
 Preemption also costs wall-clock time. Every reclaim throws away the work
 since the last checkpoint plus one container restart. With a mean uptime
@@ -15,8 +14,10 @@ expected lost work ``c`` (hours), the fraction of paid time spent training is::
     utilization = u / (u + r + c)
 
 ``steps`` is then the number of rollout steps that fit in the usable hours.
-The numbers are intentionally conservative: the default cap, CPU rate, and
-restart cost are all rounded up, and the contingency line is unspent.
+Every input is a flag, so the same model prices any provider, region, or GPU
+count; the defaults are a reference configuration, not a quote. They are
+deliberately conservative: the cap, CPU rate, and restart cost are rounded up,
+and the reserve is left unspent.
 
 No network calls, no credentials, no weights. Pure arithmetic.
 """

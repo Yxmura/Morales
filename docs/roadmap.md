@@ -3,7 +3,7 @@
 This roadmap describes the public project stage. It is not a commitment to
 build or release every proposed capability.
 
-## Stage 0: pre-funding setup
+## Stage 0: setup
 
 - Document project scope, safety expectations, and contribution guidance.
 - Add CPU-only Harbor tasks (an inventory smoke test and a synthetic

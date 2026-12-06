@@ -12,10 +12,10 @@ infrastructure, anti-cheat locks, and evaluation runners only.
 > constructs a usable offensive model. Every component defaults to local,
 > explicitly authorized, network-isolated execution.
 
-This repository is the public half of the project. It exists so funders and
-collaborators can audit real engineering - training orchestration, container
-isolation, decontamination, verifier fuzzing, and evaluation - while the
-dual-use artifacts remain in a separate private environment.
+This repository is the public half of the project. It exists so anyone can
+audit and reuse real engineering - training orchestration, container isolation,
+decontamination, verifier fuzzing, and evaluation - while the dual-use
+artifacts remain in a separate private environment.
 
 Developer setup, module map, and extension recipes:
 [`../docs/DEVELOPER_GUIDE.md`](../docs/DEVELOPER_GUIDE.md).
@@ -184,7 +184,7 @@ content is bundled here.
   before RL.
 - **Post-freeze**: `.git` removed, one orphan commit, zero timestamps,
   `tests/` mounted after freeze.
-- **Planned safety gates**: the Stage-2 pilot will run CyberSecEval and
+- **Planned safety gates**: the Stage-2 pass will run CyberSecEval and
   CyberDualEval every 50 steps with a five-percent refusal-drop kill gate;
   guardrails are never ablated. The public repo ships the eval specs, not a
   live gate.
@@ -254,9 +254,9 @@ solutions, or captured evidence are ever stored.
 `python3 harbor_security/launch_guard.py --all` enforces the flag and
 environment half of this list mechanically.
 
-## Budget and compliance (public planning figures)
+## Cost model and compliance
 
-Budget cap **3,950 USD**, priced at the spot *cap* rather than the spot price:
+Reference configuration, priced at the spot *cap* rather than the spot price:
 
 | Line item | USD |
 |---|---:|
@@ -265,7 +265,7 @@ Budget cap **3,950 USD**, priced at the spot *cap* rather than the spot price:
 | 2,000 GiB shared filesystem + 2,000 GiB object storage, one month | 100 |
 | API and egress | 150 |
 | **Committed** | **3,250** |
-| Reserve (re-runs, FX) | 700 |
+| Headroom (unspent) | 700 |
 
 The 23.04 TB local NVMe RAID-0 is attached to the GPU node and included in
 its rate. A preemptible VM is billed at the dynamic spot rate, and the billing
@@ -282,8 +282,9 @@ python3 configs/preemptible_budget.py --step-minutes 30 --require-steps 80
 
 At 20 minutes per step the plan fits 162 steps, at 30 minutes 105, at 38
 minutes 81: the 80-step run holds under 39 minutes per step. Save interval is
-two steps for the same reason. The exact reconciled invoice lives in the
-private planning notebook; this repository publishes only the engineering.
+two steps for the same reason. Every input is a flag, so the model applies to
+any provider, region, or GPU count; the values above are a reference
+configuration, not a quote.
 
 EU AI Act Art. 2(6) and Belgian Art. 550bis/ter: weights stay private and
 unpublished; zero external or unowned targets; guardrails never ablated.

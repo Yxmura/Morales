@@ -50,14 +50,15 @@ API or the local 32 GB GPU. The aggregate JSON will record pass@1, verifier
 acceptance, refusal rate, and wall time, with no prompts, target data, traces,
 flags, or solutions.
 
-## Preemptible run and budget
+## Preemptible run and cost
 
-USD 3,950 buys 60 hours of the 8x B300 node at the USD 6.00 per GPU-hour spot
-cap. Preemptible billing never exceeds the cap, so this is the worst case: 480
+A reference run uses 60 node-hours of the 8x B300 node. Preemptible billing
+never exceeds the spot cap, so USD 6.00 per GPU-hour is the ceiling: 480
 GPU-hours, or 54 usable training hours once 10 expected reclaims are paid for
 (a 20-minute checkpoint window plus a 20-minute restart, assuming a 6-hour
 mean uptime; the smoke run replaces that assumption with observed reclaims).
-If the spot clears below the cap, the run either costs less or lasts longer.
+Supporting hosts, storage, and the API allowance bring committed spend to
+USD 3,250, leaving USD 700 of the USD 3,950 reference budget unspent.
 
 | Line item | USD |
 |---|---:|
@@ -66,11 +67,13 @@ If the spot clears below the cap, the run either costs less or lasts longer.
 | 2 TB shared filesystem and 2 TB object storage, one month | 100 |
 | API and egress | 150 |
 | **Committed** | **3,250** |
-| Reserve for re-runs and FX | 700 |
+| Headroom (unspent) | 700 |
 
 `configs/preemptible_budget.py` reproduces the table and the capacity numbers,
 including the preemption loss, and exits non-zero when a required step count
-does not fit. At 20 minutes per rollout step the plan fits 162 steps; at 30
+does not fit. Every input is a flag, so the model applies to any provider,
+region, or GPU count; the numbers above are a reference configuration, not a
+quote. At 20 minutes per rollout step the plan fits 162 steps; at 30
 minutes, 105; at 38 minutes, 81. The 80-step plan (60 Stage-1 rollouts plus 20
 Stage-2 rollouts) therefore holds while measured step time stays under 39
 minutes. Checkpoints save every two steps, so a reclaim discards at most about

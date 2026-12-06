@@ -14,16 +14,16 @@ sandboxed reproduction, patch validation, and evidence that survives a hostile
 reviewer.
 
 The student is `DeepSeek-V4-Flash-0731` (304B total: 284B backbone plus DSpark,
-13B active, ~167 GB MXFP4, 1M context, MIT). The planned pilot trains it with
+13B active, ~167 GB MXFP4, 1M context, MIT). The planned run trains it with
 Miles main at `911f271`
 ([upstream commit](https://github.com/radixark/miles/commit/911f2710af532f065542032c7241e5fc02bc868f))
 on 8x B300 at TP=1 / PP=1 / EP=8 and a 24K sequence length.
 
-**Status, honestly:** pre-funding. No cloud GPU has been rented yet, no model
-has been trained, and no benchmark result is claimed. The tooling runs today
-with Python and Docker, alongside a 32 GB workstation GPU. The point of
-publishing now is to make the isolation, decontamination, verifier-fuzzing, and
-orchestration work inspectable before any compute is spent.
+**Status, honestly:** no cloud GPU has been rented yet, no model has been
+trained, and no benchmark result is claimed. The tooling runs today with Python
+and Docker, alongside a 32 GB workstation GPU. Publishing now makes the
+isolation, decontamination, verifier-fuzzing, and orchestration work
+inspectable before any compute is spent, so anyone can run the same checks.
 
 ## Reviewer quick jump
 
@@ -34,7 +34,7 @@ orchestration work inspectable before any compute is spent.
 | Miles launch and live CI | [`miles_dsv4_colocate.sh`](cyber-specialist-rl/configs/miles_dsv4_colocate.sh), [workflows](.github/workflows/) | TP1/PP1/EP8 single-node contract; both workflows run on CPU. |
 
 A one-page summary is in [`docs/PROPOSAL.md`](docs/PROPOSAL.md): problem,
-architecture, Stage-0 status, budget, and safety gates.
+architecture, Stage-0 status, cost model, and safety gates.
 
 **Stage-0 receipt:** one `binary-audit@1.0` task passed its own verifier
 (`reward=1.0`) through Harbor with `DeepSeek-V4.1-Flash-1017`. This is an
