@@ -23,9 +23,10 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 149 tests, 13 fixtures both ways, layout, release guard, docs links | Python, ~8 s |
+| `make check` | 153 tests, 13 fixtures both ways, layout, release guard, docs links | Python, ~8 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make fixtures` | runs the thirteen behavioral fixtures unpatched and patched | Python, ~3 s |
+| `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
 ## 1. The idea, in one picture
@@ -78,6 +79,12 @@ dependency integrity, crypto hygiene, malware triage, and alert triage. `make
 fixtures` runs them; [`docs/coverage.md`](docs/coverage.md) maps offensive
 versus defensive coverage and the gaps.
 
+To score a task you already have, point the importer at a tree with a `vul/`, a
+`fix/`, a `build.sh`, and probes. It writes a task in the same shape as the
+fixtures, and `--run` builds it and checks both rewards in Docker:
+[`docs/external-bundles.md`](docs/external-bundles.md). That path is data-free;
+the bundle stays yours.
+
 **The one live receipt** is a single `binary-audit@1.0` task, one trial,
 `reward=1.0`, run through Harbor on `DeepSeek-V4.1-Flash-1017`. That is a
 stronger teacher model, so the result proves the model API, container, and task
@@ -108,7 +115,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 18 tests, no network, no GPU.
+# 22 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 131 tests covering every contract below.
@@ -135,7 +142,7 @@ fixtures. The developer guide maps modules, extension points, and failure modes:
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 18 tests in 0.616s
+Ran 22 tests in 2.065s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
@@ -221,7 +228,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | fourteen security fixtures, 149 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | fourteen security fixtures, 153 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -239,8 +246,8 @@ Morales/
 ├── harbor/tasks/          fifteen CPU-only tasks, fourteen of them security
 │   ├── offline-inventory/
 │   └── heap-oob-differential/
-├── scripts/               dev runner, link check, validators, release guard
-├── tests/                 18 tests, no network
+├── scripts/               dev runner, validators, release guard, bundle importer
+├── tests/                 22 tests, no network
 └── cyber-specialist-rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── my_cyber/          hooks, agent bridge, rollout, rewards, teacher
@@ -276,6 +283,7 @@ checks stay independent of the training code. The component inventory is in
 | [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) | setup, module map, extension recipes |
 | [`docs/harbor-environments.md`](docs/harbor-environments.md) | task layout and local builds |
 | [`docs/public-release-policy.md`](docs/public-release-policy.md) | what may and may not be published |
+| [`docs/external-bundles.md`](docs/external-bundles.md) | importing your own vul/fix bundle |
 | [`docs/roadmap.md`](docs/roadmap.md) | staged plan and current limits |
 
 Report repository or documentation problems through GitHub issues. Do not post

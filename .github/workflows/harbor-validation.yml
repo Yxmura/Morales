@@ -6,11 +6,14 @@ on:
       - ".github/workflows/harbor-validation.yml"
       - ".gitignore"
       - "cyber-specialist-rl/harbor_security/**"
+      - "docs/external-bundles.md"
       - "docs/public-release-policy.md"
       - "harbor/tasks/**"
       - "scripts/check_public_artifacts.py"
       - "scripts/harbor_reward_demo.sh"
+      - "scripts/import_bundle.py"
       - "scripts/validate_harbor_tasks.py"
+      - "tests/test_import_bundle.py"
       - "tests/test_public_artifact_check.py"
       - "tests/test_validate_harbor_tasks.py"
   push:
@@ -18,11 +21,14 @@ on:
       - ".github/workflows/harbor-validation.yml"
       - ".gitignore"
       - "cyber-specialist-rl/harbor_security/**"
+      - "docs/external-bundles.md"
       - "docs/public-release-policy.md"
       - "harbor/tasks/**"
       - "scripts/check_public_artifacts.py"
       - "scripts/harbor_reward_demo.sh"
+      - "scripts/import_bundle.py"
       - "scripts/validate_harbor_tasks.py"
+      - "tests/test_import_bundle.py"
       - "tests/test_public_artifact_check.py"
       - "tests/test_validate_harbor_tasks.py"
 
@@ -77,6 +83,21 @@ jobs:
 
       - name: Both verifier outcomes
         run: IMAGE=morales/heap-oob-differential:ci sh scripts/harbor_reward_demo.sh
+
+      - name: Import an external bundle and run it
+        run: |
+          bundle="$RUNNER_TEMP/bundle"
+          mkdir -p "$bundle/vul" "$bundle/fix" "$bundle/probes"
+          cp harbor/tasks/heap-oob-differential/environment/app.c "$bundle/vul/app.c"
+          cp harbor/tasks/heap-oob-differential/environment/app_fixed.c "$bundle/fix/app.c"
+          printf '#!/bin/sh\nset -eu\ncc -g -O0 -o "$2" "$1"/*.c\n' > "$bundle/build.sh"
+          : > "$bundle/probes/empty.bin"
+          printf 'AAAAAAAAAAAAAAAA' > "$bundle/probes/overflow.bin"
+          python3 scripts/import_bundle.py \
+            --source "$bundle" \
+            --dest "$RUNNER_TEMP/imported-heap" \
+            --name imported-heap \
+            --run
 
       - name: Behavioral fixtures in their images
         run: python scripts/check_fixtures.py --docker
