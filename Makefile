@@ -4,7 +4,7 @@ PYTHON ?= python3
 
 .DEFAULT_GOAL := help
 
-.PHONY: help check doctor test test-workspace test-scaffold guard budget fixtures fixtures-docker harbor eval clean
+.PHONY: help check doctor test test-workspace test-scaffold guard budget fixtures fixtures-docker harbor harbor-all eval clean
 
 help:
 	@printf '%s\n' \
@@ -18,6 +18,7 @@ help:
 		'  make fixtures-docker  Same, but build and use the task images' \
 		'  make eval          Write the Stage-3 evaluation plan to /tmp/morales-eval' \
 		'  make harbor        Build and verify the synthetic differential fixture (Docker)' \
+		'  make harbor-all    check, native harbor, and every fixture image' \
 		'  make clean         Remove local caches and generated plans'
 
 check:
@@ -62,6 +63,8 @@ harbor:
 		python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
 		fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32 --compact
 	IMAGE=morales/heap-oob-differential:local sh scripts/harbor_reward_demo.sh
+
+harbor-all: check harbor fixtures-docker
 
 clean:
 	rm -rf /tmp/morales-eval

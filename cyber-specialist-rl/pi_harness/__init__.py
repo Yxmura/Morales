@@ -14,6 +14,7 @@ __all__ = [
     "dispatcher",
     "hostile_triager",
     "ltp",
+    "oob_server",
     "sanitizer",
     "scope_guard",
     "tvcache",
