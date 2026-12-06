@@ -1,6 +1,6 @@
 # What the fixtures verify
 
-Sixteen behavioral fixtures, one native fixture, and an inventory smoke task,
+Seventeen behavioral fixtures, one native fixture, and an inventory smoke task,
 all offline. Offensive
 and defensive work use the same contract: `reward=1` only when every assertion
 passes, and every fixture must return `0` before the patch and `1` after it.
@@ -26,6 +26,7 @@ each task image.
 | `web-idor-http` | offensive | BOLA/IDOR on a running service, CWE-639 | HTTP service differential | 11 |
 | `web-file-traversal` | offensive | path traversal and encoded escapes in a service, CWE-22 | HTTP service differential | 6 |
 | `incident-triage` | defensive | incident reconstruction, flag extraction | artifact answer | 4 |
+| `web-inventory-race` | offensive | check-then-act across requests, CWE-367 | HTTP service differential | 8 |
 
 ## Five oracles
 
@@ -66,6 +67,8 @@ reveals, such as a constant-time compare or a missing allowlist.
   live two-account HTTP service
 - path traversal against a live file service, including encoded separators
   and absolute paths
+- non-atomic reservation, where one unit can be granted twice and both
+  grants commit
 - injection and output encoding
 - SSRF, lookalike hosts, and literal-address blocking
 - session cookies, open redirects, and CSRF
@@ -83,7 +86,8 @@ reveals, such as a constant-time compare or a missing allowlist.
 
 | Class | Status |
 |---|---|
-| Race conditions and TOCTOU | not covered: the oracle assumes determinism |
+| Thread-level data races | not covered: the oracle drives requests sequentially |
+| Check-then-act across requests | covered by `web-inventory-race` |
 | Kernel, firmware, hypervisor | not covered: no privileged fixture |
 | Malware analysis, forensics, IR | one synthetic triage fixture; no real malware corpus |
 | Web3 / DeFi | not covered: no chain fixture |

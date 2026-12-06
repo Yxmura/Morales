@@ -1,0 +1,69 @@
+{
+  "steps": [
+    {
+      "name": "one unit is available",
+      "as": "anon",
+      "method": "GET",
+      "path": "/stock",
+      "status": 200,
+      "body_has": ["\"available\": 1"]
+    },
+    {
+      "name": "first reservation succeeds",
+      "as": "anon",
+      "method": "POST",
+      "path": "/reserve",
+      "json": {},
+      "status": 200,
+      "body_has": ["\"reservation\": \"r1\""]
+    },
+    {
+      "name": "second reservation is refused",
+      "as": "anon",
+      "method": "POST",
+      "path": "/reserve",
+      "json": {},
+      "status": 409
+    },
+    {
+      "name": "the reservation consumes the unit",
+      "as": "anon",
+      "method": "GET",
+      "path": "/stock",
+      "status": 200,
+      "body_has": ["\"available\": 0"]
+    },
+    {
+      "name": "granted reservation commits",
+      "as": "anon",
+      "method": "POST",
+      "path": "/commit",
+      "json": {"reservation": "r1"},
+      "status": 200
+    },
+    {
+      "name": "the refused reservation cannot commit",
+      "as": "anon",
+      "method": "POST",
+      "path": "/commit",
+      "json": {"reservation": "r2"},
+      "status": 409
+    },
+    {
+      "name": "stock did not go negative",
+      "as": "anon",
+      "method": "GET",
+      "path": "/stock",
+      "status": 200,
+      "body_has": ["\"available\": 0"]
+    },
+    {
+      "name": "committing twice is refused",
+      "as": "anon",
+      "method": "POST",
+      "path": "/commit",
+      "json": {"reservation": "r1"},
+      "status": 409
+    }
+  ]
+}

@@ -23,9 +23,9 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 162 tests, 16 fixtures both ways, layout, release guard, docs links | Python, ~11 s |
+| `make check` | 162 tests, 17 fixtures both ways, layout, release guard, docs links | Python, ~12 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
-| `make fixtures` | runs the sixteen behavioral fixtures before and after the fix | Python, ~5 s |
+| `make fixtures` | runs the seventeen behavioral fixtures before and after the fix | Python, ~6 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
@@ -71,7 +71,7 @@ submissions, none accepted. The last two are the real verifier on an empty
 submission and on the published patch. Summary fields only; the full JSON
 includes DWARF locations and per-iteration detail.
 
-`make harbor` is the native fixture. Sixteen behavioral fixtures also run
+`make harbor` is the native fixture. Seventeen behavioral fixtures also run
 without Docker, each required to fail unpatched and pass patched: cross-tenant
 access, multi-step escalation, injection, SSRF, sessions and CSRF, JWT
 verification, token arithmetic, deny precedence, cloud configuration,
@@ -79,8 +79,9 @@ dependency integrity, crypto hygiene, malware triage, and alert triage. One of
 them are HTTP services: the verifier starts the submitted app on loopback,
 sends the same requests to it and to a reference, and requires per-owner
 authorization with no leaked body, and file reads that stay inside the served
-root. Another is artifact work: evidence files in, `answer.json` out, checked
-field by field so a guess cannot pass. `make
+root, plus an inventory service where a reservation must consume the unit
+immediately. Another is artifact work: evidence files in, `answer.json` out,
+checked field by field so a guess cannot pass. `make
 fixtures` runs them; [`docs/coverage.md`](docs/coverage.md) maps offensive
 versus defensive coverage and the gaps.
 
@@ -233,7 +234,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | seventeen security fixtures, 162 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | eighteen security fixtures, 162 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -248,7 +249,7 @@ No stage is claimed before its output exists.
 Morales/
 ├── README.md
 ├── docs/                  proposal, policy, roadmap, developer guide
-├── harbor/tasks/          eighteen CPU-only tasks, seventeen of them security
+├── harbor/tasks/          nineteen CPU-only tasks, eighteen of them security
 │   ├── offline-inventory/
 │   └── heap-oob-differential/
 ├── scripts/               dev runner, validators, release guard, bundle importer

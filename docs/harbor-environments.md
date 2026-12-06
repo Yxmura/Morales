@@ -1,8 +1,8 @@
 # Harbor environments
 
 The public Harbor scaffold is deliberately CPU-only and offline at task
-runtime. It contains eighteen synthetic tasks: an inventory smoke test, one
-differential native build, thirteen case matrices (one stateful), two HTTP
+runtime. It contains nineteen synthetic tasks: an inventory smoke test, one
+differential native build, thirteen case matrices (one stateful), three HTTP
 services scored against a reference, and one artifact triage task.
 None is a production security benchmark.
 
@@ -14,7 +14,7 @@ None is a production security benchmark.
   one-byte out-of-bounds read (CWE-125). The agent patches the source; the
   verifier compiles the submission, proves that the reference build still
   faults, and requires every probe from 0 to 4096 bytes to exit cleanly.
-- Sixteen pure-Python fixtures for access control, multi-step escalation,
+- Seventeen pure-Python fixtures for access control, multi-step escalation,
   injection, SSRF, web sessions and CSRF, JWT verification, token arithmetic,
   policy evaluation, cloud configuration, dependency integrity, crypto
   hygiene, malware triage, and alert triage. Each ships a `cases.json` and
@@ -23,6 +23,8 @@ None is a production security benchmark.
   `web-file-traversal`, start the submitted app on loopback and replay a
   request script against a reference, so routing, cookies, per-object
   authorization, and path confinement are exercised over a real socket.
+- `web-inventory-race` is the atomicity shape: a reserve-then-commit flow
+  where a granted reservation must consume the unit immediately.
 - `incident-triage` is the artifact shape: logs and a base64 blob in
   `environment/evidence/`, an `answer.json` submission, and field-by-field
   comparison against ground truth. [`coverage.md`](coverage.md) maps the classes, the

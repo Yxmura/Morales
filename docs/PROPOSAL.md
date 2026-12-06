@@ -14,8 +14,8 @@ independent verifier agree.
 - `make harbor`: a real Docker fixture with a 16-byte guard-page read. The empty
   submission gets `reward=0`, the published patch gets `reward=1`, both under
   `--network none`.
-- Sixteen behavioral fixtures across offensive and defensive work, three of
-  them outside the call-and-compare shape: two live HTTP services and one
+- Seventeen behavioral fixtures across offensive and defensive work, four of
+  them outside the call-and-compare shape: three live HTTP services and one
   artifact reconstruction: access
   control, multi-step escalation, injection, SSRF, web sessions and CSRF,
   JWT verification, token arithmetic, policy evaluation, cloud configuration,

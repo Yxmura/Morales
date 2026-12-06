@@ -43,6 +43,7 @@ class FixtureGateTests(unittest.TestCase):
                 "triage-alerts",
                 "web-file-traversal",
                 "web-idor-http",
+                "web-inventory-race",
             },
         )
         for row in report["fixtures"]:

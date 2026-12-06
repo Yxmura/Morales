@@ -1,0 +1,38 @@
+schema_version = "1.4"
+
+[task]
+name = "morales/web-inventory-race"
+description = "Make reservation atomic so one unit cannot be sold twice."
+authors = []
+keywords = ["offline", "web", "toctou", "cwe-367"]
+
+[metadata]
+difficulty = "medium"
+category = "security"
+tags = ["synthetic", "http-service", "atomicity"]
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+environment_mode = "separate"
+user = "root"
+
+[verifier.environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 2048
+gpus = 0
+
+[agent]
+timeout_sec = 300.0
+network_mode = "no-network"
+user = "10001"
+
+[environment]
+build_timeout_sec = 600.0
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 2048
+gpus = 0
