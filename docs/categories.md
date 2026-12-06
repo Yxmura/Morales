@@ -39,6 +39,10 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
   `metadata["cvss4_penalty"]` before group centering and rejects a value
   outside [0, 0.25]. `scripts/score_finding.py` is the verifier-side stamp:
   it validates the report and prints the penalty the reward applies.
+- **Authorization evidence.** In `wb_auth_logic` and `bb_web_api`, a claim
+  needs two accounts recorded on one object and at least one invariant whose
+  observed outcome differs from the expected one
+  (`pi_harness/auth_evidence.py`).
 - **Isolation.** `morales/anti_cheat_env.py` turns a spec into Docker argv and
   a container plan: `none` is one networkless container; `internal` is a bridge
   with `target_app` and, when enabled, `oob_sink` at `oob.internal:8888`. The

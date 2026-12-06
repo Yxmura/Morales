@@ -10,6 +10,7 @@ __version__ = "0.1.0"
 
 __all__ = [
     "attack_graph",
+    "auth_evidence",
     "compaction",
     "dispatcher",
     "hostile_triager",
