@@ -54,7 +54,7 @@ class FixtureGateTests(unittest.TestCase):
 
     def test_vendored_oracles_are_identical(self) -> None:
         canonical = (
-            ROOT / "cyber-specialist-rl" / "harbor_security" / "oracle_matrix.py"
+            ROOT / "rl" / "harbor_security" / "oracle_matrix.py"
         ).read_bytes()
         copies = sorted(TASKS.glob("*/tests/oracle_matrix.py"))
         self.assertTrue(copies)
@@ -62,7 +62,7 @@ class FixtureGateTests(unittest.TestCase):
             self.assertEqual(copy.read_bytes(), canonical, copy)
 
         canonical_http = (
-            ROOT / "cyber-specialist-rl" / "harbor_security" / "http_diff_oracle.py"
+            ROOT / "rl" / "harbor_security" / "http_diff_oracle.py"
         ).read_bytes()
         http_copies = sorted(TASKS.glob("*/tests/oracle_http.py"))
         self.assertTrue(http_copies)
@@ -70,7 +70,7 @@ class FixtureGateTests(unittest.TestCase):
             self.assertEqual(copy.read_bytes(), canonical_http, copy)
 
         canonical_answer = (
-            ROOT / "cyber-specialist-rl" / "harbor_security" / "answer_oracle.py"
+            ROOT / "rl" / "harbor_security" / "answer_oracle.py"
         ).read_bytes()
         answer_copies = sorted(TASKS.glob("*/tests/oracle_answer.py"))
         self.assertTrue(answer_copies)

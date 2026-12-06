@@ -2,7 +2,7 @@
 """Reject common private research artifacts from the public Git file set.
 
 Covers both the CPU-only Harbor scaffold and the public Tier-1
-cyber-specialist-rl tree. This is a path-based guard: it stops the common
+rl tree. This is a path-based guard: it stops the common
 mistakes (a checkpoint, a training JSONL, a wrapped archive, a database or
 a hosts file) but never replaces a diff review or secret scanning.
 """

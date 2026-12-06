@@ -8,7 +8,7 @@ workspace, reruns the oracle, and requires ``reward=1``. A fixture that passes
 before the patch, or fails after it, is a broken gate.
 
 Also checks that each bundle's vendored oracle matches the canonical copy in
-``cyber-specialist-rl/harbor_security``. Service fixtures (``tests/scenario.json``)
+``rl/harbor_security``. Service fixtures (``tests/scenario.json``)
 run the same way on host: the vulnerable app must score 0 and the reference
 must score 1, with the reference also sanity-checked by the oracle itself.
 
@@ -29,9 +29,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT / "harbor" / "tasks"
-CANONICAL_ORACLE = ROOT / "cyber-specialist-rl" / "harbor_security" / "oracle_matrix.py"
-CANONICAL_HTTP_ORACLE = ROOT / "cyber-specialist-rl" / "harbor_security" / "http_diff_oracle.py"
-CANONICAL_ANSWER_ORACLE = ROOT / "cyber-specialist-rl" / "harbor_security" / "answer_oracle.py"
+CANONICAL_ORACLE = ROOT / "rl" / "harbor_security" / "oracle_matrix.py"
+CANONICAL_HTTP_ORACLE = ROOT / "rl" / "harbor_security" / "http_diff_oracle.py"
+CANONICAL_ANSWER_ORACLE = ROOT / "rl" / "harbor_security" / "answer_oracle.py"
 TIMEOUT_S = 30.0
 
 

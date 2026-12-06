@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
-SCAFFOLD = ROOT / "cyber-specialist-rl"
+SCAFFOLD = ROOT / "rl"
 TIMEOUT_S = 600
 DETAIL_LINES = 20
 
@@ -68,9 +68,9 @@ def build_checks(python: str | None = None) -> list[Check]:
     checks = [
         Check(
             "compile (repo)",
-            (py, "-m", "compileall", "-q", "cyber-specialist-rl", "scripts", "tests"),
+            (py, "-m", "compileall", "-q", "rl", "scripts", "tests"),
             ROOT,
-            hint="python3 -m compileall -q cyber-specialist-rl scripts tests",
+            hint="python3 -m compileall -q rl scripts tests",
         ),
         Check(
             "tests (workspace)",
@@ -82,13 +82,13 @@ def build_checks(python: str | None = None) -> list[Check]:
             "compile (scaffold)",
             (py, "-m", "compileall", "-q", "."),
             SCAFFOLD,
-            hint="(cd cyber-specialist-rl && python3 -m compileall -q .)",
+            hint="(cd rl && python3 -m compileall -q .)",
         ),
         Check(
             "tests (scaffold)",
             (py, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"),
             SCAFFOLD,
-            hint="(cd cyber-specialist-rl && python3 -m unittest discover -s tests)",
+            hint="(cd rl && python3 -m unittest discover -s tests)",
         ),
         Check(
             "harbor task layout",
@@ -118,7 +118,7 @@ def build_checks(python: str | None = None) -> list[Check]:
             "launch guard",
             (py, "harbor_security/launch_guard.py", "--all"),
             SCAFFOLD,
-            hint="(cd cyber-specialist-rl && python3 harbor_security/launch_guard.py --all)",
+            hint="(cd rl && python3 harbor_security/launch_guard.py --all)",
         ),
     ]
     for script in _SHELL_SCRIPTS:
@@ -127,7 +127,7 @@ def build_checks(python: str | None = None) -> list[Check]:
                 f"shell: {script}",
                 ("bash", "-n", script),
                 SCAFFOLD,
-                hint=f"(cd cyber-specialist-rl && bash -n {script})",
+                hint=f"(cd rl && bash -n {script})",
                 requires="bash",
             )
         )
@@ -138,14 +138,14 @@ def build_checks(python: str | None = None) -> list[Check]:
                 ("bash", "configs/miles_dsv4_colocate.sh"),
                 SCAFFOLD,
                 env=(("DRY_RUN", "1"),),
-                hint="(cd cyber-specialist-rl && DRY_RUN=1 bash configs/miles_dsv4_colocate.sh)",
+                hint="(cd rl && DRY_RUN=1 bash configs/miles_dsv4_colocate.sh)",
                 requires="bash",
             ),
             Check(
                 "evaluation planner",
                 (py, "eval/run_evals.py", "--list"),
                 SCAFFOLD,
-                hint="(cd cyber-specialist-rl && python3 eval/run_evals.py --list)",
+                hint="(cd rl && python3 eval/run_evals.py --list)",
             ),
         ]
     )

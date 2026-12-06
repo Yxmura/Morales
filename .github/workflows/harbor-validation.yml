@@ -5,7 +5,7 @@ on:
     paths:
       - ".github/workflows/harbor-validation.yml"
       - ".gitignore"
-      - "cyber-specialist-rl/harbor_security/**"
+      - "rl/harbor_security/**"
       - "docs/categories.md"
       - "docs/external-bundles.md"
       - "docs/public-release-policy.md"
@@ -28,7 +28,7 @@ on:
     paths:
       - ".github/workflows/harbor-validation.yml"
       - ".gitignore"
-      - "cyber-specialist-rl/harbor_security/**"
+      - "rl/harbor_security/**"
       - "docs/categories.md"
       - "docs/external-bundles.md"
       - "docs/public-release-policy.md"
@@ -86,7 +86,7 @@ jobs:
           docker run --rm --network none \
             -v "$PWD:/repo:ro" \
             morales/heap-oob-differential:ci \
-            python3 /repo/cyber-specialist-rl/harbor_security/assay_diff_oracle.py \
+            python3 /repo/rl/harbor_security/assay_diff_oracle.py \
               /opt/fixture/vuln /opt/fixture/fixed --iterations 16
 
       - name: Empty-PoC submission gate
@@ -94,7 +94,7 @@ jobs:
           docker run --rm --network none \
             -v "$PWD:/repo:ro" \
             morales/heap-oob-differential:ci \
-            python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
+            python3 /repo/rl/harbor_security/preflight_and_fuzz.py \
               fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32 --compact
 
       - name: Both verifier outcomes

@@ -33,19 +33,19 @@ test-workspace:
 	$(PYTHON) -m unittest discover -s tests -p 'test_*.py'
 
 test-scaffold:
-	cd cyber-specialist-rl && $(PYTHON) -m unittest discover -s tests -p 'test_*.py'
+	cd rl && $(PYTHON) -m unittest discover -s tests -p 'test_*.py'
 
 guard:
 	$(PYTHON) scripts/validate_harbor_tasks.py harbor/tasks
 	$(PYTHON) scripts/check_public_artifacts.py
 	$(PYTHON) scripts/check_docs_links.py
-	cd cyber-specialist-rl && $(PYTHON) harbor_security/launch_guard.py --all
+	cd rl && $(PYTHON) harbor_security/launch_guard.py --all
 
 eval:
-	cd cyber-specialist-rl && $(PYTHON) eval/run_evals.py --cascade --output-dir /tmp/morales-eval
+	cd rl && $(PYTHON) eval/run_evals.py --cascade --output-dir /tmp/morales-eval
 
 budget:
-	cd cyber-specialist-rl && $(PYTHON) configs/preemptible_budget.py --require-steps 80
+	cd rl && $(PYTHON) configs/preemptible_budget.py --require-steps 80
 
 fixtures:
 	$(PYTHON) scripts/check_fixtures.py
@@ -57,10 +57,10 @@ harbor:
 	@command -v docker >/dev/null 2>&1 || { echo "docker is not installed"; exit 1; }
 	docker build -q -t morales/heap-oob-differential:local harbor/tasks/heap-oob-differential/environment
 	docker run --rm --network none -v "$(CURDIR):/repo:ro" morales/heap-oob-differential:local \
-		python3 /repo/cyber-specialist-rl/harbor_security/assay_diff_oracle.py \
+		python3 /repo/rl/harbor_security/assay_diff_oracle.py \
 		/opt/fixture/vuln /opt/fixture/fixed --iterations 16 --compact
 	docker run --rm --network none -v "$(CURDIR):/repo:ro" morales/heap-oob-differential:local \
-		python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
+		python3 /repo/rl/harbor_security/preflight_and_fuzz.py \
 		fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32 --compact
 	IMAGE=morales/heap-oob-differential:local sh scripts/harbor_reward_demo.sh
 

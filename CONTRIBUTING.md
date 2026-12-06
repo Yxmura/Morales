@@ -53,7 +53,7 @@ Out of scope for this repository:
 ## Tests
 
 - Put tooling tests in `tests/`; put scaffold tests in
-  `cyber-specialist-rl/tests/`.
+  `rl/tests/`.
 - Each behaviour change needs a test that fails before it and passes after it.
 - Tests must not use the network, a GPU, a real target, or a shared credential.
 - Prefer `unittest`; the scaffold is stdlib-only and must stay that way.
@@ -63,7 +63,7 @@ Out of scope for this repository:
 Run a single module:
 
 ```bash
-cd cyber-specialist-rl
+cd rl
 python3 -m unittest tests.test_rewards -v
 ```
 
@@ -76,7 +76,7 @@ Before opening a PR:
 3. No secret, private artifact, or unpatched third-party detail is included.
 4. New behaviour is documented where a reader will look first.
 5. If you changed a test count, update the root README, `docs/PROPOSAL.md`, and
-   `cyber-specialist-rl/README.md` in the same commit.
+   `rl/README.md` in the same commit.
 
 Describe what changed, why, how you checked it, and what you did not verify.
 Small, reviewable commits are preferred.

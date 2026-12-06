@@ -18,12 +18,12 @@ def count_tests(directory: Path) -> int:
 class DocumentedCountTests(unittest.TestCase):
     def test_docs_match_the_suites(self) -> None:
         workspace = count_tests(ROOT / "tests")
-        scaffold = count_tests(ROOT / "cyber-specialist-rl" / "tests")
+        scaffold = count_tests(ROOT / "rl" / "tests")
         total = workspace + scaffold
 
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         proposal = (ROOT / "docs" / "PROPOSAL.md").read_text(encoding="utf-8")
-        scaffold_readme = (ROOT / "cyber-specialist-rl" / "README.md").read_text(
+        scaffold_readme = (ROOT / "rl" / "README.md").read_text(
             encoding="utf-8"
         )
 

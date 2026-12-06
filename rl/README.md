@@ -1,4 +1,4 @@
-# cyber-specialist-rl
+# RL scaffold
 
 **Public engineering for a safety-bounded, security-domain reinforcement-learning
 research project.** Student model: `DeepSeek-V4-Flash-0731` (MIT licence; the weights are not
@@ -324,7 +324,7 @@ python3 ../scripts/check_public_artifacts.py
 ## Repository layout
 
 ```text
-cyber-specialist-rl/
+rl/
   README.md
   LICENSE
   .gitignore
@@ -396,7 +396,7 @@ training run.
 
 ## Verification
 
-`.github/workflows/cyber-scaffold.yml` runs, on every push and pull request:
+`.github/workflows/rl-scaffold.yml` runs, on every push and pull request:
 compileall, the 82-test scaffold suite, the static launch guard, the launch
 script dry run, the Stage-3 plan, the evaluation planner, the workspace tests,
 and the public-artifact release guard. Every step is offline and CPU-only.

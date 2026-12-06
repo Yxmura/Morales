@@ -1,30 +1,30 @@
-name: Cyber specialist scaffold
+name: RL scaffold
 
 on:
   push:
     paths:
-      - ".github/workflows/cyber-scaffold.yml"
+      - ".github/workflows/rl-scaffold.yml"
       - ".gitignore"
       - "CONTRIBUTING.md"
       - "LICENSE"
       - "Makefile"
       - "README.md"
       - "SECURITY.md"
-      - "cyber-specialist-rl/**"
+      - "rl/**"
       - "docs/**"
       - "morales/**"
       - "scripts/**"
       - "tests/**"
   pull_request:
     paths:
-      - ".github/workflows/cyber-scaffold.yml"
+      - ".github/workflows/rl-scaffold.yml"
       - ".gitignore"
       - "CONTRIBUTING.md"
       - "LICENSE"
       - "Makefile"
       - "README.md"
       - "SECURITY.md"
-      - "cyber-specialist-rl/**"
+      - "rl/**"
       - "docs/**"
       - "morales/**"
       - "scripts/**"
@@ -51,19 +51,19 @@ jobs:
         run: python -m compileall -q morales
 
       - name: Compile the scaffold
-        working-directory: cyber-specialist-rl
+        working-directory: rl
         run: python -m compileall -q .
 
       - name: Unit tests (scaffold)
-        working-directory: cyber-specialist-rl
+        working-directory: rl
         run: python -m unittest discover -s tests -p 'test_*.py' -v
 
       - name: Static launch and placement guard
-        working-directory: cyber-specialist-rl
+        working-directory: rl
         run: python harbor_security/launch_guard.py --all
 
       - name: Shell syntax
-        working-directory: cyber-specialist-rl
+        working-directory: rl
         run: |
           bash -n configs/miles_dsv4_colocate.sh
           bash -n configs/nebius_bootstrap.sh
@@ -71,15 +71,15 @@ jobs:
           bash -n harbor_security/scrub_git_and_mount.sh
 
       - name: Launch script dry run
-        working-directory: cyber-specialist-rl
+        working-directory: rl
         run: DRY_RUN=1 bash configs/miles_dsv4_colocate.sh > /dev/null
 
       - name: Stage-3 cascade plan
-        working-directory: cyber-specialist-rl
+        working-directory: rl
         run: OUT_DIR="$RUNNER_TEMP/stage3" bash configs/stage3_cascade.sh
 
       - name: Evaluation planner
-        working-directory: cyber-specialist-rl
+        working-directory: rl
         run: |
           python eval/run_evals.py --list
           python eval/run_evals.py --cascade --output-dir "$RUNNER_TEMP/evals"

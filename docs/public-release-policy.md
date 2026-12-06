@@ -10,7 +10,7 @@ The repository publishes **public infrastructure** only:
 - Project documentation, reproducibility procedures, and audit notes.
 - The CPU-only, offline Harbor tasks (inventory and synthetic differential)
   and their static validator.
-- The `cyber-specialist-rl/` research scaffold: Miles launch configuration,
+- The `rl/` research scaffold: Miles launch configuration,
   TE BF16 indexer generator, sanitized Kubernetes skeleton, hook skeletons with
   neutral defaults, the local harness, anti-cheat and decontamination scripts,
   the static launch guard, and reproducible evaluation runners (dry-run tested;
@@ -57,8 +57,8 @@ Before publishing a change:
    python3 -m unittest discover -s tests -p 'test_*.py'
    python3 scripts/validate_harbor_tasks.py harbor/tasks
    python3 scripts/check_public_artifacts.py
-   (cd cyber-specialist-rl && python3 -m unittest discover -s tests -p 'test_*.py')
-   python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
+   (cd rl && python3 -m unittest discover -s tests -p 'test_*.py')
+   python3 rl/harbor_security/launch_guard.py --all
    ```
 
 5. Do not rely on `.gitignore` alone: files already tracked remain tracked.

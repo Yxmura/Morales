@@ -7,7 +7,7 @@ vulnerable and a fixed build. It is the public half of the project, runs
 offline, and is meant to be reused on your own fixtures; the trained model and
 its data stay private.
 
-[![Cyber specialist scaffold](https://github.com/Yxmura/Morales/actions/workflows/cyber-scaffold.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/cyber-scaffold.yml)
+[![RL scaffold](https://github.com/Yxmura/Morales/actions/workflows/rl-scaffold.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/rl-scaffold.yml)
 [![Harbor validation](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg)](#license)
 
@@ -30,7 +30,7 @@ on a single 8-GPU B300 node at 24K context.
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the twenty behavioral fixtures before and after the fix | Python, ~11 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
-| `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
+| `python3 rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
 ## 1. The idea, in one picture
 
@@ -100,7 +100,7 @@ the bundle stays yours.
 stronger teacher model, so the result proves the model API, container, and task
 verifier work together. It is not a benchmark estimate, and the
 `DeepSeek-V4-Flash-0731` student has not been run yet. The aggregate JSON is
-[`stage0_binary_audit_smoke.json`](cyber-specialist-rl/eval/results/stage0_binary_audit_smoke.json);
+[`stage0_binary_audit_smoke.json`](rl/eval/results/stage0_binary_audit_smoke.json);
 it contains no task content, reasoning, or traces.
 
 Four rules the design follows:
@@ -129,18 +129,18 @@ The longer form, if you want the pieces separately:
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 187 tests covering every contract below.
-python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
+python3 -m unittest discover -s rl/tests -p 'test_*.py'
 
 # Static contracts: Harbor layout, release boundary, 91 launch checks.
 python3 scripts/validate_harbor_tasks.py harbor/tasks
 python3 scripts/check_public_artifacts.py
-python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
+python3 rl/harbor_security/launch_guard.py --all
 
 # Resolve the exact Miles command without starting training.
-DRY_RUN=1 bash cyber-specialist-rl/configs/miles_dsv4_colocate.sh
+DRY_RUN=1 bash rl/configs/miles_dsv4_colocate.sh
 
 # Price the preemptible run and its step capacity.
-python3 cyber-specialist-rl/configs/preemptible_budget.py
+python3 rl/configs/preemptible_budget.py
 ```
 
 Python 3.10+ and the standard library. Docker is needed only for `make harbor`,
@@ -155,13 +155,13 @@ $ python3 -m unittest discover -s tests -p 'test_*.py'
 Ran 59 tests in 18.116s
 OK
 
-$ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
+$ python3 -m unittest discover -s rl/tests -p 'test_*.py'
 Ran 187 tests in 5.760s
 OK
 
-$ python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
-[PASS] cyber-specialist-rl/configs/miles_dsv4_colocate.sh (65 checks)
-[PASS] cyber-specialist-rl/configs/nebius_uk_south1_k8s.yaml (26 checks)
+$ python3 rl/harbor_security/launch_guard.py --all
+[PASS] rl/configs/miles_dsv4_colocate.sh (65 checks)
+[PASS] rl/configs/nebius_uk_south1_k8s.yaml (26 checks)
 ```
 
 </details>
@@ -197,7 +197,7 @@ flowchart LR
 
 There are two Python roots on purpose. `morales/` is the reusable offline
 harness: category registry, strict contracts, CVSS v4 base scores and
-calibration, isolation argv. `cyber-specialist-rl/` is the training scaffold: Miles launch configs,
+calibration, isolation argv. `rl/` is the training scaffold: Miles launch configs,
 rollout and reward hooks, and Harbor security. `harbor/` holds the shared
 CPU-only fixtures, `scripts/` the tooling, and the two `tests/` trees guard
 their respective roots. Neither root imports the other's private data.
@@ -270,7 +270,7 @@ Morales/
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
 ├── tests/                 59 tests, no network
-└── cyber-specialist-rl/
+└── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── my_cyber/          hooks, agent bridge, rollout, rewards, teacher
     ├── pi_harness/        tools, attack graph, cache, sanitizer
@@ -281,7 +281,7 @@ Morales/
 
 Docker checks stay independent of the training code: `make check` never needs
 the daemon. The component inventory is in
-[`cyber-specialist-rl/README.md`](cyber-specialist-rl/README.md).
+[`rl/README.md`](rl/README.md).
 
 ## 9. Pinned lineage
 
@@ -314,8 +314,8 @@ secrets, personal data, or unpatched third-party details publicly. See
 [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Documentation and root tooling are MIT ([LICENSE](LICENSE)); the
-`cyber-specialist-rl/` tooling is Apache-2.0
-([its LICENSE](cyber-specialist-rl/LICENSE)). Both are for authorized, isolated
+`rl/` tooling is Apache-2.0
+([its LICENSE](rl/LICENSE)). Both are for authorized, isolated
 research only.
 
 The student model is [DeepSeek-V4-Flash-0731](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731);

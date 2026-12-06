@@ -149,13 +149,13 @@ spec:
           type: RuntimeDefault
       containers:
         - name: rollout-worker
-          # Private image bakes the public scaffold at /workspace/cyber-specialist-rl.
+          # Private image bakes the public scaffold at /workspace/rl.
           image: "<PRIVATE_WORKER_IMAGE>:<TAG>"
           imagePullPolicy: IfNotPresent
           command: ["bash", "-lc"]
           args:
             - >-
-              cd /workspace/cyber-specialist-rl &&
+              cd /workspace/rl &&
               python3 configs/dsv4_te_bf16_indexer.py --pretty >/dev/null &&
               python3 eval/run_evals.py --list &&
               exec sleep infinity

@@ -110,7 +110,7 @@ harness, not another JSON case file.
 2. Add `app_fixed.py` with the reference patch.
 3. Write `tests/cases.json`: `cases` for independent calls, `sequence` for
    ordered state, `static` for regex rules.
-4. Copy `cyber-specialist-rl/harbor_security/oracle_matrix.py` into `tests/`.
+4. Copy `rl/harbor_security/oracle_matrix.py` into `tests/`.
    For a service fixture, write `tests/scenario.json` and `tests/reference/app.py`,
    and copy `http_diff_oracle.py` to `tests/oracle_http.py` instead. For an
    artifact fixture, ship `environment/evidence/`, `tests/expected.json`, and

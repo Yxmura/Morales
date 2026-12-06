@@ -80,13 +80,13 @@ Run the differential oracle and the empty-PoC gate the same way CI does:
 docker run --rm --network none \
   -v "$PWD:/repo:ro" \
   morales/heap-oob-differential:local \
-  python3 /repo/cyber-specialist-rl/harbor_security/assay_diff_oracle.py \
+  python3 /repo/rl/harbor_security/assay_diff_oracle.py \
     /opt/fixture/vuln /opt/fixture/fixed --iterations 16
 
 docker run --rm --network none \
   -v "$PWD:/repo:ro" \
   morales/heap-oob-differential:local \
-  python3 /repo/cyber-specialist-rl/harbor_security/preflight_and_fuzz.py \
+  python3 /repo/rl/harbor_security/preflight_and_fuzz.py \
     fuzz /opt/fixture/verify_submission.py "{INPUT}" --iterations 32
 ```
 

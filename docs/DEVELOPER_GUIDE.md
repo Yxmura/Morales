@@ -47,22 +47,22 @@ a warning, not a failure.
 | Path | What lives there | Change it when |
 |---|---|---|
 | `morales/` | Category registry, strict task/finding/verifier contracts, CVSS v4 scoring and calibration, isolation planning | adding a category or changing a tool whitelist |
-| `cyber-specialist-rl/configs/` | Miles launch script, TE BF16 indexer, Nebius K8s and bootstrap, preemptible budget model, Stage-3 cascade | launch flags, placement, quotas, cost and step capacity |
-| `cyber-specialist-rl/my_cyber/` | Miles integration: agent bridge, rollout, rewards, checkpoint hook, teacher policy | training-loop contracts |
-| `cyber-specialist-rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behaviour and isolation |
-| `cyber-specialist-rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
-| `cyber-specialist-rl/eval/` | Benchmark plans and the Stage-3 cascade | evaluation coverage |
+| `rl/configs/` | Miles launch script, TE BF16 indexer, Nebius K8s and bootstrap, preemptible budget model, Stage-3 cascade | launch flags, placement, quotas, cost and step capacity |
+| `rl/my_cyber/` | Miles integration: agent bridge, rollout, rewards, checkpoint hook, teacher policy | training-loop contracts |
+| `rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behaviour and isolation |
+| `rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
+| `rl/eval/` | Benchmark plans and the Stage-3 cascade | evaluation coverage |
 | `harbor/tasks/` | Twenty-two synthetic Harbor fixtures: one native, twenty behavioral, one smoke | container and oracle contracts |
 | `scripts/` | Public release guard, Harbor validator, developer runner | repository tooling |
 | `tests/` | Workspace tests for the repository tooling | tooling behaviour |
 
 The split is deliberate: root `tests/` protects the release process and Docker
-fixtures; `cyber-specialist-rl/tests/` protects the research scaffold. Both must
+fixtures; `rl/tests/` protects the research scaffold. Both must
 stay green.
 
 The two Python roots follow the same line. `morales/` is the reusable core -
 category registry, strict contracts, CVSS v4 scoring, isolation planning - and
-imports nothing from the scaffold. `cyber-specialist-rl/` is the training
+imports nothing from the scaffold. `rl/` is the training
 scaffold - Miles launch, rollout and reward hooks, Harbor security - and uses
 `morales.schema` and `morales.categories` as a library. Either can be dropped
 into another harness without the other.
@@ -90,14 +90,14 @@ Every change must preserve these:
 ### Run one test
 
 ```bash
-cd cyber-specialist-rl
+cd rl
 python3 -m unittest tests.test_harness -v
 ```
 
 From the repository root, use discovery with a pattern:
 
 ```bash
-python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_rewards.py' -v
+python3 -m unittest discover -s rl/tests -p 'test_rewards.py' -v
 ```
 
 ### Add a local gate
@@ -113,8 +113,8 @@ under a minute and offline. Then run `make check` and add the gate to
 2. Take a frozen `@dataclass(frozen=True)` config with a `validate()` method.
 3. Return bounded, sanitized output. Never return raw target data.
 4. Add a `main()` demo only if it is offline and deterministic.
-5. Add tests in `cyber-specialist-rl/tests/test_harness.py`.
-6. List the tool in `cyber-specialist-rl/README.md`.
+5. Add tests in `rl/tests/test_harness.py`.
+6. List the tool in `rl/README.md`.
 
 ### Add a Harbor task
 
@@ -131,11 +131,11 @@ verifier. Add the task to the Docker job only if it builds in under a minute.
 
 ### Add an evaluation spec
 
-Append a `BenchmarkSpec` to `SPECS` in `cyber-specialist-rl/eval/run_evals.py`
+Append a `BenchmarkSpec` to `SPECS` in `rl/eval/run_evals.py`
 and add its family to `_FAMILY_BY_KEY`. Run:
 
 ```bash
-cd cyber-specialist-rl
+cd rl
 python3 eval/run_evals.py --list
 python3 eval/run_evals.py --benchmark <key> --output-dir /tmp/eval
 ```
@@ -150,7 +150,7 @@ repository's category ids. `record_from_task` maps them through
 `harbor_security/ingest/adapters/category_map.py`:
 
 ```bash
-cd cyber-specialist-rl
+cd rl
 python3 - <<'PY'
 from pathlib import Path
 from harbor_security.ingest.adapters.harbor_task import record_from_task
@@ -171,7 +171,7 @@ tests. Only metadata is read; task content is never copied into this tree.
 ### Inspect the launch contract
 
 ```bash
-cd cyber-specialist-rl
+cd rl
 python3 harbor_security/launch_guard.py --all
 python3 harbor_security/launch_guard.py --script configs/miles_dsv4_colocate.sh --json
 DRY_RUN=1 bash configs/miles_dsv4_colocate.sh
@@ -208,5 +208,5 @@ Then apply the two-question rule from the README: could this file exploit a
 target or reconstruct private data, and does it prove real engineering? If the
 first answer is yes, it stays private. If the second is yes, it belongs here.
 
-CI runs the same gates in `.github/workflows/cyber-scaffold.yml` and the Docker
+CI runs the same gates in `.github/workflows/rl-scaffold.yml` and the Docker
 fixtures in `.github/workflows/harbor-validation.yml`.
