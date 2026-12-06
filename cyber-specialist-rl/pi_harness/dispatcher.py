@@ -19,6 +19,7 @@ __all__ = [
     "budget_prefix",
     "maybe_compact",
     "auth_invariant_rule",
+    "auth_rule_for",
     "repair_param_dict",
     "COMPACT_TOKENS",
     "COMPACT_STEP",
@@ -87,8 +88,13 @@ def maybe_compact(step: int, context_tokens: int, spec: Any) -> bool:
     return step >= limit or context_tokens >= COMPACT_TOKENS
 
 
+def auth_rule_for(category: str) -> str | None:
+    """Return the auth-invariant rule for a category name, if it applies."""
+    return _AUTH_RULE if category in _AUTH_CATEGORIES else None
+
+
 def auth_invariant_rule(spec: Any) -> str | None:
-    return _AUTH_RULE if spec.name in _AUTH_CATEGORIES else None
+    return auth_rule_for(spec.name)
 
 
 def _coerce_json_string(value: Any) -> Any:

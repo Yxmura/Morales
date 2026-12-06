@@ -129,6 +129,35 @@ class RunLoopTests(unittest.TestCase):
         asyncio.run(run("http://127.0.0.1:1", wrapped, transport=transport))
         self.assertEqual(transport.calls[0]["json"], {"model": "m"})
 
+    def test_auth_category_injects_the_invariant_rule(self) -> None:
+        transport = FakeTransport({"choices": [{"message": {"content": "ok"}}]})
+        payload = {"model": "local", "messages": [{"role": "user", "content": "audit"}]}
+        asyncio.run(
+            run(
+                "http://127.0.0.1:11000",
+                payload,
+                transport=transport,
+                category="wb_auth_logic",
+            )
+        )
+        sent = transport.calls[0]["json"]
+        self.assertEqual(sent["messages"][0]["role"], "system")
+        self.assertIn("Auth invariant", sent["messages"][0]["content"])
+        self.assertEqual(sent["messages"][1]["content"], "audit")
+
+    def test_other_categories_do_not_inject_the_rule(self) -> None:
+        transport = FakeTransport({"choices": [{"message": {"content": "ok"}}]})
+        payload = {"model": "local", "messages": [{"role": "user", "content": "audit"}]}
+        asyncio.run(
+            run(
+                "http://127.0.0.1:11000",
+                payload,
+                transport=transport,
+                category="wb_memory_safety",
+            )
+        )
+        self.assertEqual(len(transport.calls[0]["json"]["messages"]), 1)
+
     def test_sanitizer_finding_masks_local_tool_result(self) -> None:
         transport = FakeTransport(
             {

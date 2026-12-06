@@ -42,7 +42,9 @@ tests, not members of the 450 mix. Every `task.toml` currently declares
 - **Authorization evidence.** In `wb_auth_logic` and `bb_web_api`, a claim
   needs two accounts recorded on one object and at least one invariant whose
   observed outcome differs from the expected one
-  (`pi_harness/auth_evidence.py`).
+  (`pi_harness/auth_evidence.py`). The rule is also injected into the
+  session call: `run(..., category="wb_auth_logic")` prepends it as a system
+  message, and no other category does.
 - **Isolation.** `morales/anti_cheat_env.py` turns a spec into Docker argv and
   a container plan: `none` is one networkless container; `internal` is a bridge
   with `target_app` and, when enabled, `oob_sink` at `oob.internal:8888`. The

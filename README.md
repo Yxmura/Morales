@@ -23,7 +23,7 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 224 tests, 18 fixtures both ways, layout, release guard, docs links | Python, ~20 s |
+| `make check` | 229 tests, 18 fixtures both ways, layout, release guard, docs links | Python, ~21 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the eighteen behavioral fixtures before and after the fix | Python, ~7 s |
@@ -125,7 +125,7 @@ The longer form, if you want the pieces separately:
 # 50 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 174 tests covering every contract below.
+# 179 tests covering every contract below.
 python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
 
 # Static contracts: Harbor layout, release boundary, 91 launch checks.
@@ -153,7 +153,7 @@ Ran 50 tests in 6.188s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
-Ran 174 tests in 4.487s
+Ran 179 tests in 5.576s
 OK
 
 $ python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
@@ -182,7 +182,7 @@ flowchart LR
 
 | Piece | What it does | Where |
 |---|---|---|
-| Harness | tool whitelist and permutation per category, budget tag, compaction trigger, argument repair, scope blocks | `pi_harness/`, `my_cyber/harbor_agent.py` |
+| Harness | tool whitelist and permutation per category, budget tag, compaction trigger, argument repair, scope blocks, auth-invariant prompt rule | `pi_harness/`, `my_cyber/harbor_agent.py` |
 | Rollout | splices the sampled token IDs back into training, teacher log-probs stay `None` | `my_cyber/rollout.py` |
 | Reward | Brier term plus per-group centering; tuned coefficients and `tau` are private | `my_cyber/rewards.py` |
 | Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `my_cyber/teacher_policy.py` |
@@ -244,7 +244,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | nineteen security fixtures, 224 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | nineteen security fixtures, 229 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -271,7 +271,7 @@ Morales/
     ├── pi_harness/        tools, attack graph, cache, sanitizer
     ├── harbor_security/   scrub, decon, fuzz, oracle, launch guard
     ├── eval/              plans plus one aggregate receipt
-    └── tests/             174 tests
+    └── tests/             179 tests
 ```
 
 The split matters: `harbor/`, `scripts/`, and `tests/` are the CPU-only

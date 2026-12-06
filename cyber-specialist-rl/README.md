@@ -151,7 +151,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/answer_oracle.py` | Artifact oracle: compares `answer.json` fields to ground truth and refuses a fixture whose expected values cannot be found in the evidence | 4, 8 |
 | `../harbor/tasks/*/` | Seventeen pure-Python behavioral fixtures: access control, privilege escalation, injection, SSRF, sessions and CSRF, JWT, token arithmetic, policy evaluation, cloud configuration, dependency integrity, crypto, malware triage, alert triage, a two-account HTTP service, a path-confined file service, an atomic reservation service, and an artifact triage task; each must fail before the fix and pass after it | 4, 8 |
 | `eval/run_evals.py` | Planning runners for all quarantined suites plus the Stage-3 cascade; the public default is dry-run, no live adapter or task content is bundled, and execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
-| `tests/` | 174 offline unit tests covering every contract above | 8 |
+| `tests/` | 179 offline unit tests covering every contract above | 8 |
 
 Node groups, quotas, and spot pricing are Nebius Compute and billing
 resources, not Kubernetes custom resources. `configs/nebius_bootstrap.sh`

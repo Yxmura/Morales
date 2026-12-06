@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, MutableMapping
 
-from pi_harness.dispatcher import repair_param_dict as _repair_tool_args
+from pi_harness.dispatcher import auth_rule_for, repair_param_dict as _repair_tool_args
 from pi_harness.scope_guard import check_url as _check_url
 
 logger = logging.getLogger(__name__)
@@ -517,6 +517,7 @@ async def run(
     transport: Any | None = None,
     allow_hosts: Iterable[str] = (),
     timeout_s: float | None = None,
+    category: str | None = None,
     **_: Any,
 ) -> dict[str, Any]:
     """Call an OpenAI-compatible ``/v1/chat/completions`` session endpoint.
@@ -538,6 +539,8 @@ async def run(
         transport: Optional injected async transport.
         allow_hosts: Extra hosts explicitly allowed by the scope gate.
         timeout_s: Request timeout in seconds.
+        category: Optional registry category. Authorization categories get the
+            auth-invariant rule prepended as a system message.
 
     Returns:
         Dict with ``assistant_message`` (sanitized), ``observation`` (with
@@ -558,6 +561,14 @@ async def run(
     repaired = repair_param_dict(payload)
     if not isinstance(repaired, Mapping):
         raise ValueError("payload must repair to a mapping")
+
+    rule = auth_rule_for(category) if category else None
+    if rule:
+        data = dict(repaired)
+        messages = data.get("messages")
+        if isinstance(messages, list):
+            data["messages"] = [{"role": "system", "content": rule}, *messages]
+        repaired = data
 
     base = session_url.rstrip("/")
     url = base if _COMPLETIONS_PATH in base else base + _COMPLETIONS_PATH
