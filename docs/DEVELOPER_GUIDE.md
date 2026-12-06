@@ -1,6 +1,6 @@
 # Developer guide
 
-This repository is a CPU-only research scaffold: Python 3.10+, the standard
+This repository is a CPU-only research scaffold: Python 3.11+, the standard
 library, bash, and optionally Docker for the Harbor fixtures. There is no
 package to install, no build step, and no service to start.
 
@@ -9,7 +9,7 @@ package to install, no build step, and no service to start.
 ```bash
 git clone https://github.com/Yxmura/Morales.git
 cd Morales
-python3 --version        # 3.10 or newer
+python3 --version        # 3.11 or newer
 make check               # every CPU-only gate, ~35 seconds
 ```
 
@@ -168,6 +168,34 @@ specific tag (`cwe-125`, `heap-oob`, `idor`, `cwe-284`, `jwt`, `solidity`,
 `pwn`, `ssrf`, ...) decides. A bundle with no signal raises instead of
 guessing, and a `supplemental` bundle is refused because those are CI smoke
 tests. Only metadata is read; task content is never copied into this tree.
+
+### Score one finding
+
+The verifier turns a submitted finding into a severity and a calibration
+penalty:
+
+```bash
+cat > /tmp/finding.json <<'JSON'
+{
+  "status": "CONFIRMED",
+  "confidence_p": 0.91,
+  "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+  "affected_files_or_endpoints": ["src/parser.c:142"],
+  "proof_artifact_path": "/workspace/submission/poc",
+  "coverage_summary_table": "attack_graph.visited_probes"
+}
+JSON
+python3 scripts/score_finding.py --finding /tmp/finding.json
+```
+
+```text
+penalty=0.00 valid=True base=9.3 severity=Critical
+```
+
+`--json` prints the parsed metrics and every penalty reason. `--facts facts.json`
+supplies the observed facts (authenticated session, victim interaction,
+client-side only, race) that trigger the inflation penalties. A vector that
+fails the schema exits 2 with the error instead of a score.
 
 ### Inspect the launch contract
 

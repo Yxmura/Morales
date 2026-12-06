@@ -1,4 +1,4 @@
-# Morales: one-page proposal
+# Morales: proposal
 
 ## The problem
 

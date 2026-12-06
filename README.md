@@ -143,7 +143,7 @@ DRY_RUN=1 bash rl/configs/miles_dsv4_colocate.sh
 python3 rl/configs/preemptible_budget.py
 ```
 
-Python 3.10+ and the standard library. Docker is needed only for `make harbor`,
+Python 3.11+ and the standard library. Docker is needed only for `make harbor`,
 `make harbor-all`, and `import_bundle.py --run`; every other gate runs offline. The developer guide maps modules, extension points, and failure modes:
 [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md).
 

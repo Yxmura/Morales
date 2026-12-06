@@ -4,7 +4,7 @@
 `python3 scripts/dev.py check` runs every CPU-only gate that CI enforces:
 compile checks, both unit-test suites, Harbor layout validation, the release
 boundary, the launch guard, shell syntax, the Miles dry run, and the
-evaluation planner. It needs only Python 3.10+ and bash; Docker gates are
+evaluation planner. It needs only Python 3.11+ and bash; Docker gates are
 separate so the default run stays fast and offline.
 
 Usage:
@@ -155,8 +155,8 @@ def build_checks(python: str | None = None) -> list[Check]:
 def _doctor() -> int:
     """Print the local toolchain and whether the required pieces are present."""
     rows: list[tuple[str, str, bool, bool, str]] = []
-    python_ok = sys.version_info >= (3, 10)
-    rows.append(("python", sys.version.split()[0], python_ok, True, "3.10+"))
+    python_ok = sys.version_info >= (3, 11)
+    rows.append(("python", sys.version.split()[0], python_ok, True, "3.11+"))
     bash = shutil.which("bash")
     rows.append(("bash", bash or "missing", bool(bash), True, "shell gates"))
     docker = shutil.which("docker")
@@ -277,8 +277,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{check.name.ljust(width)}{requirement}")
         return 0
 
-    if sys.version_info < (3, 10):
-        print("Python 3.10 or newer is required", file=sys.stderr)
+    if sys.version_info < (3, 11):
+        print("Python 3.11 or newer is required", file=sys.stderr)
         return 2
 
     started = time.perf_counter()

@@ -386,7 +386,7 @@ rl/
 
 ## Requirements
 
-Python 3.10+ and the standard library by default. Optional, lazily imported:
+Python 3.11+ and the standard library by default. Optional, lazily imported:
 `httpx` (Harbor transport), `boto3` / `aioboto3` (checkpoint upload),
 `playwright` (DOM), `slither-analyzer` (Solidity CPG), plus host utilities
 `tmux`, `file`, `readelf`, `objdump`, `mdadm`, `forge`, `ghidra`,

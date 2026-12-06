@@ -7,7 +7,7 @@ developer experience within that scope. Start with the
 
 ## Setup
 
-No install step is required. You need Python 3.10+ and bash; Docker is optional
+No install step is required. You need Python 3.11+ and bash; Docker is optional
 and only used by the Harbor fixtures.
 
 ```bash
