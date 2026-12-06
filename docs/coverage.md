@@ -1,6 +1,6 @@
 # What the fixtures verify
 
-Thirteen behavioral fixtures, one native fixture, and an inventory smoke task,
+Fourteen behavioral fixtures, one native fixture, and an inventory smoke task,
 all offline. Offensive
 and defensive work use the same contract: `reward=1` only when every assertion
 passes, and every fixture must return `0` before the patch and `1` after it.
@@ -23,8 +23,9 @@ each task image.
 | `malware-triage` | defensive | static sample triage, signed-tool trap | case matrix | 7 |
 | `crypto-signature` | defensive | short key, timing-unsafe compare, CWE-347 | matrix + static rule | 4 |
 | `triage-alerts` | defensive | detection triage and false positives | case matrix | 7 |
+| `web-idor-http` | offensive | BOLA/IDOR on a running service, CWE-639 | HTTP service differential | 11 |
 
-## Three oracles
+## Four oracles
 
 **Differential.** Compile a vulnerable and a fixed build, run the same probes
 against both, and require that only the vulnerable one faults. Right for memory
@@ -36,6 +37,13 @@ the result to an expected value, a substring rule, or an expected exception.
 Fits authorization, escaping, policy evaluation, parsers, and anything else with
 a deterministic answer.
 
+**HTTP service differential.** Start the submitted app on loopback with a fresh
+data directory, and a reference app next to it. Replay scripted requests as two
+accounts and check status and body evidence on each. This is the only oracle
+that exercises a real socket, cookies, routing, and method handling; it still
+runs with no network beyond loopback. The app seeds records with a random
+canary, so a hardcoded response cannot satisfy a body check.
+
 **Stateful sequence.** The same assertions, but steps share one module instance,
 so sessions, roles, and balances carry between calls. This is what makes
 privilege escalation and multi-step logic testable rather than a single call.
@@ -46,7 +54,8 @@ reveals, such as a constant-time compare or a missing allowlist.
 ## What is covered
 
 - memory corruption in native code
-- broken object-level authorization, including multi-step escalation
+- broken object-level authorization, including multi-step escalation and a
+  live two-account HTTP service
 - injection and output encoding
 - SSRF, lookalike hosts, and literal-address blocking
 - session cookies, open redirects, and CSRF
@@ -68,7 +77,7 @@ reveals, such as a constant-time compare or a missing allowlist.
 | Malware analysis, forensics, IR | not covered: no artifact corpus |
 | Web3 / DeFi | not covered: no chain fixture |
 | Exploit chaining, ROP, heap grooming | not covered: native fixture stops at one fault |
-| Multi-service web apps | not covered: fixtures are single-process |
+| Multi-service web apps | not covered: one process, no sidecar or bridge |
 | Timing side channels | static proxy only; no measurement |
 | Social engineering, prompt injection | out of scope |
 
@@ -82,6 +91,8 @@ harness, not another JSON case file.
 3. Write `tests/cases.json`: `cases` for independent calls, `sequence` for
    ordered state, `static` for regex rules.
 4. Copy `cyber-specialist-rl/harbor_security/oracle_matrix.py` into `tests/`.
+   For a service fixture, write `tests/scenario.json` and `tests/reference/app.py`,
+   and copy `http_diff_oracle.py` to `tests/oracle_http.py` instead.
 5. Copy `solution/solve.sh`, `tests/test.sh`, `instruction.md`, and `task.toml`
    from an existing fixture.
 6. Run `make fixtures` and `make fixtures-docker`. Both must print `ok`; a

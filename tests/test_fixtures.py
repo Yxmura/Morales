@@ -40,6 +40,7 @@ class FixtureGateTests(unittest.TestCase):
                 "token-underflow",
                 "web-session",
                 "triage-alerts",
+                "web-idor-http",
             },
         )
         for row in report["fixtures"]:
@@ -53,6 +54,14 @@ class FixtureGateTests(unittest.TestCase):
         self.assertTrue(copies)
         for copy in copies:
             self.assertEqual(copy.read_bytes(), canonical, copy)
+
+        canonical_http = (
+            ROOT / "cyber-specialist-rl" / "harbor_security" / "http_diff_oracle.py"
+        ).read_bytes()
+        http_copies = sorted(TASKS.glob("*/tests/oracle_http.py"))
+        self.assertTrue(http_copies)
+        for copy in http_copies:
+            self.assertEqual(copy.read_bytes(), canonical_http, copy)
 
 
 if __name__ == "__main__":

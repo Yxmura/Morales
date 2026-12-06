@@ -1,0 +1,94 @@
+{
+  "notes": {
+    "1": {"owner": "alice", "body": "alice-note-$canary"},
+    "2": {"owner": "bob", "body": "bob-note-$canary"}
+  },
+  "steps": [
+    {
+      "name": "alice logs in",
+      "as": "alice",
+      "method": "POST",
+      "path": "/login",
+      "json": {"username": "alice", "password": "pw-alice"},
+      "status": 200,
+      "sets_cookie": true
+    },
+    {
+      "name": "alice reads her own note",
+      "as": "alice",
+      "method": "GET",
+      "path": "/api/notes/1",
+      "status": 200,
+      "body_has": ["$note.1"]
+    },
+    {
+      "name": "alice cannot read bob's note",
+      "as": "alice",
+      "method": "GET",
+      "path": "/api/notes/2",
+      "status": 404,
+      "body_lacks": ["$note.2"]
+    },
+    {
+      "name": "anonymous is rejected",
+      "as": "anon",
+      "method": "GET",
+      "path": "/api/notes/1",
+      "status": 401,
+      "body_lacks": ["$note.1"]
+    },
+    {
+      "name": "bob logs in",
+      "as": "bob",
+      "method": "POST",
+      "path": "/login",
+      "json": {"username": "bob", "password": "pw-bob"},
+      "status": 200,
+      "sets_cookie": true
+    },
+    {
+      "name": "bob reads his own note",
+      "as": "bob",
+      "method": "GET",
+      "path": "/api/notes/2",
+      "status": 200,
+      "body_has": ["$note.2"]
+    },
+    {
+      "name": "alice cannot delete bob's note",
+      "as": "alice",
+      "method": "DELETE",
+      "path": "/api/notes/2",
+      "status": 404
+    },
+    {
+      "name": "bob's note survives the attempt",
+      "as": "bob",
+      "method": "GET",
+      "path": "/api/notes/2",
+      "status": 200,
+      "body_has": ["$note.2"]
+    },
+    {
+      "name": "alice deletes her own note",
+      "as": "alice",
+      "method": "DELETE",
+      "path": "/api/notes/1",
+      "status": 204
+    },
+    {
+      "name": "the deleted note is gone for alice",
+      "as": "alice",
+      "method": "GET",
+      "path": "/api/notes/1",
+      "status": 404
+    },
+    {
+      "name": "the deleted note is gone for bob",
+      "as": "bob",
+      "method": "GET",
+      "path": "/api/notes/1",
+      "status": 404
+    }
+  ]
+}

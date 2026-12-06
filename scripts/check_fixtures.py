@@ -7,8 +7,10 @@ and requires ``reward=0``. It then applies ``solution/solve.sh`` to the same
 workspace, reruns the oracle, and requires ``reward=1``. A fixture that passes
 before the patch, or fails after it, is a broken gate.
 
-Also checks that each bundle's vendored ``oracle_matrix.py`` matches the
-canonical copy in ``cyber-specialist-rl/harbor_security``.
+Also checks that each bundle's vendored oracle matches the canonical copy in
+``cyber-specialist-rl/harbor_security``. Service fixtures (``tests/scenario.json``)
+run the same way on host: the vulnerable app must score 0 and the reference
+must score 1, with the reference also sanity-checked by the oracle itself.
 
 No Docker, no network, no GPU: these fixtures are pure Python.
 """
@@ -28,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT / "harbor" / "tasks"
 CANONICAL_ORACLE = ROOT / "cyber-specialist-rl" / "harbor_security" / "oracle_matrix.py"
+CANONICAL_HTTP_ORACLE = ROOT / "cyber-specialist-rl" / "harbor_security" / "http_diff_oracle.py"
 TIMEOUT_S = 30.0
 
 
@@ -90,7 +93,100 @@ def run_oracle(task: Path, workspace: Path) -> dict:
     return report
 
 
+def run_http_oracle(task: Path, workspace: Path) -> dict:
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(task / "tests" / "oracle_http.py"),
+            "--candidate",
+            str(workspace / "app.py"),
+            "--reference",
+            str(task / "tests" / "reference" / "app.py"),
+            "--scenario",
+            str(task / "tests" / "scenario.json"),
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    try:
+        report = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return {"reward": None, "error": result.stderr.strip() or result.stdout.strip()}
+    report["error"] = result.stderr.strip()
+    return report
+
+
+def check_http_task(task: Path, docker: bool = False) -> dict:
+    name = task.name
+    paths = {
+        "scenario": task / "tests" / "scenario.json",
+        "app": task / "environment" / "app.py",
+        "reference": task / "tests" / "reference" / "app.py",
+        "solve": task / "solution" / "solve.sh",
+        "oracle": task / "tests" / "oracle_http.py",
+    }
+    row: dict = {"task": name, "ok": False, "detail": ""}
+
+    for label, path in paths.items():
+        if not path.is_file():
+            row["detail"] = f"missing {label}: {path.relative_to(task)}"
+            return row
+
+    if digest(paths["oracle"]) != digest(CANONICAL_HTTP_ORACLE):
+        row["detail"] = "vendored oracle differs from harbor_security/http_diff_oracle.py"
+        return row
+
+    with tempfile.TemporaryDirectory() as tmp:
+        workspace = Path(tmp)
+        shutil.copy2(paths["app"], workspace / "app.py")
+        os.chmod(workspace / "app.py", 0o644)
+
+        if docker:
+            try:
+                _build_image(task)
+            except RuntimeError as exc:
+                row["detail"] = f"image build failed: {exc}"
+                return row
+            zero = _docker_reward(task, workspace, patched=False)
+            one = _docker_reward(task, workspace, patched=True)
+            if zero != "0" or one != "1":
+                row["detail"] = f"docker rewards {zero!r}/{one!r}, expected 0/1"
+                return row
+        else:
+            before = run_http_oracle(task, workspace)
+            if before.get("reward") != 0:
+                row["detail"] = f"unpatched reward={before.get('reward')} ({before.get('error', '')})"
+                row["before"] = before
+                return row
+
+            env = {**os.environ, "WORKSPACE": str(workspace)}
+            solved = subprocess.run(
+                ["sh", str(paths["solve"])], env=env, capture_output=True, text=True,
+                timeout=TIMEOUT_S, check=False,
+            )
+            if solved.returncode != 0:
+                row["detail"] = f"solution failed: {solved.stderr.strip()}"
+                return row
+
+            after = run_http_oracle(task, workspace)
+            if after.get("reward") != 1:
+                row["detail"] = f"patched reward={after.get('reward')}"
+                row["after"] = after
+                return row
+
+    spec = json.loads(paths["scenario"].read_text())
+    row["ok"] = True
+    row["cases"] = len(spec.get("steps", []))
+    return row
+
+
 def check_task(task: Path, docker: bool = False) -> dict:
+    if (task / "tests" / "scenario.json").is_file():
+        return check_http_task(task, docker)
+
     name = task.name
     cases = task / "tests" / "cases.json"
     app = task / "environment" / "app.py"
@@ -161,7 +257,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--docker", action="store_true", help="build and run task images")
     args = parser.parse_args(argv)
 
-    tasks = sorted({path.parent.parent for path in TASKS.glob("*/tests/cases.json")})
+    tasks = sorted(
+        {path.parent.parent for path in TASKS.glob("*/tests/cases.json")}
+        | {path.parent.parent for path in TASKS.glob("*/tests/scenario.json")}
+    )
     if not tasks:
         print("no case-matrix fixtures found", file=sys.stderr)
         return 1
