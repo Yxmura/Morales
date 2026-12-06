@@ -141,9 +141,9 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/wrap_harbor_bundle.py` | Writes a sanitized Harbor bundle skeleton: offline phases, VCS exclusion, epoch timestamps, and an internal-bridge note | 4, 6.3 |
 | `../harbor/tasks/heap-oob-differential/` | Synthetic C fixture with a one-byte heap OOB read, a guard-page patch verifier, and a submission gate exercised by the empty-PoC fuzzer in CI | 4, 8 kill gate |
 | `harbor_security/oracle_matrix.py` | Case-matrix oracle for behavioral bugs: declared calls, value/substring assertions, static rules, per-call time limit | 4, 8 |
-| `../harbor/tasks/{authz-idor,output-escaping,iam-deny,crypto-signature}/` | Pure-Python fixtures for access control, injection, policy evaluation, and crypto misuse; each must fail unpatched and pass patched | 4, 8 |
+| `../harbor/tasks/{authz-idor,authz-sequence,output-escaping,ssrf-egress,iam-deny,cloud-iac,supply-chain,crypto-signature,triage-alerts}/` | Pure-Python fixtures for access control, privilege escalation, injection, SSRF, policy evaluation, cloud configuration, dependency integrity, crypto hygiene, and alert triage; each must fail unpatched and pass patched | 4, 8 |
 | `eval/run_evals.py` | Planning runners for all quarantined suites plus the Stage-3 cascade; the public default is dry-run, no live adapter or task content is bundled, and execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
-| `tests/` | 128 offline unit tests covering every contract above | 8 |
+| `tests/` | 131 offline unit tests covering every contract above | 8 |
 
 Node groups, quotas, and spot pricing are Nebius Compute and billing
 resources, not Kubernetes custom resources. `configs/nebius_bootstrap.sh`

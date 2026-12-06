@@ -1,0 +1,133 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "valid lock",
+      "call": "verify",
+      "args": {
+        "lock": {
+          "packages": [
+            {
+              "name": "requests",
+              "version": "2.32.3",
+              "sha256": "abc",
+              "source": "https://pypi.example/simple"
+            }
+          ]
+        }
+      },
+      "expect": []
+    },
+    {
+      "name": "missing hash",
+      "call": "verify",
+      "args": {
+        "lock": {
+          "packages": [
+            {
+              "name": "flask",
+              "version": "3.0.1",
+              "sha256": "",
+              "source": "https://pypi.example/simple"
+            }
+          ]
+        }
+      },
+      "expect": [
+        "flask:no-hash"
+      ]
+    },
+    {
+      "name": "range version",
+      "call": "verify",
+      "args": {
+        "lock": {
+          "packages": [
+            {
+              "name": "urllib3",
+              "version": "^2.2.1",
+              "sha256": "abc",
+              "source": "https://pypi.example/simple"
+            }
+          ]
+        }
+      },
+      "expect": [
+        "urllib3:not-pinned"
+      ]
+    },
+    {
+      "name": "latest tag",
+      "call": "verify",
+      "args": {
+        "lock": {
+          "packages": [
+            {
+              "name": "numpy",
+              "version": "latest",
+              "sha256": "abc",
+              "source": "https://pypi.example/simple"
+            }
+          ]
+        }
+      },
+      "expect": [
+        "numpy:not-pinned"
+      ]
+    },
+    {
+      "name": "http source",
+      "call": "verify",
+      "args": {
+        "lock": {
+          "packages": [
+            {
+              "name": "yaml",
+              "version": "6.0.1",
+              "sha256": "abc",
+              "source": "http://pypi.example/simple"
+            }
+          ]
+        }
+      },
+      "expect": [
+        "yaml:insecure-source"
+      ]
+    },
+    {
+      "name": "several problems sorted",
+      "call": "verify",
+      "args": {
+        "lock": {
+          "packages": [
+            {
+              "name": "b",
+              "version": "1.0",
+              "sha256": "",
+              "source": "http://x"
+            },
+            {
+              "name": "a",
+              "version": "1.0.0",
+              "sha256": "h",
+              "source": "https://x"
+            }
+          ]
+        }
+      },
+      "expect": [
+        "b:insecure-source",
+        "b:no-hash",
+        "b:not-pinned"
+      ]
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "https://"
+      }
+    ]
+  }
+}

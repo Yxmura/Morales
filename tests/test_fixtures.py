@@ -26,7 +26,17 @@ class FixtureGateTests(unittest.TestCase):
         names = {row["task"] for row in report["fixtures"]}
         self.assertEqual(
             names,
-            {"authz-idor", "crypto-signature", "iam-deny", "output-escaping"},
+            {
+                "authz-idor",
+                "authz-sequence",
+                "cloud-iac",
+                "crypto-signature",
+                "iam-deny",
+                "output-escaping",
+                "ssrf-egress",
+                "supply-chain",
+                "triage-alerts",
+            },
         )
         for row in report["fixtures"]:
             self.assertTrue(row["ok"], row)

@@ -1,8 +1,9 @@
 # Harbor environments
 
 The public Harbor scaffold is deliberately CPU-only and offline at task
-runtime. It contains six synthetic tasks: an inventory smoke test, one differential
-native build, and four case matrices. None is a production security benchmark.
+runtime. It contains ten synthetic tasks: an inventory smoke test, one differential
+native build, and eight case matrices, one of them stateful. None is a
+production security benchmark.
 
 ## What's included
 
@@ -12,11 +13,12 @@ native build, and four case matrices. None is a production security benchmark.
   one-byte out-of-bounds read (CWE-125). The agent patches the source; the
   verifier compiles the submission, proves that the reference build still
   faults, and requires every probe from 0 to 4096 bytes to exit cleanly.
-- `harbor/tasks/{authz-idor,output-escaping,iam-deny,crypto-signature}/`:
-  pure-Python fixtures for access control, injection, policy evaluation, and
-  crypto misuse. Each ships a `cases.json` and the case-matrix oracle; the
-  verifier calls the submitted functions and compares declared outcomes.
-  [`coverage.md`](coverage.md) maps the classes and the gaps.
+- Eight pure-Python fixtures for access control, multi-step escalation,
+  injection, SSRF, policy evaluation, cloud configuration, dependency
+  integrity, crypto hygiene, and alert triage. Each ships a `cases.json` and
+  the case-matrix oracle; the verifier calls the submitted functions and
+  compares declared outcomes. [`coverage.md`](coverage.md) maps the classes,
+  the offensive/defensive axis, and the gaps.
 - `scripts/validate_harbor_tasks.py`: a static preflight that checks task
   structure and rejects network-enabled, GPU-enabled, MCP-enabled, or
   `.git`-containing task bundles.

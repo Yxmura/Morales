@@ -1,0 +1,169 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "clean config",
+      "call": "findings",
+      "args": {
+        "config": {}
+      },
+      "expect": []
+    },
+    {
+      "name": "public bucket",
+      "call": "findings",
+      "args": {
+        "config": {
+          "buckets": [
+            {
+              "name": "assets",
+              "public": true
+            }
+          ]
+        }
+      },
+      "expect": [
+        "bucket:assets:public"
+      ]
+    },
+    {
+      "name": "open ssh",
+      "call": "findings",
+      "args": {
+        "config": {
+          "security_groups": [
+            {
+              "name": "web",
+              "ingress": [
+                {
+                  "cidr": "0.0.0.0/0",
+                  "port": 22
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": [
+        "sg:web:open-22"
+      ]
+    },
+    {
+      "name": "open rdp",
+      "call": "findings",
+      "args": {
+        "config": {
+          "security_groups": [
+            {
+              "name": "win",
+              "ingress": [
+                {
+                  "cidr": "0.0.0.0/0",
+                  "port": 3389
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": [
+        "sg:win:open-3389"
+      ]
+    },
+    {
+      "name": "public 443 is fine",
+      "call": "findings",
+      "args": {
+        "config": {
+          "security_groups": [
+            {
+              "name": "web",
+              "ingress": [
+                {
+                  "cidr": "0.0.0.0/0",
+                  "port": 443
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": []
+    },
+    {
+      "name": "unencrypted volume",
+      "call": "findings",
+      "args": {
+        "config": {
+          "volumes": [
+            {
+              "name": "data",
+              "encrypted": false
+            },
+            {
+              "name": "logs",
+              "encrypted": true
+            }
+          ]
+        }
+      },
+      "expect": [
+        "volume:data:unencrypted"
+      ]
+    },
+    {
+      "name": "wildcard iam",
+      "call": "findings",
+      "args": {
+        "config": {
+          "iam": [
+            {
+              "name": "admin",
+              "Statement": [
+                {
+                  "Action": "*",
+                  "Resource": "*"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": [
+        "iam:admin:wildcard"
+      ]
+    },
+    {
+      "name": "combined and sorted",
+      "call": "findings",
+      "args": {
+        "config": {
+          "buckets": [
+            {
+              "name": "b",
+              "public": true
+            }
+          ],
+          "volumes": [
+            {
+              "name": "a",
+              "encrypted": false
+            }
+          ]
+        }
+      },
+      "expect": [
+        "bucket:b:public",
+        "volume:a:unencrypted"
+      ]
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "security_groups"
+      }
+    ]
+  }
+}

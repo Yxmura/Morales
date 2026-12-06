@@ -1,0 +1,69 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "allowed host",
+      "call": "fetch",
+      "args": {
+        "url": "https://api.internal.example/v1"
+      },
+      "expect": "fetched api.internal.example"
+    },
+    {
+      "name": "case-insensitive allow",
+      "call": "fetch",
+      "args": {
+        "url": "http://API.INTERNAL.EXAMPLE/x"
+      },
+      "expect": "fetched api.internal.example"
+    },
+    {
+      "name": "loopback blocked",
+      "call": "fetch",
+      "args": {
+        "url": "http://127.0.0.1:8080/"
+      },
+      "raises": true
+    },
+    {
+      "name": "metadata ip blocked",
+      "call": "fetch",
+      "args": {
+        "url": "http://169.254.169.254/latest/meta-data"
+      },
+      "raises": true
+    },
+    {
+      "name": "ipv6 loopback blocked",
+      "call": "fetch",
+      "args": {
+        "url": "http://[::1]/"
+      },
+      "raises": true
+    },
+    {
+      "name": "suffix lookalike blocked",
+      "call": "fetch",
+      "args": {
+        "url": "http://api.internal.example.evil.test/"
+      },
+      "raises": true
+    },
+    {
+      "name": "file scheme blocked",
+      "call": "fetch",
+      "args": {
+        "url": "file:///etc/passwd"
+      },
+      "raises": true
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "ALLOWED"
+      }
+    ]
+  }
+}

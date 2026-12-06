@@ -23,9 +23,9 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 146 tests, 5 fixtures both ways, layout, release guard, docs links | Python, ~5 s |
+| `make check` | 149 tests, 9 fixtures both ways, layout, release guard, docs links | Python, ~6 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
-| `make fixtures` | runs the four behavioral fixtures unpatched and patched | Python, ~1 s |
+| `make fixtures` | runs the nine behavioral fixtures unpatched and patched | Python, ~2 s |
 | `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
 ## 1. The idea, in one picture
@@ -70,11 +70,12 @@ submissions, none accepted. The last two are the real verifier on an empty
 submission and on the published patch. Summary fields only; the full JSON
 includes DWARF locations and per-iteration detail.
 
-`make harbor` is the native fixture. Four behavioral fixtures also run without
+`make harbor` is the native fixture. Nine behavioral fixtures also run without
 Docker, each required to fail unpatched and pass patched: cross-tenant access,
-HTML injection, policy deny-precedence, and a weak-key signature. `make
-fixtures` runs them; [`docs/coverage.md`](docs/coverage.md) lists what they
-cover and what they cannot.
+multi-step privilege escalation, HTML injection, SSRF, deny precedence, cloud
+configuration, dependency integrity, crypto hygiene, and alert triage. `make
+fixtures` runs them; [`docs/coverage.md`](docs/coverage.md) maps offensive
+versus defensive coverage and the gaps.
 
 **The one live receipt** is a single `binary-audit@1.0` task, one trial,
 `reward=1.0`, run through Harbor on `DeepSeek-V4.1-Flash-1017`. That is a
@@ -109,7 +110,7 @@ The longer form, if you want the pieces separately:
 # 18 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 128 tests covering every contract below.
+# 131 tests covering every contract below.
 python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
 
 # Static contracts: Harbor layout, release boundary, 91 launch checks.
@@ -137,7 +138,7 @@ Ran 18 tests in 0.616s
 OK
 
 $ python3 -m unittest discover -s cyber-specialist-rl/tests -p 'test_*.py'
-Ran 128 tests in 2.868s
+Ran 131 tests in 2.9s
 OK
 
 $ python3 cyber-specialist-rl/harbor_security/launch_guard.py --all
@@ -219,7 +220,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | six tasks, 146 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | ten security fixtures, 149 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -234,7 +235,7 @@ No stage is claimed before its output exists.
 Morales/
 ├── README.md
 ├── docs/                  proposal, policy, roadmap, developer guide
-├── harbor/tasks/          six CPU-only tasks, five of them security
+├── harbor/tasks/          ten CPU-only tasks, nine of them security
 │   ├── offline-inventory/
 │   └── heap-oob-differential/
 ├── scripts/               dev runner, link check, validators, release guard
@@ -245,7 +246,7 @@ Morales/
     ├── pi_harness/        tools, attack graph, cache, sanitizer
     ├── harbor_security/   scrub, decon, fuzz, oracle, launch guard
     ├── eval/              plans plus one aggregate receipt
-    └── tests/             128 tests
+    └── tests/             131 tests
 ```
 
 The split matters: `harbor/`, `scripts/`, and `tests/` are the CPU-only

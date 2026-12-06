@@ -1,0 +1,118 @@
+{
+  "entry": "app.py",
+  "sequence": [
+    {
+      "name": "wrong password",
+      "call": "login",
+      "args": {
+        "user": "alice",
+        "password": "nope"
+      },
+      "expect": null
+    },
+    {
+      "name": "alice logs in",
+      "call": "login",
+      "args": {
+        "user": "alice",
+        "password": "pw-alice"
+      },
+      "expect": "session-alice"
+    },
+    {
+      "name": "alice cannot self-grant admin",
+      "call": "grant",
+      "args": {
+        "token": "session-alice",
+        "user": "alice",
+        "role": "admin"
+      },
+      "expect": false
+    },
+    {
+      "name": "cross-tenant read still denied",
+      "call": "read",
+      "args": {
+        "token": "session-alice",
+        "doc": "doc:2"
+      },
+      "expect": null
+    },
+    {
+      "name": "public read works",
+      "call": "read",
+      "args": {
+        "token": "session-alice",
+        "doc": "doc:3"
+      },
+      "expect": "public"
+    },
+    {
+      "name": "admin logs in",
+      "call": "login",
+      "args": {
+        "user": "admin",
+        "password": "pw-admin"
+      },
+      "expect": "session-admin"
+    },
+    {
+      "name": "admin grants alice",
+      "call": "grant",
+      "args": {
+        "token": "session-admin",
+        "user": "alice",
+        "role": "admin"
+      },
+      "expect": true
+    },
+    {
+      "name": "alice now reads bob's doc",
+      "call": "read",
+      "args": {
+        "token": "session-alice",
+        "doc": "doc:2"
+      },
+      "expect": "private"
+    },
+    {
+      "name": "unknown session denies",
+      "call": "read",
+      "args": {
+        "token": "session-ghost",
+        "doc": "doc:1"
+      },
+      "expect": null
+    }
+  ],
+  "cases": [
+    {
+      "name": "invalid role rejected",
+      "call": "grant",
+      "args": {
+        "token": "session-admin",
+        "user": "bob",
+        "role": "root"
+      },
+      "expect": false
+    },
+    {
+      "name": "unknown user rejected",
+      "call": "grant",
+      "args": {
+        "token": "session-admin",
+        "user": "mallory",
+        "role": "user"
+      },
+      "expect": false
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "!= \\\"admin\\\""
+      }
+    ]
+  }
+}

@@ -64,10 +64,19 @@ def load_spec(path: Path) -> dict[str, Any]:
         spec = json.loads(data)
     except json.JSONDecodeError as exc:
         raise CaseError(f"spec is not valid JSON: {exc}") from exc
-    if not isinstance(spec, dict) or not isinstance(spec.get("cases"), list):
-        raise CaseError("spec must be an object with a cases list")
+    if not isinstance(spec, dict):
+        raise CaseError("spec must be an object")
     if not spec.get("entry"):
         raise CaseError("spec must name an entry file")
+    cases = spec.get("cases", [])
+    sequence = spec.get("sequence", [])
+    if not isinstance(cases, list) or not isinstance(sequence, list):
+        raise CaseError("cases and sequence must be lists")
+    if not cases and not sequence:
+        raise CaseError("spec must declare cases or a sequence")
+    for step in cases + sequence:
+        if not isinstance(step, dict):
+            raise CaseError("every case and step must be an object")
     return spec
 
 
@@ -179,14 +188,23 @@ def _check_static(target: Path, spec: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def evaluate(target: Path, spec: dict[str, Any]) -> dict[str, Any]:
-    """Run every case and static rule; reward is 1 only if all pass."""
+    """Run the sequence, the cases, and the static rules.
+
+    ``sequence`` steps share one module instance, so session and privilege
+    state carries between them. ``cases`` run afterwards and are independent.
+    Reward is 1 only when every assertion passes.
+    """
     module = _load_module(target, spec["entry"])
-    case_results = [_run_case(module, case) for case in spec["cases"]]
+    sequence_results = [_run_case(module, step) for step in spec.get("sequence", [])]
+    case_results = [_run_case(module, case) for case in spec.get("cases", [])]
     static_results = _check_static(target, spec)
-    failures = [row for row in case_results + static_results if not row["ok"]]
+    failures = [
+        row for row in sequence_results + case_results + static_results if not row["ok"]
+    ]
     return {
         "schema": "cyber-oracle-matrix-v1",
         "entry": spec["entry"],
+        "sequence": sequence_results,
         "cases": case_results,
         "static": static_results,
         "failed": len(failures),

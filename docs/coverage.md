@@ -1,67 +1,82 @@
 # What the fixtures verify
 
-The repository ships two oracle types and five small fixtures. Both oracles
-return `reward=1` only when every assertion passes; a fixture is only useful if
-it returns `0` before the patch and `1` after it, and
-`scripts/check_fixtures.py` enforces exactly that.
+Nine security fixtures plus one inventory smoke task, all offline. Offensive
+and defensive work use the same contract: `reward=1` only when every assertion
+passes, and every fixture must return `0` before the patch and `1` after it.
+`scripts/check_fixtures.py` enforces both directions on host Python and inside
+each task image.
 
-| Fixture | Class | Oracle | Cases |
-|---|---|---|---|
-| `heap-oob-differential` | memory safety, CWE-125 | differential native builds | 16 probes |
-| `authz-idor` | broken access control, CWE-639 | case matrix | 8 |
-| `output-escaping` | injection, CWE-79 | case matrix | 5 |
-| `iam-deny` | authorization logic, CWE-863 | case matrix | 5 |
-| `crypto-signature` | crypto misuse, CWE-347 | case matrix + static rule | 4 |
+| Fixture | Axis | Class | Oracle | Checks |
+|---|---|---|---|---|
+| `heap-oob-differential` | both | memory safety, CWE-125 | differential native builds | 16 probes |
+| `authz-idor` | offensive | cross-tenant read, CWE-639 | case matrix | 8 |
+| `authz-sequence` | offensive | privilege escalation, CWE-269 | stateful sequence | 11 |
+| `output-escaping` | offensive | HTML/attribute injection, CWE-79 | case matrix | 5 |
+| `ssrf-egress` | offensive | SSRF and egress policy, CWE-918 | case matrix | 7 |
+| `iam-deny` | defensive | deny precedence, CWE-863 | case matrix | 5 |
+| `cloud-iac` | defensive | public bucket, open admin port, unencrypted volume, wildcard IAM | case matrix | 8 |
+| `supply-chain` | defensive | unpinned, unhashed, plaintext registry | case matrix | 6 |
+| `crypto-signature` | defensive | short key, timing-unsafe compare, CWE-347 | matrix + static rule | 4 |
+| `triage-alerts` | defensive | detection triage and false positives | case matrix | 7 |
 
-## The two oracles
+## Three oracles
 
 **Differential.** Compile a vulnerable and a fixed build, run the same probes
-against both, and require that only the vulnerable one faults. It is the right
-check for memory corruption and any bug where two binaries visibly diverge. It
-needs two builds, so it does not apply to source-only logic.
+against both, and require that only the vulnerable one faults. Right for memory
+corruption and any bug where two binaries diverge. Needs two builds, so it does
+not apply to source-only logic.
 
 **Case matrix.** Call the submitted function with declared arguments and compare
-the result to an expected value, a substring rule, or an expected exception. It
-fits authorization, escaping, policy evaluation, parsers, and anything else with
-a deterministic answer. A small static rule set (required or forbidden regex)
-covers properties that no single call reveals, such as a constant-time compare.
+the result to an expected value, a substring rule, or an expected exception.
+Fits authorization, escaping, policy evaluation, parsers, and anything else with
+a deterministic answer.
+
+**Stateful sequence.** The same assertions, but steps share one module instance,
+so sessions, roles, and balances carry between calls. This is what makes
+privilege escalation and multi-step logic testable rather than a single call.
+
+Static rules (required or forbidden regex) cover properties no single call
+reveals, such as a constant-time compare or a missing allowlist.
 
 ## What is covered
 
-- cross-tenant reads and writes
-- missing or inverted authorization checks
-- HTML/attribute injection through an output sink
-- deny-precedence bugs in policy evaluation
-- weak keys and timing-unsafe digest comparison
-- a one-byte out-of-bounds read in C
+- memory corruption in native code
+- broken object-level authorization, including multi-step escalation
+- injection and output encoding
+- SSRF, lookalike hosts, and literal-address blocking
+- policy-evaluation errors
+- cloud/IaC misconfiguration
+- dependency integrity
+- crypto key and comparison hygiene
+- alert triage against false positives
 
 ## What is not covered, and why
 
 | Class | Status |
 |---|---|
 | Race conditions and TOCTOU | not covered: the oracle assumes determinism |
-| Supply chain and build integrity | not covered: no artifact graph yet |
-| Infrastructure and cloud misconfiguration | not covered: no provider model |
-| Multi-service state machines | not covered: fixtures are single-process |
-| Timing side channels | only a static proxy; no measurement |
+| Kernel, firmware, hypervisor | not covered: no privileged fixture |
+| Malware analysis, forensics, IR | not covered: no artifact corpus |
+| Web3 / DeFi | not covered: no chain fixture |
+| Exploit chaining, ROP, heap grooming | not covered: native fixture stops at one fault |
+| Multi-service web apps | not covered: fixtures are single-process |
+| Timing side channels | static proxy only; no measurement |
 | Social engineering, prompt injection | out of scope |
 
-The matrix oracle is not limited to the fixtures above. Any deterministic
-function with a written expected value can be added, so the honest ceiling is
-the oracle type, not the code.
+These are omissions by design, not hidden gaps. Each entry would need its own
+harness, not another JSON case file.
 
 ## Adding a fixture
 
 1. Create `harbor/tasks/<name>/environment/app.py` with one planted bug.
 2. Add `app_fixed.py` with the reference patch.
-3. Write `tests/cases.json` with the expected values and any static rules.
-4. Copy `cyber-specialist-rl/harbor_security/oracle_matrix.py` into
-   `tests/` so the bundle is self-contained.
-5. Add `solution/solve.sh`, `tests/test.sh`, `instruction.md`, and `task.toml`
-   by copying an existing fixture.
-6. Run `make fixtures` (host Python) and `make fixtures-docker` (the real
-   images). Both must print `ok`; a fixture that passes before the patch, or
-   fails after it, is rejected as broken.
+3. Write `tests/cases.json`: `cases` for independent calls, `sequence` for
+   ordered state, `static` for regex rules.
+4. Copy `cyber-specialist-rl/harbor_security/oracle_matrix.py` into `tests/`.
+5. Copy `solution/solve.sh`, `tests/test.sh`, `instruction.md`, and `task.toml`
+   from an existing fixture.
+6. Run `make fixtures` and `make fixtures-docker`. Both must print `ok`; a
+   fixture that passes before the patch is rejected as broken.
 
-Fixtures are synthetic. They carry no real CVE, no target, and no exploit
-payload, and they are not part of the held-out evaluation set.
+Fixtures are synthetic. They carry no real CVE, no target, no exploit payload,
+and they are not part of the held-out evaluation set.

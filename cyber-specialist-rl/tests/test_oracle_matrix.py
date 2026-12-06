@@ -96,6 +96,51 @@ class StaticRuleTests(unittest.TestCase):
         self.assertEqual(report["reward"], 0)
 
 
+class SequenceTests(unittest.TestCase):
+    def test_state_carries_between_steps(self) -> None:
+        target = workspace(
+            "S = {}\n\n\ndef put(key, value):\n    S[key] = value\n    return True\n\n\n"
+            "def get(key):\n    return S.get(key)\n"
+        )
+        report = evaluate(
+            target,
+            {
+                "entry": "app.py",
+                "sequence": [
+                    {"call": "put", "args": {"key": "a", "value": "1"}, "expect": True},
+                    {"call": "get", "args": {"key": "a"}, "expect": "1"},
+                    {"call": "get", "args": {"key": "b"}, "expect": None},
+                ],
+            },
+        )
+        self.assertEqual(report["reward"], 1)
+        self.assertEqual(len(report["sequence"]), 3)
+
+    def test_a_failed_step_fails_the_task(self) -> None:
+        target = workspace("S = {}\n\ndef get(key):\n    return S.get(key)\n")
+        report = evaluate(
+            target,
+            {"entry": "app.py", "sequence": [
+                {"call": "get", "args": {"key": "a"}, "expect": "x"}]},
+        )
+        self.assertEqual(report["reward"], 0)
+        self.assertEqual(report["failed"], 1)
+
+    def test_sequence_and_cases_run_together(self) -> None:
+        target = workspace("S = {}\n\ndef put(k):\n    S[k] = k\n    return True\n")
+        report = evaluate(
+            target,
+            {
+                "entry": "app.py",
+                "sequence": [{"call": "put", "args": {"k": "a"}, "expect": True}],
+                "cases": [{"call": "put", "args": {"k": "b"}, "expect": True}],
+            },
+        )
+        self.assertEqual(report["reward"], 1)
+        self.assertEqual(len(report["sequence"]), 1)
+        self.assertEqual(len(report["cases"]), 1)
+
+
 class SpecTests(unittest.TestCase):
     def test_spec_needs_cases(self) -> None:
         path = Path(tempfile.mkdtemp()) / "cases.json"

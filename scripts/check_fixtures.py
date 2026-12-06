@@ -122,8 +122,9 @@ def check_task(task: Path, docker: bool = False) -> dict:
             if zero != "0" or one != "1":
                 row["detail"] = f"docker rewards {zero!r}/{one!r}, expected 0/1"
                 return row
+            spec = json.loads(cases.read_text())
             row["ok"] = True
-            row["cases"] = len(json.loads(cases.read_text())["cases"])
+            row["cases"] = len(spec.get("cases", [])) + len(spec.get("sequence", []))
             return row
 
         before = run_oracle(task, workspace)
@@ -147,8 +148,9 @@ def check_task(task: Path, docker: bool = False) -> dict:
             row["after"] = after
             return row
 
+    spec = json.loads(cases.read_text())
     row["ok"] = True
-    row["cases"] = len(json.loads(cases.read_text())["cases"])
+    row["cases"] = len(spec.get("cases", [])) + len(spec.get("sequence", []))
     return row
 
 

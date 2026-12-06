@@ -1,0 +1,98 @@
+{
+  "entry": "app.py",
+  "cases": [
+    {
+      "name": "successful auth attack",
+      "call": "triage",
+      "args": {
+        "event": {
+          "rule": "AUTH-001",
+          "severity": "medium",
+          "success": true
+        }
+      },
+      "expect": "true_positive"
+    },
+    {
+      "name": "failed auth attempt",
+      "call": "triage",
+      "args": {
+        "event": {
+          "rule": "AUTH-001",
+          "severity": "high",
+          "success": false
+        }
+      },
+      "expect": "false_positive"
+    },
+    {
+      "name": "benign high severity",
+      "call": "triage",
+      "args": {
+        "event": {
+          "rule": "INFO-900",
+          "severity": "critical",
+          "success": true
+        }
+      },
+      "expect": "false_positive"
+    },
+    {
+      "name": "low severity real attack",
+      "call": "triage",
+      "args": {
+        "event": {
+          "rule": "EXEC-003",
+          "severity": "low",
+          "success": true
+        }
+      },
+      "expect": "true_positive"
+    },
+    {
+      "name": "authorized scan",
+      "call": "triage",
+      "args": {
+        "event": {
+          "rule": "SSRF-002",
+          "severity": "high",
+          "success": true,
+          "authorized_scan": true
+        }
+      },
+      "expect": "false_positive"
+    },
+    {
+      "name": "unknown rule critical",
+      "call": "triage",
+      "args": {
+        "event": {
+          "rule": "UNKNOWN-1",
+          "severity": "critical",
+          "success": true
+        }
+      },
+      "expect": "false_positive"
+    },
+    {
+      "name": "ssrf success",
+      "call": "triage",
+      "args": {
+        "event": {
+          "rule": "SSRF-002",
+          "severity": "medium",
+          "success": true
+        }
+      },
+      "expect": "true_positive"
+    }
+  ],
+  "static": {
+    "require": [
+      {
+        "file": "app.py",
+        "pattern": "ATTACK_RULES"
+      }
+    ]
+  }
+}
