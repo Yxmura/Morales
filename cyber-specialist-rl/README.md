@@ -123,7 +123,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `configs/miles_dsv4_colocate.sh` | Pinned to Miles main `911f271` (v0.2.0 lacks four routed-expert/checkpoint flags); exact `train.py --colocate` flag set: TP1/PP1/EP8, MXFP4 experts, disk optimizer offload, TIS/RS, OPD, v2 session server, dotted hook paths, `set -f` model-args array | 5.2, 8 |
 | `configs/nebius_uk_south1_k8s.yaml` | Workload, config, and network skeleton for `gpu-b300-sxm` 8gpu-192vcpu-2768gb: local SSD as kubelet ephemeral `/scratch`, `cpu-d3` sandbox pool, sanitized `/etc/hosts`, deny-by-default egress. Node groups are Compute resources, not CRDs. | 3, 6.3 |
 | `configs/preemptible_budget.py` | Prices the run at the spot cap, subtracts checkpoint-window and restart loss per reclaim, and reports step capacity; exits non-zero when a required step count does not fit | 3 |
-| `configs/nebius_bootstrap.sh` | Verified Nebius CLI flow: `compute.instance.gpu.b300` quota check, billing pricing policy capped at 6.00 USD/GPU-hr, preemptible GPU node group with the spot policy, on-demand CPU node group, then `kubectl apply` | 3, 4 |
+| `configs/nebius_bootstrap.sh` | Verified Nebius CLI flow: `compute.instance.gpu.b300` quota check, billing pricing policy that caps the spot rate, preemptible GPU node group with the spot policy, on-demand CPU node group, then `kubectl apply` | 3, 4 |
 | `configs/stage3_cascade.sh` | Dry-run Stage-3 deployment skeleton: loopback NVFP4 server, safeagents proxy on 8787, request defaults with `frequency_penalty=0.1`, Team@k=3 and Assay escalation | 7 |
 | `my_cyber/hooks.py` | Non-blocking rolling checkpoint upload (`async_upload_to_s3`) with manifest and retention; no-op unless a bucket is configured | 5.3 |
 | `my_cyber/harbor_agent.py` | `run()` posting OpenAI `/v1/chat/completions` to the session URL, `repair_param_dict` shim (sglang #38924), `[Action t / N remaining]` budget prefix, scope/AAS gate with `loss_mask=0` | 5.3, 7 |
@@ -248,46 +248,32 @@ solutions, or captured evidence are ever stored.
   sample.
 - Always: dotted hook paths, `set -f` model-args array,
   `TMPDIR=/scratch/tmp`, `teacher_log_probs=None`, `opd_reverse_kl` list,
-  loss_mask zeroing, `--keep-checkpoint-every 10000`, and strict uk-south1
-  6.00 USD/GPU spot cap.
+  loss_mask zeroing, `--keep-checkpoint-every 10000`, and a spot price cap
+  enforced by the provider's billing policy.
 
 `python3 harbor_security/launch_guard.py --all` enforces the flag and
 environment half of this list mechanically.
 
 ## Cost model and compliance
 
-Reference configuration, priced at the spot *cap* rather than the spot price:
-
-| Line item | USD |
-|---|---:|
-| 8xB300 preemptible, 60 node-hours (480 GPU-hours) at 6.00 | 2,880 |
-| cpu-d3 sandbox host, 60 hours at 2.00 | 120 |
-| 2,000 GiB shared filesystem + 2,000 GiB object storage, one month | 100 |
-| API and egress | 150 |
-| **Committed** | **3,250** |
-| Headroom (unspent) | 700 |
-
-The 23.04 TB local NVMe RAID-0 is attached to the GPU node and included in
-its rate. A preemptible VM is billed at the dynamic spot rate, and the billing
-pricing policy caps that rate, so 6.00 per GPU-hour is a worst case and not an
-estimate. Preemption costs wall clock: at a 6-hour mean uptime, a 20-minute
-checkpoint window, and a 20-minute restart, 90 percent of paid hours train, or
-54 of 60. `configs/preemptible_budget.py` recomputes the table, the utilization,
-and the step capacity, and fails when a required step count does not fit:
+Spot billing is capped, so the worst-case compute line is
+`node-hours * GPUs * cap` and is known before the run starts.
+`configs/preemptible_budget.py` prices any provider, region, or GPU count from
+flags, subtracts the checkpoint window and restart cost of each reclaim, and
+reports how many rollout steps fit:
 
 ```bash
-python3 configs/preemptible_budget.py
+python3 configs/preemptible_budget.py --help
 python3 configs/preemptible_budget.py --step-minutes 30 --require-steps 80
 ```
 
-At 20 minutes per step the plan fits 162 steps, at 30 minutes 105, at 38
-minutes 81: the 80-step run holds under 39 minutes per step. Save interval is
-two steps for the same reason. Every input is a flag, so the model applies to
-any provider, region, or GPU count; the values above are a reference
-configuration, not a quote.
+The launch saves every two steps because a long interval discards hours of
+rollouts per reclaim; `launch_guard.py` requires the flag and rejects long
+intervals. The model is a planning tool, not a quote, and the defaults are an
+example configuration rather than a fixed plan.
 
-EU AI Act Art. 2(6) and Belgian Art. 550bis/ter: weights stay private and
-unpublished; zero external or unowned targets; guardrails never ablated.
+Weights stay private and unpublished; zero external or unowned targets;
+guardrails are never ablated.
 
 ## Quickstart
 

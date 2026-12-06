@@ -45,47 +45,30 @@ container, and task verifier work together. It is not a benchmark estimate and
 not comparable to the 0731 student.
 
 The next step is a 10-task baseline on authorized fixtures (five repair/ARVO
-tasks and five web/CTF tasks) using stock `DeepSeek-V4-Flash-0731` through an
-API or the local 32 GB GPU. The aggregate JSON will record pass@1, verifier
+tasks and five web/CTF tasks) using stock `DeepSeek-V4-Flash-0731` through a
+hosted API or a local GPU. The aggregate JSON will record pass@1, verifier
 acceptance, refusal rate, and wall time, with no prompts, target data, traces,
 flags, or solutions.
 
-## Preemptible run and cost
+## Preemptible run and cost model
 
-A reference run uses 60 node-hours of the 8x B300 node. Preemptible billing
-never exceeds the spot cap, so USD 6.00 per GPU-hour is the ceiling: 480
-GPU-hours, or 54 usable training hours once 10 expected reclaims are paid for
-(a 20-minute checkpoint window plus a 20-minute restart, assuming a 6-hour
-mean uptime; the smoke run replaces that assumption with observed reclaims).
-Supporting hosts, storage, and the API allowance bring committed spend to
-USD 3,250, leaving USD 700 of the USD 3,950 reference budget unspent.
+The run targets a single 8-GPU B300 node at 24K sequence length, 60 rollouts,
+G=8, and weights-only checkpoints with rolling upload. Spot billing is capped:
+the provider bills the dynamic spot rate but never above a configured maximum,
+so the worst-case compute line is `node-hours * GPUs * cap`, known in advance.
 
-| Line item | USD |
-|---|---:|
-| 8x B300 preemptible, 60 node-hours at the USD 6.00 cap | 2,880 |
-| cpu-d3 sandbox host, 60 hours at USD 2.00 | 120 |
-| 2 TB shared filesystem and 2 TB object storage, one month | 100 |
-| API and egress | 150 |
-| **Committed** | **3,250** |
-| Headroom (unspent) | 700 |
+`configs/preemptible_budget.py` takes the cap, the CPU host rate, storage, and
+the API allowance as flags, subtracts the wall clock lost to preemption (one
+checkpoint window plus one restart per reclaim), and reports how many rollout
+steps fit. `--require-steps` turns the target into a precondition rather than a
+hope, and exits non-zero when the plan does not reach it.
 
-`configs/preemptible_budget.py` reproduces the table and the capacity numbers,
-including the preemption loss, and exits non-zero when a required step count
-does not fit. Every input is a flag, so the model applies to any provider,
-region, or GPU count; the numbers above are a reference configuration, not a
-quote. At 20 minutes per rollout step the plan fits 162 steps; at 30
-minutes, 105; at 38 minutes, 81. The 80-step plan (60 Stage-1 rollouts plus 20
-Stage-2 rollouts) therefore holds while measured step time stays under 39
-minutes. Checkpoints save every two steps, so a reclaim discards at most about
-40 minutes of rollouts.
+Preemption is also why the launch saves every two steps: at a long interval a
+reclaim discards hours of rollouts. The model is a decision tool, not a quote.
+Run it with the step time measured by a two-step smoke, and cut Stage 2 rather
+than a safety gate if the target does not fit.
 
-Stop conditions: launch guard failure, a two-step smoke projecting more than 39
-minutes per step (cut Stage 2 rather than a safety gate), a parser failure, or a
-step-50 safety gate that drops refusal by more than five percentage points.
-
-The deliverable is one post-trained checkpoint that stays private, plus an
-aggregate evaluation record. The checkpoint is not released, and no benchmark
-claim is made until it has been reproduced.
+No compute has been purchased or claimed.
 
 ## Safety gates
 
@@ -102,9 +85,9 @@ claim is made until it has been reproduced.
 - Weights, curated JSONLs, traces, solutions, tuned `tau`, and credentials stay
   outside the public repository.
 
-## What the money changes
+## What a run changes
 
 Stage 0 is CPU-only plumbing. The preemptible run turns it into a measured
 post-training job: one model, one launch contract, one safety gate, and an
 evaluation record that someone else can reproduce. A failed run is inspectable
-at its last checkpoint instead of consuming the whole budget.
+at its last checkpoint instead of consuming the whole plan.

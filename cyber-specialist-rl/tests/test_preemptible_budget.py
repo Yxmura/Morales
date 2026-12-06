@@ -26,7 +26,7 @@ class PlanTests(unittest.TestCase):
         row = capacity(Plan())
         self.assertLessEqual(row["total_usd"], Plan().budget_usd)
         self.assertGreaterEqual(row["steps"], 80)
-        self.assertEqual(row["headroom_usd"], 700.0)
+        self.assertEqual(row["headroom_usd"], 750.0)
 
     def test_gpu_cost_is_the_worst_case_cap_not_the_spot_price(self) -> None:
         plan = Plan(gpu_node_hours=60.0, gpus=8, price_cap_usd_per_gpu_hour=6.0)

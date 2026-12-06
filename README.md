@@ -19,11 +19,11 @@ Miles main at `911f271`
 ([upstream commit](https://github.com/radixark/miles/commit/911f2710af532f065542032c7241e5fc02bc868f))
 on 8x B300 at TP=1 / PP=1 / EP=8 and a 24K sequence length.
 
-**Status, honestly:** no cloud GPU has been rented yet, no model has been
-trained, and no benchmark result is claimed. The tooling runs today with Python
-and Docker, alongside a 32 GB workstation GPU. Publishing now makes the
-isolation, decontamination, verifier-fuzzing, and orchestration work
-inspectable before any compute is spent, so anyone can run the same checks.
+**Status, honestly:** no training run has been executed and no benchmark
+result is claimed. The tooling runs today with Python and Docker; the static
+and container checks need no GPU. Publishing now makes the isolation,
+decontamination, verifier-fuzzing, and orchestration work inspectable before
+any compute is spent, so anyone can run the same checks.
 
 ## Reviewer quick jump
 
@@ -314,15 +314,15 @@ for the component inventory and design notes.
   anti-cheat tools, 116 tests, green CI, and one hosted-API Harbor smoke receipt
   (`reward=1.0` on one task; not a benchmark). This is what the repository now
   contains.
-- **Stage 1 - preemptible post-training (planned).** Authorized 8x B300 spot
-  run at the 6.00 USD/GPU-hour cap, 60 node-hours, 60 rollouts, G=8, 24K
-  context, checkpoints every two steps with rolling upload. Budget and step
-  capacity are in `configs/preemptible_budget.py`. Not started; no compute is
-  claimed.
+- **Stage 1 - preemptible post-training (planned).** An authorized spot run on
+  a single 8-GPU B300 node, 24K context, checkpoints every two steps with
+  rolling upload. Cost and step capacity come from
+  `configs/preemptible_budget.py`, not from a fixed quote. Not started; no
+  compute is claimed.
 - **Stage 2 - adversarial and safety pass (planned).** FC-SWE bypass oracle,
   CyberSecEval and CyberDualEval gates every 50 steps, and a held-out
-  regression suite. Runs only if the two-step smoke projects under 39 minutes
-  per step. Not started.
+  regression suite. Runs only if the two-step smoke fits the rollout budget.
+  Not started.
 - **Stage 3 - held-out evaluation (planned).** PatchEval, AA Stirrup,
   Cisco Sec-ACE, StrixBench, and BB Arena, with Team@k and Assay replica
   verification. Results are published only after an authorized, reproducible

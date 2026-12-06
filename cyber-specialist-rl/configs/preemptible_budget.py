@@ -48,7 +48,7 @@ class Plan:
     ``gpu_node_hours`` counts hours of the whole 8-GPU node, not GPU-hours.
     """
 
-    budget_usd: float = 3950.00
+    budget_usd: float = 4000.00
     gpus: int = 8
     price_cap_usd_per_gpu_hour: float = DEFAULT_PRICE_CAP_USD_PER_GPU_HOUR
     gpu_node_hours: float = 60.0
@@ -189,7 +189,7 @@ def _table(plan: Plan) -> str:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--budget", type=float, default=3950.00, help="USD, all in")
+    parser.add_argument("--budget", type=float, default=4000.00, help="USD, all in")
     parser.add_argument("--gpus", type=int, default=8)
     parser.add_argument(
         "--price-cap",
