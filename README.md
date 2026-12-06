@@ -26,7 +26,7 @@ on a single 8-GPU B300 node at 24K context.
 | `make check` | 229 tests, 19 fixtures both ways, layout, release guard, docs links | Python, ~36 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
-| `make fixtures` | runs the eighteen behavioral fixtures before and after the fix | Python, ~7 s |
+| `make fixtures` | runs the nineteen behavioral fixtures before and after the fix | Python, ~7 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 cyber-specialist-rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
@@ -301,6 +301,7 @@ checks stay independent of the training code. The component inventory is in
 | [`docs/harbor-environments.md`](docs/harbor-environments.md) | task layout and local builds |
 | [`docs/public-release-policy.md`](docs/public-release-policy.md) | what may and may not be published |
 | [`docs/categories.md`](docs/categories.md) | seven task categories, their limits, and the registry |
+| [`docs/pin-audit.md`](docs/pin-audit.md) | what the Miles pin was checked against |
 | [`docs/external-bundles.md`](docs/external-bundles.md) | importing your own vul/fix bundle |
 | [`docs/roadmap.md`](docs/roadmap.md) | staged plan and current limits |
 
