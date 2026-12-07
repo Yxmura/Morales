@@ -1,5 +1,9 @@
 # Morales
 
+<p align="center">
+  <img src="assets/banner.webp" alt="Morales wordmark on a black banner" width="100%">
+</p>
+
 Most security write-ups fail when someone else tries to reproduce them. This
 repo builds the check instead of trusting the prose: an agent gets an isolated
 sandbox and a task, and its answer is scored by running the patch against a
@@ -25,7 +29,7 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 250 tests, 20 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
+| `make check` | 251 tests, 20 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the twenty behavioral fixtures before and after the fix | Python, ~11 s |
@@ -125,7 +129,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 63 tests, no network, no GPU.
+# 64 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 187 tests covering every contract below.
@@ -152,7 +156,7 @@ Python 3.11+ and the standard library. Docker is needed only for `make harbor`,
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 63 tests in 17.541s
+Ran 64 tests in 17.892s
 OK
 
 $ python3 -m unittest discover -s rl/tests -p 'test_*.py'
@@ -248,7 +252,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty-one security fixtures, 250 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-one security fixtures, 251 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -269,7 +273,7 @@ Morales/
 │   └── ...                      twenty behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 63 tests, no network
+├── tests/                 64 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── trainer/          hooks, agent bridge, rollout, rewards, teacher

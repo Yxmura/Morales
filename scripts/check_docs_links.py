@@ -3,7 +3,8 @@
 
 The repository is read mostly through GitHub, where a dead link is invisible
 until a reviewer clicks it. This check is stdlib-only, skips external URLs,
-checks that every relative path exists, and checks that every ``#fragment`` or
+checks that every relative path exists, including raw ``<img src="...">``
+banners, and checks that every ``#fragment`` or
 ``file.md#fragment`` matches a heading slug in the target file the way GitHub
 builds it. It reports each problem with the file that contains it.
 """
@@ -23,6 +24,7 @@ _SAME_FILE_ANCHOR = re.compile(r"\]\(#([\w-]+)\)")
 _FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 _HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.MULTILINE)
 _INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+_IMG_SRC = re.compile(r"<img\b[^>]*?\bsrc=[\"']([^\"']+)[\"']", re.IGNORECASE)
 
 
 def markdown_files(root: Path) -> list[Path]:
@@ -42,6 +44,17 @@ def link_targets(text: str) -> list[str]:
         else:
             value = value.split(maxsplit=1)[0] if value else ""
         if not value or value.startswith("#") or _SCHEME.match(value):
+            continue
+        targets.append(value.split("#", 1)[0])
+    return targets
+
+
+def image_targets(text: str) -> list[str]:
+    """Return the relative ``src`` of every raw HTML image in one document."""
+    targets: list[str] = []
+    for raw in _IMG_SRC.findall(text):
+        value = raw.strip()
+        if not value or _SCHEME.match(value) or value.startswith("//"):
             continue
         targets.append(value.split("#", 1)[0])
     return targets
@@ -81,7 +94,7 @@ def check(root: Path) -> list[dict[str, str]]:
     for path in markdown_files(root):
         text = path.read_text(encoding="utf-8", errors="replace")
         name = path.relative_to(root).as_posix()
-        for target in link_targets(text):
+        for target in link_targets(text) + image_targets(text):
             if not (path.parent / target).exists():
                 problems.append({"file": name, "target": target, "kind": "file"})
         seen: set[tuple[str | None, str]] = set()

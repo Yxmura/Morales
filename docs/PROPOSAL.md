@@ -10,7 +10,7 @@ independent verifier agree.
 
 ## What exists today (Stage 0)
 
-- 250 tests (63 workspace + 187 scaffold) and two CPU-only CI workflows.
+- 251 tests (64 workspace + 187 scaffold) and two CPU-only CI workflows.
 - `make harbor`: a real Docker fixture with a 16-byte guard-page read. The empty
   submission gets `reward=0`, the published patch gets `reward=1`, both under
   `--network none`.

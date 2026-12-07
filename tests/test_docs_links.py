@@ -76,6 +76,27 @@ class DocsLinkTests(unittest.TestCase):
                 ],
             )
 
+    def test_html_image_src_must_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "banner.webp").write_bytes(b"image")
+            (root / "README.md").write_text(
+                '<p align="center"><img src="banner.webp" alt="banner"></p>\n'
+            )
+            self.assertEqual(links.check(root), [])
+
+            (root / "README.md").write_text('<img src="missing.webp">\n')
+            self.assertEqual(
+                links.check(root),
+                [
+                    {
+                        "file": "README.md",
+                        "target": "missing.webp",
+                        "kind": "file",
+                    }
+                ],
+            )
+
     def test_headings_inside_code_fences_do_not_count(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
