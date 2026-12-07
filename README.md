@@ -25,7 +25,7 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 246 tests, 20 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
+| `make check` | 250 tests, 20 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the twenty behavioral fixtures before and after the fix | Python, ~11 s |
@@ -125,7 +125,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 59 tests, no network, no GPU.
+# 63 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 187 tests covering every contract below.
@@ -152,7 +152,7 @@ Python 3.11+ and the standard library. Docker is needed only for `make harbor`,
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 59 tests in 18.116s
+Ran 63 tests in 17.541s
 OK
 
 $ python3 -m unittest discover -s rl/tests -p 'test_*.py'
@@ -175,7 +175,7 @@ model-shape arguments; this repository owns the flags printed by the script.
 ```mermaid
 flowchart LR
   A["Pi agent"] -->|tool calls| S["Harbor sandbox"]
-  S -->|scrubbed task| C["Miles 911f271<br/>TP1 PP1 EP8, 24K"]
+  S -->|decontaminated task, no .git| C["Miles 911f271<br/>TP1 PP1 EP8, 24K"]
   C --> D["SDPO<br/>token-ID splice"]
   D --> E["Brier + reverse-KL"]
   E --> F["held-out eval<br/>aggregates only"]
@@ -248,7 +248,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty-one security fixtures, 246 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-one security fixtures, 250 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -269,7 +269,7 @@ Morales/
 │   └── ...                      twenty behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 59 tests, no network
+├── tests/                 63 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── trainer/          hooks, agent bridge, rollout, rewards, teacher
@@ -296,7 +296,7 @@ the daemon. The component inventory is in
   budget on top.
 - **UltraCyber.** MIT, kept out of the held-out set, and not bundled here.
 
-## 10. Docs, contributions, license
+## 10. Docs and contributions
 
 | Document | Read it for |
 |---|---|
@@ -313,13 +313,18 @@ Report repository or documentation problems through GitHub issues. Do not post
 secrets, personal data, or unpatched third-party details publicly. See
 [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Documentation and root tooling are MIT ([LICENSE](LICENSE)); the
-`rl/` tooling is Apache-2.0
-([its LICENSE](rl/LICENSE)). Both are for authorized, isolated
-research only.
+## 11. Links
 
 The student model is [DeepSeek-V4-Flash-0731](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731);
 the training stack is [Miles at 911f271](https://github.com/radixark/miles/commit/911f2710af532f065542032c7241e5fc02bc868f);
 the sandbox contract is [harbor-framework/harbor](https://github.com/harbor-framework/harbor).
 Project site: [yamura.dev](https://yamura.dev). The name is a small nod to
 Miles Morales.
+
+## License
+
+Documentation and root tooling are MIT ([LICENSE](LICENSE)); the `rl/` tooling
+is Apache-2.0 ([its LICENSE](rl/LICENSE)). The CVSS v4.0 lookup tables in
+`morales/cvss4_data.py` are specification data reproduced under the FIRST/Red
+Hat BSD notice kept in that file. Everything here is for authorized, isolated
+research only.

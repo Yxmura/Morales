@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Fail when a relative Markdown link points at a missing file.
+"""Fail when a relative Markdown link or a heading anchor does not resolve.
 
 The repository is read mostly through GitHub, where a dead link is invisible
-until a reviewer clicks it. This check is stdlib-only, skips external URLs and
-anchors, and reports every broken relative link with the file that contains it.
+until a reviewer clicks it. This check is stdlib-only, skips external URLs,
+checks that every relative path exists, and checks that every ``#fragment`` or
+``file.md#fragment`` matches a heading slug in the target file the way GitHub
+builds it. It reports each problem with the file that contains it.
 """
 
 from __future__ import annotations
@@ -17,6 +19,10 @@ from typing import Sequence
 ROOT = Path(__file__).resolve().parents[1]
 _LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+_SAME_FILE_ANCHOR = re.compile(r"\]\(#([\w-]+)\)")
+_FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
+_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.MULTILINE)
+_INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 
 
 def markdown_files(root: Path) -> list[Path]:
@@ -41,16 +47,61 @@ def link_targets(text: str) -> list[str]:
     return targets
 
 
+def heading_slugs(text: str) -> set[str]:
+    """Return the GitHub-style anchors the headings in one document produce."""
+    body = _FENCE.sub("", text)
+    slugs: set[str] = set()
+    for title in _HEADING.findall(body):
+        cleaned = _INLINE_LINK.sub(r"\1", title)
+        cleaned = re.sub(r"[`*_]", "", cleaned).strip().lower()
+        cleaned = re.sub(r"[^\w\s-]", "", cleaned).replace(" ", "-")
+        if cleaned:
+            slugs.add(cleaned)
+    return slugs
+
+
+def anchor_targets(text: str) -> list[tuple[str | None, str]]:
+    """Return ``(file or None, anchor)`` for every fragment link in one document."""
+    targets: list[tuple[str | None, str]] = []
+    for raw in _LINK.findall(text):
+        value = raw.strip()
+        if _SCHEME.match(value) or "#" not in value:
+            continue
+        path_part, _, anchor = value.partition("#")
+        if anchor:
+            targets.append((path_part or None, anchor))
+    for anchor in _SAME_FILE_ANCHOR.findall(text):
+        targets.append((None, anchor))
+    return targets
+
+
 def check(root: Path) -> list[dict[str, str]]:
-    """Return one problem per broken link."""
+    """Return one problem per broken link or anchor."""
     problems: list[dict[str, str]] = []
     for path in markdown_files(root):
         text = path.read_text(encoding="utf-8", errors="replace")
+        name = path.relative_to(root).as_posix()
         for target in link_targets(text):
             if not (path.parent / target).exists():
-                problems.append(
-                    {"file": path.relative_to(root).as_posix(), "target": target}
+                problems.append({"file": name, "target": target, "kind": "file"})
+        seen: set[tuple[str | None, str]] = set()
+        for target_file, anchor in anchor_targets(text):
+            if (target_file, anchor) in seen:
+                continue
+            seen.add((target_file, anchor))
+            absolute = path if target_file is None else path.parent / target_file
+            label = f"#{anchor}" if target_file is None else f"{target_file}#{anchor}"
+            if not absolute.is_file():
+                problems.append({"file": name, "target": label, "kind": "file"})
+                continue
+            if absolute == path:
+                slugs = heading_slugs(text)
+            else:
+                slugs = heading_slugs(
+                    absolute.read_text(encoding="utf-8", errors="replace")
                 )
+            if anchor not in slugs:
+                problems.append({"file": name, "target": label, "kind": "anchor"})
     return problems
 
 
@@ -65,11 +116,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps({"ok": not problems, "problems": problems}, indent=2))
     else:
         for problem in problems:
-            print(f"{problem['file']}: missing link target {problem['target']!r}")
+            noun = "missing heading anchor" if problem["kind"] == "anchor" else "missing link target"
+            print(f"{problem['file']}: {noun} {problem['target']!r}")
         if problems:
             print(f"{len(problems)} broken link(s)")
         else:
-            print("All relative Markdown links resolve.")
+            print("All relative Markdown links and anchors resolve.")
     return 0 if not problems else 1
 
 

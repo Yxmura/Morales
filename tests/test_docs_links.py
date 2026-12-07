@@ -1,4 +1,4 @@
-"""Tests for the relative Markdown link checker."""
+"""Tests for the relative Markdown link and anchor checker."""
 
 import importlib.util
 import sys
@@ -33,7 +33,7 @@ class DocsLinkTests(unittest.TestCase):
             (root / "README.md").write_text("[missing](nope.md)\n")
             self.assertEqual(
                 links.check(root),
-                [{"file": "README.md", "target": "nope.md"}],
+                [{"file": "README.md", "target": "nope.md", "kind": "file"}],
             )
 
     def test_existing_target_passes(self) -> None:
@@ -41,6 +41,58 @@ class DocsLinkTests(unittest.TestCase):
             root = Path(temporary)
             (root / "target.md").write_text("ok\n")
             (root / "README.md").write_text("[ok](target.md)\n")
+            self.assertEqual(links.check(root), [])
+
+    def test_same_file_anchor_must_match_a_heading(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            good = "# Intro\n\n[ok](#license)\n\n## License\n\ntext\n"
+            (root / "README.md").write_text(good)
+            self.assertEqual(links.check(root), [])
+
+            bad = "[bad](#license)\n\n## Terms\n"
+            (root / "README.md").write_text(bad)
+            self.assertEqual(
+                links.check(root),
+                [{"file": "README.md", "target": "#license", "kind": "anchor"}],
+            )
+
+    def test_cross_file_anchor_must_match_a_heading(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "guide.md").write_text("## Install\n")
+            (root / "README.md").write_text("[ok](guide.md#install)\n")
+            self.assertEqual(links.check(root), [])
+
+            (root / "README.md").write_text("[bad](guide.md#setup)\n")
+            self.assertEqual(
+                links.check(root),
+                [
+                    {
+                        "file": "README.md",
+                        "target": "guide.md#setup",
+                        "kind": "anchor",
+                    }
+                ],
+            )
+
+    def test_headings_inside_code_fences_do_not_count(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "README.md").write_text(
+                "```text\n## License\n```\n\n[fake](#license)\n"
+            )
+            self.assertEqual(
+                links.check(root),
+                [{"file": "README.md", "target": "#license", "kind": "anchor"}],
+            )
+
+    def test_punctuation_is_stripped_like_github(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "README.md").write_text(
+                "## 10. Docs and contributions\n\n[x](#10-docs-and-contributions)\n"
+            )
             self.assertEqual(links.check(root), [])
 
     def test_repository_docs_have_no_broken_links(self) -> None:
