@@ -309,6 +309,7 @@ the daemon. The component inventory is in
 | [`docs/harbor-environments.md`](docs/harbor-environments.md) | task layout and local builds |
 | [`docs/public-release-policy.md`](docs/public-release-policy.md) | what may and may not be published |
 | [`docs/categories.md`](docs/categories.md) | seven task categories, their limits, and the registry |
+| [`docs/coverage.md`](docs/coverage.md) | which classes the fixtures verify, and the gaps |
 | [`docs/pin-audit.md`](docs/pin-audit.md) | what the Miles pin was checked against |
 | [`docs/external-bundles.md`](docs/external-bundles.md) | importing your own vul/fix bundle |
 | [`docs/roadmap.md`](docs/roadmap.md) | staged plan and current limits |
