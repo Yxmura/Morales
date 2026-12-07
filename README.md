@@ -1,7 +1,7 @@
 # Morales
 
 <p align="center">
-  <img src="assets/banner.webp" alt="Morales wordmark on a black banner" width="100%">
+  <img src="assets/banner.webp" alt="morales wordmark beside a woodcut of a caged bird" width="100%">
 </p>
 
 Most security write-ups fail when someone else tries to reproduce them. This
