@@ -62,4 +62,7 @@ Before publishing a change:
    python3 rl/harbor_security/launch_guard.py --all
    ```
 
-5. Do not rely on `.gitignore` alone: files already tracked remain tracked.
+5. Record provenance for every binary asset (image, font, sample) in the
+   directory that holds it, with its license and the change you made. A
+   banner without a provenance note is an unaudited license.
+6. Do not rely on `.gitignore` alone: files already tracked remain tracked.
