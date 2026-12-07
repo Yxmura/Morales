@@ -330,5 +330,6 @@ Miles Morales.
 Documentation and root tooling are MIT ([LICENSE](LICENSE)); the `rl/` tooling
 is Apache-2.0 ([its LICENSE](rl/LICENSE)). The CVSS v4.0 lookup tables in
 `morales/cvss4_data.py` are specification data reproduced under the FIRST/Red
-Hat BSD notice kept in that file. Everything here is for authorized, isolated
-research only.
+Hat BSD notice kept in that file. The banner is a detail of *Vogeltje in hoek
+van een kooi*, Rijksmuseum object RP-P-1918-1361, circa 1914, released CC0.
+Everything here is for authorized, isolated research only.
