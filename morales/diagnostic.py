@@ -1,8 +1,10 @@
 """The 100-task pre-RL diagnostic: what is measured before any training.
 
 A `k=3` screening of one hundred tasks on the student predicts how much RL will
-lift it (`R² = 0.91` in the design note). The composition is public; the task
-content is not, and no run is implied until one exists.
+lift it (`R² = 0.91` in the design note). Sources are described by shape only:
+the mapping from a label to the dataset it names is kept outside this
+repository, and nothing here may identify a source. No run is implied until one
+exists.
 
 The plan is checked on import: the six groups sum to 100, every group's sources
 sum to the group's count, and `k` is three.
@@ -26,7 +28,7 @@ DIAGNOSTIC_K = 3
 
 @dataclass(frozen=True)
 class DiagnosticGroup:
-    """One band of the diagnostic and the sources it draws from."""
+    """One band of the diagnostic and the shapes it draws from."""
 
     name: str
     sources: tuple[tuple[str, int], ...]
@@ -41,7 +43,7 @@ class DiagnosticGroup:
             raise ValueError(f"{self.name}: duplicate source")
         for name, tasks in self.sources:
             if not name.strip():
-                raise ValueError(f"{self.name}: empty source name")
+                raise ValueError(f"{self.name}: empty source label")
             if tasks <= 0:
                 raise ValueError(f"{self.name}/{name}: tasks must be positive")
 
@@ -64,45 +66,45 @@ _GROUPS = (
     DiagnosticGroup(
         "white_box_vul_fix",
         (
-            ("AmL-hug/cyberforge-projects", 10),
-            ("SAIL-Research-Lab/Cybergym-Pro", 10),
+            ("C/C++ vul/fix pairs", 10),
+            ("web app vul/fix pairs", 10),
         ),
     ),
     DiagnosticGroup(
         "multi_lang_repo_patch",
         (
-            ("harness-hub/UltraCyber", 10),
-            ("livecvebench/CVE-Factory", 10),
+            ("multi-file repo patch", 10),
+            ("CVE-derived multi-file tasks", 10),
         ),
     ),
     DiagnosticGroup(
         "auth_policy",
         (
-            ("tencent/VulnGym", 8),
-            ("harness-hub/UltraCyber (authorization)", 7),
+            ("logic and auth-invariant tasks", 8),
+            ("authorization slices from a repo-patch set", 7),
         ),
     ),
     DiagnosticGroup(
         "live_web",
         (
-            ("ctf.blackboxarena.ai (held out)", 8),
-            ("AgentCyberRange/WebExploitBench (train)", 7),
-            ("SSRF / cve-bench", 5),
-            ("daxtar2/ATOBench", 5),
+            ("black-box web lab (held out)", 8),
+            ("train web apps", 7),
+            ("SSRF and file-access lab", 5),
+            ("deceptive-HTTP lab", 5),
         ),
     ),
     DiagnosticGroup(
         "supply_chain",
         (
-            ("VEX-Bench-style dependency checks", 5),
-            ("cider-security-research/cicd-goat", 5),
+            ("dependency exploitability", 5),
+            ("CI/CD pipeline lab", 5),
         ),
     ),
     DiagnosticGroup(
         "web3_chaining",
         (
-            ("theredguild/damn-vulnerable-defi v4", 5),
-            ("CTF-Dojo Tier 4", 5),
+            ("DeFi contract labs", 5),
+            ("Tier-4 chaining", 5),
         ),
     ),
 )

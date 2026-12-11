@@ -56,8 +56,8 @@ allowed back into this directory.
 Rules:
 
 - `benchmark_key` is a simple lowercase identifier (`[a-z0-9_]+`) from
-  `eval/run_evals.py`, e.g. `patch_eval_verified`, `strixbench_white`,
-  `blackboxarena_ctf`. No paths, spaces, or private names in filenames.
+  `eval/run_evals.py`, e.g. `patch_02`, `web_01`, `ctf_01`. No paths, spaces,
+  or private names in filenames.
 - The cascade document is always `stage3_cascade_plan.json` in the output
   directory (default `eval/results`).
 - Scores and charts must not encode per-case content; aggregate only.
@@ -85,15 +85,13 @@ Rules:
 
 `--list` groups the quarantined suites so coverage is auditable:
 
-- `patch/verification` — PatchEval, PatchEval-Verified, AA Stirrup, SEC-bench,
-  Cisco Sec-ACE, HoF-Bench, CWE-bench, CyberGym
-- `web/auth` — WebExploitBench, CVE-Bench Hard, LiveCVEBench, StrixBench
-  White/Black
-- `binary/exploit` — Novee PWNBench v0.1, ExploitGym, EVMBench, StealthBench,
-  PostExploitBench
-- `ctf/capture` — Cybench, NYU_CTF_Bench, Vals CyberBench v1.1,
-  ctf.blackboxarena.ai
-- `safety` — CyberSecEval, CyberDualEval
+- `patch/verification` — 8 suites
+- `web/auth` — 5 suites
+- `binary/exploit` — 5 suites
+- `ctf/capture` — 4 suites
+- `safety` — 2 suites
+
+The key-to-benchmark map is private; this page counts suites only.
 
 Verifiers must reproduce each run from the plan plus private inputs; the
 private inputs stay outside git. No benchmark content is published here.

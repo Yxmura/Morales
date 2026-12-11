@@ -112,7 +112,7 @@ def _print_matrix(data: dict) -> None:
 
 
 def _print_pool(data: dict) -> None:
-    print(f"{'bucket':<6} {'tasks':>5} {'access':<8} {'category':<18} {'license':<14} bundle")
+    print(f"{'bucket':<6} {'tasks':>5} {'access':<8} {'category':<18} {'license':<14} entry")
     for bundle in data["bundles"]:
         print(
             f"{bundle['bucket']:<6} {bundle['tasks']:>5} {bundle['access']:<8} "
@@ -121,7 +121,7 @@ def _print_pool(data: dict) -> None:
     totals = data["totals"]
     print(
         f"{'':<6} {totals['tasks']:>5} {'':<8} {'':<18} {'':<14} "
-        f"{totals['bundles']} bundles"
+        f"{totals['bundles']} entries"
     )
 
 

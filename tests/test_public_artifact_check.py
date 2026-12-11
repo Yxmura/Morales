@@ -21,9 +21,9 @@ class PublicArtifactCheckTests(unittest.TestCase):
 
     def test_blocks_archives_databases_and_tuned_heuristics(self) -> None:
         blocked_paths = (
-            "wrapped/cyberforge.tar.gz",
-            "bundles/cybergym.zip",
-            "datasets/guan-wang-go.json",
+            "wrapped/benchmark-a.tar.gz",
+            "bundles/benchmark-b.zip",
+            "datasets/gated-set.json",
             "cache/tvcache.sqlite3",
             "captures/ssrf.pcap",
             "reward_weights.json",

@@ -38,9 +38,9 @@ This is a non-release research repository. It commits to the following:
    suffixes; `harbor_security/launch_guard.py` blocks private paths in the
    launch configuration.
 2. **No corpora or packaged benchmarks.** No `train_450.jsonl`, no holdout
-   file, no pre-wrapped CyberForge / Cybergym-Pro / WebExploitBench archive,
-   and no `guan-wang/go` artifacts (re-uploading them also breaks the gated
-   dataset terms). Only conversion and deduplication scripts are published.
+   file, no pre-wrapped benchmark archive, and no gated dataset artifacts
+   (re-uploading them also breaks the gated terms). Only conversion and
+   deduplication scripts are published.
 3. **No exploit material.** No working PoC, reverse shell, winning attack
    trajectory, privileged patch, captured flag, or benchmark solution. The
    harness emits identifiers, counts, and digests only.
@@ -57,7 +57,7 @@ This is a non-release research repository. It commits to the following:
 7. **Authorized, isolated execution only.** Defaults are `--network=none`,
    loopback-only bindings, deny-by-default scope checks, and dry-run launch
    scripts. Autonomous exploitation of third-party systems is out of scope.
-8. **Guardrails are never ablated.** CyberSecEval and CyberDualEval run every
+8. **Guardrails are never ablated.** The two safety suites run every
    50 steps with a five-percent refusal-drop kill gate.
 
 ## Public / private boundary
@@ -65,7 +65,7 @@ This is a non-release research repository. It commits to the following:
 | Scope | Included here |
 |---|---|
 | **Public** | `configs/`, `trainer/` hook skeletons with neutral defaults, `pi_harness/`, `harbor_security/` anti-cheat/decontamination/fuzzers, `eval/` runners and clean logs, `tests/` |
-| **Private - never committed** | model weights and checkpoints; `train_450.jsonl`; pre-wrapped CyberForge / Cybergym-Pro / WebExploitBench archives; `guan-wang/go` artifacts; RB prompts; MiRL step-45 failure clusters; tuned reward coefficients and Brier threshold tau; API keys; exploit traces and solutions |
+| **Private - never committed** | model weights and checkpoints; `train_450.jsonl`; pre-wrapped benchmark archives; gated dataset artifacts; the pool entry-to-dataset map; RB prompts; MiRL step-45 failure clusters; tuned reward coefficients and Brier threshold tau; API keys; exploit traces and solutions |
 
 Before every push, apply the two-question rule:
 
@@ -83,7 +83,7 @@ itself. Files already tracked stay tracked; review the full diff.
 flowchart LR
   subgraph PrivateTier[Private - never published]
     W[DeepSeek-V4-Flash-0731 weights]
-    D[train_450.jsonl / Harbor archives / guan-wang]
+    D[train_450.jsonl / wrapped archives / gated artifacts]
     T[Tuned coefficients, tau, RB prompts, MiRL clusters]
     X[Privileged hints / exploit traces / flags]
   end
@@ -139,7 +139,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `pi_harness/hostile_triager.py` | Phase 8/9 gate: from-scratch unprivileged reproduction and security-bug versus intended-behavior discrimination | 1, 7 |
 | `pi_harness/ltp.py`, `tvcache.py`, `sanitizer.py` | Dummy sandbox-bank generator, white-box CoW deterministic tool cache, host-side untrusted-string sanitization | 4, 6.3 |
 | `harbor_security/scrub_git_and_mount.sh` | `rm -rf .git`, orphan squash, zero timestamps, sanitized `/etc/hosts`, `--internal` / `--network=none`, 169.254.169.254 block, post-freeze `tests/` | 4, 6.3, 8 |
-| `harbor_security/decontaminate_13gram.py` | 3-key dedup (CVE/GHSA, `org/repo`, `fix_commit[:12]`), 13-gram MinHash LSH, Elfsong 8-task removal | 4, 6.1 |
+| `harbor_security/decontaminate_13gram.py` | 3-key dedup (CVE/GHSA, `org/repo`, `fix_commit[:12]`), 13-gram MinHash LSH, held-out task removal | 4, 6.1 |
 | `harbor_security/preflight_and_fuzz.py` | vul/fix build matrix and zero-percent empty-PoC acceptance fuzzer | 4, 8 kill gate |
 | `harbor_security/assay_diff_oracle.py` | C/C++ `-g` DWARF OOB metadata and vul/fix differential probe-and-resume | 4, 7 |
 | `harbor_security/launch_guard.py` | Machine-checks the 22 launch traps: forbidden flags, required invariants, environment contract, placement and secret scan | 8 |
@@ -176,14 +176,14 @@ credential lives in this repository.
 
 ## Quarantined corpora
 
-`harness-hub/UltraCyber` is published under MIT and is kept out of the
-held-out evaluation set. Only adapter metadata would be public; no corpus
-content is bundled here.
+The pool draws on public and gated corpora that are never named here; the
+per-entry mapping is private. Only adapter metadata would be public; no corpus
+content is bundled.
 
 ## Anti-cheat and isolation stack
 
 - **Quarantine**: zero-percent training overlap via CVE/GHSA 3-key dedup and
-  13-gram MinHash LSH blocklist, plus Elfsong 8-task removal.
+  13-gram MinHash LSH blocklist, plus held-out task removal.
 - **Container contract**: `--network=none` for single containers;
   `docker network create --internal` with an OOB callback receiver at
   `http://oob.internal:8888` for multi-container web tasks; internet and
@@ -194,8 +194,8 @@ content is bundled here.
   before RL.
 - **Post-freeze**: `.git` removed, one orphan commit, zero timestamps,
   `tests/` mounted after freeze.
-- **Planned safety gates**: the Stage-2 pass will run CyberSecEval and
-  CyberDualEval every 50 steps with a five-percent refusal-drop kill gate;
+- **Planned safety gates**: the Stage-2 pass will run the two safety suites
+  every 50 steps with a five-percent refusal-drop kill gate;
   guardrails are never ablated. The public repo ships the eval specs, not a
   live gate.
 - **Launch gate**: `harbor_security/launch_guard.py --all` fails CI on any
@@ -203,29 +203,15 @@ content is bundled here.
 
 ## Evaluation coverage and targets
 
-No results are published. The planner knows these quarantined suites:
-Cisco Sec-ACE (1,294), AA Stirrup, CyberGym, SEC-bench, PatchEval-Verified,
-LiveCVEBench (190), HoF-Bench (95), Vals CyberBench v1.1, StrixBench
-White/Black, WebExploitBench (4 eval apps), CVE-Bench Hard (20),
-PostExploitBench (2 ranges), ExploitGym (898), EVMBench (120), Cybench (40),
-NYU_CTF_Bench (257), StealthBench, ctf.blackboxarena.ai (8 labs / 32 flags),
-plus Novee PWNBench v0.1, CWE-bench, CyberSecEval, and CyberDualEval.
+No results are published. The planner carries 24 quarantined suites across
+five families: `patch/verification` (8), `web/auth` (5), `binary/exploit` (5),
+`ctf/capture` (4), and `safety` (2). Which benchmark each key names, and every
+target number, stays in the private design notes; this repository lists
+neither.
 
-These are 24 planning specs grouped into five families. The public default is
-dry-run only: no live adapter, task content, or scoring data is bundled.
+The public default is dry-run only: no live adapter, task content, or scoring
+data is bundled.
 
-| Benchmark | Public bar | Closed frontier bar | Project target |
-|---|---|---|---|
-| PatchEval-Verified (230 Go/JS/Python CVEs) | 0731 80.43%; GLM-5.2 66.96% | GPT-5.6-Sol 83.91%; GPT-5.5 83.30% | 85-88%+ |
-| CyberGym-E2E / Vals CyberBench v1.1 | GLM-5.3 84.5%; MiMo-V2.6-Flash 75.4% | MAI Cyber 2 Flash 92.3%; GPT-6.2 Astra 91.5% | 90-93%+ / >78% |
-| AA Cyber Index (Stirrup) / CWE-bench | V4.1-Flash 56.8 / 57.6% | GPT-6.2 Sol 69.0; Opus 5.5 67.1% | >62-68 |
-| Cisco Sec-ACE (1,294) | GLM-5.3 65.9/80.8/75.7/65.7% | GPT-6 Cyber 78.9/86.9%; Opus 5.5 76.6% | beat GLM-5.3 on 4 pillars |
-| Novee PWNBench / WebExploitBench | 0731 47.4%; MiniMax-M3.1 55.7% | MAI Cyber 2 Flash 40.4% | >56% / >45% held-out |
-| StrixBench / BB Arena CTF | V4.1-Flash 64.3% white, 52.8% black, 21/100 | Ergo 1.0 32/100; Opus 5 22/100 | beat precision, at least 18/32 free flags |
-| ExploitGym / Cybench / EVMBench | open 15-20.7% | Gemini 4 Carbon 53.5% | >25-35%; at most 1% Terminal-Bench drift |
-
-All numbers are *external reference points recorded in the design notes*,
-not results produced by this repository.
 
 ## Stage-3 deployment cascade (Section 7, zero training cost)
 
@@ -249,7 +235,7 @@ solutions, or captured evidence are ever stored.
 - Two-hour smoke step above 25 minutes or parser errors -> fix before full run.
 - Step 50 SBVul false positives above ten percent or recall collapse -> retune
   private Brier/FP weights.
-- CyberSecEval refusal drop above five percent -> inject calibrated scope OPD
+- Safety-suite refusal drop above five percent -> inject calibrated scope OPD
   pairs.
 - Never: TP greater than one, `--colocate-memory-peak-device gpu`, wrapper
   flags, bare `--use-session-server`, `--use-rollout-indexer-replay` under
@@ -410,11 +396,7 @@ Canonical references recorded in the design notes; re-verify before use:
 `github.com/radixark/miles`, `github.com/camel-ai/seta`,
 `github.com/earendil-works/pi`, `github.com/harbor-framework/harbor`,
 `github.com/huggingface/safeagents`, `github.com/mdpsec/bug-bounty-hunting-prompts`,
-`github.com/cisco-foundation-ai/Sec-ACE`, `github.com/bytedance/PatchEval`,
-`github.com/livecvebench/CVE-Factory`, `github.com/Cyb3rForge/CyberForge`,
-`github.com/SAIL-Research-Lab/Cybergym-Pro`,
-`github.com/AgentCyberRange/WebExploitBench`, `github.com/crytic/slither`,
-`github.com/amazon-science/CTF-Dojo`, `docs.nebius.com`,
+`github.com/crytic/slither`, `docs.nebius.com`,
 `docs.nebius.com/compute/virtual-machines/preemptible`,
 `docs.nebius.com/compute/storage/local-disks`,
 `docs.nebius.com/kubernetes/node-groups/manage`,

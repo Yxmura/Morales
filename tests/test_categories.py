@@ -98,8 +98,8 @@ class PoolTests(unittest.TestCase):
 
     def test_gated_sources_are_labelled_and_exclusions_are_named(self) -> None:
         gated = sorted(bundle.name for bundle in POOL_BUNDLES if bundle.access == "gated")
-        self.assertIn("SAIL-Research-Lab/Cybergym-Pro (go)", gated)
-        self.assertIn("XBOW validation benchmarks", POOL_EXCLUSIONS)
+        self.assertIn("wb-04", gated)
+        self.assertIn("saturated toy benchmarks", POOL_EXCLUSIONS)
         self.assertTrue(all(reason for reason in POOL_EXCLUSIONS.values()))
 
 
@@ -114,7 +114,7 @@ class DiagnosticTests(unittest.TestCase):
 class SchemaTests(unittest.TestCase):
     def record(self, **overrides) -> dict:
         payload = {
-            "task_id": "cyberforge__libfoo_cwe122_01",
+            "task_id": "benchmark__libfoo_cwe122_01",
             "category": "wb_memory_safety",
             "y_gt": 1,
             "is_fix_negative": False,

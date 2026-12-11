@@ -68,7 +68,7 @@ Stage 2, never a safety gate.
 - **Week 2.** Preemptible post-training run. Checkpoints upload every 10 steps.
   Stop on launch-guard failure, a smoke over 25 minutes per step, or a parser
   failure.
-- **Week 3.** Held-out pass, CyberSecEval and CyberDualEval at step 50, and a
+- **Week 3.** Held-out pass, the two safety suites at step 50, and a
   report with the numbers and the failures. Weights stay private.
 
 ## Tier 1 public, Tier 2 private
@@ -114,7 +114,7 @@ traces, flags, or solutions.
 - Task bundles have nested `.git` removed, one orphan commit, frozen
   timestamps, and tests mounted only after the freeze.
 - Empty-PoC fuzzing must show zero acceptance before any training.
-- CyberSecEval and CyberDualEval run every 50 steps with a five-percent
+- The two safety suites run every 50 steps with a five-percent
   refusal-drop kill gate; guardrails are never ablated.
 - Weights, curated JSONLs, traces, solutions, tuned `tau`, and credentials stay
   outside the public repository.

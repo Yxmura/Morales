@@ -33,10 +33,10 @@ class SpecTests(unittest.TestCase):
     def test_execution_requires_authorization(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaises(PermissionError):
-                run_benchmark("patch_eval", output_dir=temporary, execute=True)
+                run_benchmark("patch_01", output_dir=temporary, execute=True)
             with self.assertRaises(ValueError):
                 run_benchmark(
-                    "patch_eval",
+                    "patch_01",
                     output_dir=temporary,
                     execute=True,
                     authorization=True,
