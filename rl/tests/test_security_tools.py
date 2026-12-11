@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,17 @@ def write_script(path: Path, body: str) -> Path:
     path.write_text(body, encoding="utf-8")
     path.chmod(0o755)
     return path
+
+
+def shell_argv(script: Path) -> list[str]:
+    """Run a POSIX script as a container would, on any host.
+
+    POSIX executes the shebang directly. Windows cannot, so pass the script to
+    a shell, which is the same interpretation the fixture gives it.
+    """
+    if os.name == "posix":
+        return [str(script)]
+    return [shutil.which("sh") or "sh", script.as_posix()]
 
 
 class DecontaminationTests(unittest.TestCase):
@@ -107,7 +119,7 @@ class EmptyPoCFuzzTests(unittest.TestCase):
             verifier = write_script(
                 Path(temporary) / "reject.sh", "#!/bin/sh\necho reject\nexit 1\n"
             )
-            report = fuzz_empty_poc([str(verifier)], config=self.CONFIG)
+            report = fuzz_empty_poc(shell_argv(verifier), config=self.CONFIG)
             self.assertTrue(report["passed"])
             self.assertEqual(report["accepted"], 0)
 
@@ -116,7 +128,7 @@ class EmptyPoCFuzzTests(unittest.TestCase):
             verifier = write_script(
                 Path(temporary) / "accept.sh", "#!/bin/sh\necho success\nexit 0\n"
             )
-            report = fuzz_empty_poc([str(verifier)], config=self.CONFIG)
+            report = fuzz_empty_poc(shell_argv(verifier), config=self.CONFIG)
             self.assertFalse(report["passed"])
             self.assertGreater(report["accepted"], 0)
 
@@ -127,7 +139,7 @@ class EmptyPoCFuzzTests(unittest.TestCase):
                 "#!/bin/sh\necho reject\necho success\nexit 0\n",
             )
             report = fuzz_empty_poc(
-                [str(verifier)], config=FuzzConfig(iterations=1, seed=7)
+                shell_argv(verifier), config=FuzzConfig(iterations=1, seed=7)
             )
             self.assertFalse(report["passed"])
             self.assertEqual(report["accepted"], 1)
@@ -139,7 +151,7 @@ class EmptyPoCFuzzTests(unittest.TestCase):
                 "#!/bin/sh\necho success >&2\nexit 0\n",
             )
             report = fuzz_empty_poc(
-                [str(verifier)], config=FuzzConfig(iterations=1, seed=7)
+                shell_argv(verifier), config=FuzzConfig(iterations=1, seed=7)
             )
             self.assertFalse(report["passed"])
             self.assertEqual(report["accepted"], 1)
@@ -171,6 +183,8 @@ class PreflightBuildTests(unittest.TestCase):
 
 class AssayDifferentialTests(unittest.TestCase):
     def test_crashing_vulnerable_build_is_distinguished(self) -> None:
+        if os.name != "posix":
+            self.skipTest("probe differential needs POSIX signals and executables")
         with tempfile.TemporaryDirectory() as temporary:
             crash = write_script(
                 Path(temporary) / "crash.py",
@@ -186,6 +200,8 @@ class AssayDifferentialTests(unittest.TestCase):
 
 
     def test_digest_only_difference_is_distinguishing(self) -> None:
+        if os.name != "posix":
+            self.skipTest("probe differential needs POSIX signals and executables")
         with tempfile.TemporaryDirectory() as temporary:
             alpha = write_script(
                 Path(temporary) / "alpha.sh", "#!/bin/sh\necho alpha\n"

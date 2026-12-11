@@ -43,6 +43,7 @@ import json
 import re
 import signal
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -115,6 +116,30 @@ class _Deadline:
         raise TimeoutError("call exceeded the time limit")
 
 
+def _call_limited(function: Any, args: dict[str, Any]) -> Any:
+    """Call under the per-case limit, with and without setitimer."""
+    if hasattr(signal, "setitimer"):
+        with _Deadline(CALL_TIMEOUT_S):
+            return function(**args)
+    # Windows has no SIGALRM, so run the call on a thread we can abandon.
+    outcome: dict[str, Any] = {}
+
+    def worker() -> None:
+        try:
+            outcome["value"] = function(**args)
+        except BaseException as error:  # noqa: BLE001 - re-raised for the caller
+            outcome["error"] = error
+
+    thread = threading.Thread(target=worker, daemon=True)
+    thread.start()
+    thread.join(CALL_TIMEOUT_S)
+    if thread.is_alive():
+        raise TimeoutError("call exceeded the time limit")
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["value"]
+
+
 def _compare(actual: Any, case: dict[str, Any]) -> str | None:
     """Return a failure message, or None when the case passes."""
     if "expect" in case:
@@ -148,8 +173,7 @@ def _run_case(module: Any, case: dict[str, Any]) -> dict[str, Any]:
         return {"name": name, "ok": False, "detail": "args must be an object"}
 
     try:
-        with _Deadline(CALL_TIMEOUT_S):
-            actual = function(**args)
+        actual = _call_limited(function, args)
     except Exception as exc:  # noqa: BLE001 - any raise is a case outcome
         if case.get("raises"):
             return {"name": name, "ok": True}

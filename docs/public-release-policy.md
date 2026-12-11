@@ -8,7 +8,7 @@ This policy applies to files added to GitHub, including generated artifacts.
 The repository publishes **public infrastructure** only:
 
 - Project documentation, reproducibility procedures, and audit notes.
-- The twenty-two CPU-only, offline Harbor tasks (twenty behavioral fixtures,
+- The twenty-three CPU-only, offline Harbor tasks (twenty-one behavioral fixtures,
   one native differential build, one inventory smoke test) and their static
   validator.
 - The `rl/` research scaffold: Miles launch configuration,

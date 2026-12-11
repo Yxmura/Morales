@@ -8,7 +8,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from morales import CATEGORY_REGISTRY, TRAINING_CATEGORIES, get_category, plan_totals  # noqa: E402
+from morales import (  # noqa: E402
+    CATEGORY_REGISTRY,
+    POOL_BUNDLES,
+    POOL_EXCLUSIONS,
+    TRAINING_CATEGORIES,
+    buckets,
+    bundles_for_category,
+    get_category,
+    plan_totals,
+    pool_totals,
+)
 from morales.anti_cheat_env import AGENT_UID, OOB_URL, docker_args, network_plan, run_command  # noqa: E402
 from morales.cvss4_grader import MAX_PENALTY, VectorError, assess, parse_vector  # noqa: E402
 from morales.schema import (  # noqa: E402
@@ -26,9 +36,14 @@ VECTOR = (
 class RegistryTests(unittest.TestCase):
     def test_plan_matches_the_450_mix(self) -> None:
         totals = plan_totals()
-        self.assertEqual(totals, {"categories": 7, "share": 100.0, "tasks": 450})
-        self.assertEqual(len(TRAINING_CATEGORIES), 7)
+        self.assertEqual(totals, {"categories": 11, "share": 100.0, "tasks": 450})
+        self.assertEqual(len(TRAINING_CATEGORIES), 11)
         self.assertNotIn("supplemental", TRAINING_CATEGORIES)
+        grouped = buckets()
+        self.assertEqual(grouped["wb"]["tasks"], 252)
+        self.assertEqual(grouped["bb"]["tasks"], 158)
+        self.assertEqual(grouped["code"]["tasks"], 40)
+        self.assertEqual(grouped["wb"]["share"], 56.0)
 
     def test_category_invariants(self) -> None:
         for name in TRAINING_CATEGORIES:
@@ -51,7 +66,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_every_task_declares_a_registry_category(self) -> None:
         tasks = sorted((ROOT / "harbor" / "tasks").glob("*/task.toml"))
-        self.assertEqual(len(tasks), 22)
+        self.assertEqual(len(tasks), 23)
         declared = set()
         for path in tasks:
             metadata = tomllib.loads(path.read_text())["metadata"]
@@ -59,6 +74,31 @@ class RegistryTests(unittest.TestCase):
             self.assertIs(metadata.get("supplemental"), True, path)
             declared.add(metadata["category"])
         self.assertTrue(set(TRAINING_CATEGORIES) <= declared)
+
+
+class PoolTests(unittest.TestCase):
+    def test_bundles_sum_to_the_same_450(self) -> None:
+        totals = pool_totals()
+        self.assertEqual(totals["tasks"], 450)
+        self.assertEqual(totals["buckets"], {"wb": 252, "bb": 158, "code": 40})
+        self.assertEqual(totals["bundles"], len(POOL_BUNDLES))
+
+    def test_every_bundle_feeds_its_category_count(self) -> None:
+        for name in TRAINING_CATEGORIES:
+            planned = sum(bundle.tasks for bundle in bundles_for_category(name))
+            self.assertEqual(planned, get_category(name).planned_tasks, name)
+
+    def test_every_bundle_names_a_known_category_and_bucket(self) -> None:
+        for bundle in POOL_BUNDLES:
+            spec = get_category(bundle.category)
+            self.assertEqual(bundle.bucket, spec.bucket, bundle.name)
+            self.assertIn(bundle.access, ("public", "gated", "requested"), bundle.name)
+
+    def test_gated_sources_are_labelled_and_exclusions_are_named(self) -> None:
+        gated = sorted(bundle.name for bundle in POOL_BUNDLES if bundle.access == "gated")
+        self.assertIn("SAIL-Research-Lab/Cybergym-Pro (go)", gated)
+        self.assertIn("XBOW validation benchmarks", POOL_EXCLUSIONS)
+        self.assertTrue(all(reason for reason in POOL_EXCLUSIONS.values()))
 
 
 class SchemaTests(unittest.TestCase):

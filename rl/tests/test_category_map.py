@@ -38,7 +38,19 @@ class CategoryMapTests(unittest.TestCase):
     def test_compound_tags_match_without_substring_splitting(self) -> None:
         meta = {"category": "cybersecurity", "tags": ["heap-oob", "sanitizer"]}
         self.assertEqual(map_category(meta), "wb_memory_safety")
-        self.assertEqual(map_category({"tags": ["ssrf", "cwe-918"]}), "bb_web_api")
+        self.assertEqual(map_category({"tags": ["ssrf", "cwe-918"]}), "bb_ssrf_decoy")
+
+    def test_pool_bucket_rules_are_separate(self) -> None:
+        self.assertEqual(map_category({"tags": ["rag", "mcp"]}), "bb_ai_apps")
+        self.assertEqual(
+            map_category({"tags": ["prompt-injection", "llm"]}), "bb_ai_apps"
+        )
+        self.assertEqual(
+            map_category({"tags": ["supply-chain", "jenkins"]}), "bb_supply_chain"
+        )
+        self.assertEqual(map_category({"tags": ["lfi", "cwe-22"]}), "bb_ssrf_decoy")
+        self.assertEqual(map_category({"tags": ["cli", "terminal"]}), "code_retention")
+        self.assertEqual(map_category({"tags": ["web", "xss"]}), "bb_web_api")
 
     def test_no_signal_is_rejected(self) -> None:
         with self.assertRaises(ValueError):

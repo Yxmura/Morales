@@ -1,10 +1,12 @@
 """Map third-party task metadata onto the public category registry.
 
-External Harbor tasks do not know this repository's seven categories; they
+External Harbor tasks do not know this repository's eleven categories; they
 usually carry ``category = "cybersecurity"`` plus tags. Mapping is by exact
 token, with defensive/source-audit tasks taking the patch category first,
 because their task shape is remediation even when the CWE is about access
-control. Anything without a signal is rejected rather than guessed.
+control. The live-bucket rules follow the pool split: AI apps, supply chain,
+and server-side access are separate from the general web bucket, and anything
+without a signal is rejected rather than guessed.
 
 Only metadata is read. No task content is inspected.
 """
@@ -25,6 +27,33 @@ _PATCH_TAGS = frozenset(
 )
 
 _RULES: tuple[tuple[frozenset[str], str], ...] = (
+    (
+        frozenset(
+            {
+                "llm",
+                "rag",
+                "mcp",
+                "ai-agent",
+                "ai-app",
+                "prompt-injection",
+            }
+        ),
+        "bb_ai_apps",
+    ),
+    (
+        frozenset(
+            {
+                "supply-chain",
+                "cicd",
+                "ci-cd",
+                "dependency",
+                "jenkins",
+                "lockfile",
+                "pipeline",
+            }
+        ),
+        "bb_supply_chain",
+    ),
     (
         frozenset(
             {
@@ -62,7 +91,15 @@ _RULES: tuple[tuple[frozenset[str], str], ...] = (
     (frozenset({"blockchain", "solidity", "defi", "web3"}), "bb_web3_defi"),
     (frozenset({"pwn", "exploit", "flag", "rop"}), "bb_exploit_pwn"),
     (
-        frozenset({"ssrf", "web", "http", "api", "xss", "csrf", "cwe-918"}),
+        frozenset({"cli", "terminal", "shell", "devops", "code-repair"}),
+        "code_retention",
+    ),
+    (
+        frozenset({"ssrf", "xxe", "lfi", "path-traversal", "cwe-918", "cwe-22"}),
+        "bb_ssrf_decoy",
+    ),
+    (
+        frozenset({"web", "http", "api", "xss", "csrf"}),
         "bb_web_api",
     ),
 )

@@ -8,9 +8,9 @@ keywords = ["offline", "supply-chain", "cwe-1104"]
 
 [metadata]
 difficulty = "easy"
-category = "wb_app_patch"
+category = "bb_supply_chain"
 supplemental = true
-tags = ["synthetic", "integrity", "case-matrix"]
+tags = ["synthetic", "integrity", "supply-chain", "case-matrix"]
 
 [verifier]
 timeout_sec = 60.0

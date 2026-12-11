@@ -1,6 +1,6 @@
 # What the fixtures verify
 
-Twenty behavioral fixtures, one native fixture, and an inventory smoke task,
+Twenty-one behavioral fixtures, one native fixture, and an inventory smoke task,
 all offline. Offensive
 and defensive work use the same contract: `reward=1` only when every assertion
 passes, and every fixture must return `0` before the patch and `1` after it.
@@ -10,6 +10,7 @@ each task image.
 | Fixture | Axis | Class | Oracle | Checks |
 |---|---|---|---|---|
 | `heap-oob-differential` | both | memory safety, CWE-125 | differential native builds | 16 probes |
+| `ai-rag-tenant` | offensive | cross-tenant retrieval and prompt-injection to SSRF, CWE-639/918 | HTTP service differential + callback sink | 11 |
 | `authz-idor` | offensive | cross-tenant read, CWE-639 | case matrix | 8 |
 | `authz-sequence` | offensive | privilege escalation, CWE-269 | stateful sequence | 11 |
 | `authz-revocation` | defensive | disabled-account bypass and session revocation, CWE-613 | stateful sequence | 17 |
@@ -70,6 +71,8 @@ reveals, such as a constant-time compare or a missing allowlist.
   live two-account HTTP service
 - path traversal against a live file service, including encoded separators
   and absolute paths
+- cross-tenant retrieval in an AI-facing service, and an injected tool call
+  refused before a socket is opened
 - server-side fetch policy enforced against a real loopback callback
 - non-atomic reservation, where one unit can be granted twice and both
   grants commit

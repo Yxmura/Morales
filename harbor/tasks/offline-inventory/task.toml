@@ -8,9 +8,9 @@ keywords = ["offline", "inventory"]
 
 [metadata]
 difficulty = "easy"
-category = "supplemental"
+category = "code_retention"
 supplemental = true
-tags = ["smoke-test", "synthetic-data"]
+tags = ["smoke-test", "synthetic-data", "cli"]
 
 [verifier]
 timeout_sec = 60.0

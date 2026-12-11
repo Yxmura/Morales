@@ -10,11 +10,11 @@ independent verifier agree.
 
 ## What exists today (Stage 0)
 
-- 251 tests (64 workspace + 187 scaffold) and two CPU-only CI workflows.
+- 257 tests (69 workspace + 188 scaffold) and two CPU-only CI workflows.
 - `make harbor`: a real Docker fixture with a 16-byte guard-page read. The empty
   submission gets `reward=0`, the published patch gets `reward=1`, both under
   `--network none`.
-- Twenty behavioral fixtures across offensive and defensive work: access
+- Twenty-one behavioral fixtures across offensive and defensive work: access
   control, multi-step escalation, disabled-account revocation, injection,
   SSRF, web sessions and CSRF, JWT verification, token arithmetic, policy
   evaluation, cloud configuration, dependency integrity, crypto hygiene,

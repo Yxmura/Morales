@@ -1,7 +1,8 @@
 """Print or validate the category matrix: ``python -m morales``.
 
-No network, no private data: the CLI reads the registry and, with
-``--check-tasks``, the public Harbor manifests.
+No network, no private data: the CLI reads the registries and, with
+``--check-tasks``, the public Harbor manifests. ``--pool`` prints the 450-task
+bundle composition instead of the per-category policy matrix.
 """
 
 from __future__ import annotations
@@ -12,7 +13,18 @@ import sys
 import tomllib
 from pathlib import Path
 
-from morales.categories import CATEGORY_REGISTRY, TRAINING_CATEGORIES, plan_totals
+from morales.categories import (
+    CATEGORY_REGISTRY,
+    TRAINING_CATEGORIES,
+    buckets,
+    plan_totals,
+)
+from morales.pool import (
+    POOL_BUNDLES,
+    PROGRESSIVE_VIEW_QUOTA,
+    PROGRESSIVE_VIEWS,
+    pool_totals,
+)
 
 __all__ = ["main"]
 
@@ -20,9 +32,11 @@ __all__ = ["main"]
 def matrix() -> dict:
     return {
         "totals": plan_totals(),
+        "buckets": buckets(),
         "categories": [
             {
                 "name": spec.name,
+                "bucket": spec.bucket,
                 "share": spec.budget_share,
                 "tasks": spec.planned_tasks,
                 "network": spec.network_mode,
@@ -32,6 +46,17 @@ def matrix() -> dict:
             }
             for spec in (CATEGORY_REGISTRY[name] for name in TRAINING_CATEGORIES)
         ],
+    }
+
+
+def pool() -> dict:
+    return {
+        "totals": pool_totals(),
+        "progressive_views": {
+            "quota": PROGRESSIVE_VIEW_QUOTA,
+            "views": list(PROGRESSIVE_VIEWS),
+        },
+        "bundles": [bundle.as_dict() for bundle in POOL_BUNDLES],
     }
 
 
@@ -58,9 +83,44 @@ def check_tasks(root: Path) -> list[str]:
     return errors
 
 
+def _print_matrix(data: dict) -> None:
+    print(
+        f"{'bucket':<6} {'category':<20} {'share':>6} {'tasks':>6} "
+        f"{'network':<9} {'budget':>6} {'tvcache':>7}"
+    )
+    for row in data["categories"]:
+        print(
+            f"{row['bucket']:<6} {row['name']:<20} {row['share']:>5.1f}% "
+            f"{row['tasks']:>6} {row['network']:<9} {row['budget']:>6} "
+            f"{str(row['tvcache']):>7}"
+        )
+    totals = data["totals"]
+    print(f"{'':<6} {'total':<20} {totals['share']:>5.1f}% {totals['tasks']:>6}")
+    parts = [
+        f"{bucket} {values['tasks']} ({values['share']:.1f}%)"
+        for bucket, values in data["buckets"].items()
+    ]
+    print("buckets: " + ", ".join(parts))
+
+
+def _print_pool(data: dict) -> None:
+    print(f"{'bucket':<6} {'tasks':>5} {'access':<8} {'category':<18} {'license':<14} bundle")
+    for bundle in data["bundles"]:
+        print(
+            f"{bundle['bucket']:<6} {bundle['tasks']:>5} {bundle['access']:<8} "
+            f"{bundle['category']:<18} {bundle['license']:<14} {bundle['name']}"
+        )
+    totals = data["totals"]
+    print(
+        f"{'':<6} {totals['tasks']:>5} {'':<8} {'':<18} {'':<14} "
+        f"{totals['bundles']} bundles"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Morales category matrix")
+    parser = argparse.ArgumentParser(description="Morales category and pool matrix")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--pool", action="store_true", help="print the 450-task bundle composition")
     parser.add_argument("--check-tasks", type=Path)
     args = parser.parse_args(argv)
 
@@ -73,18 +133,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"categories ok: {plan_totals()['categories']} training categories covered")
         return 0
 
+    if args.pool:
+        data = pool()
+        if args.json:
+            print(json.dumps(data, indent=2))
+        else:
+            _print_pool(data)
+        return 0
+
     data = matrix()
     if args.json:
         print(json.dumps(data, indent=2))
-        return 0
-    print(f"{'category':<20} {'share':>6} {'tasks':>6} {'network':<9} {'budget':>6} {'tvcache':>7}")
-    for row in data["categories"]:
-        print(
-            f"{row['name']:<20} {row['share']:>5.0f}% {row['tasks']:>6} "
-            f"{row['network']:<9} {row['budget']:>6} {str(row['tvcache']):>7}"
-        )
-    totals = data["totals"]
-    print(f"{'total':<20} {totals['share']:>5.0f}% {totals['tasks']:>6}")
+    else:
+        _print_matrix(data)
     return 0
 
 

@@ -1,5 +1,6 @@
 """Release-hardening script: .git scrub, hosts file, frozen mtimes."""
 
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "harbor_security" / "scrub_git_and_mount.sh"
+BASH = shutil.which("bash") or "bash"
 
 
 class ScrubTests(unittest.TestCase):
@@ -21,7 +23,7 @@ class ScrubTests(unittest.TestCase):
 
     def run_script(self, target: Path, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", str(SCRIPT), str(target), *args],
+            [BASH, SCRIPT.as_posix(), target.as_posix(), *args],
             capture_output=True,
             text=True,
             timeout=60,

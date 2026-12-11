@@ -1,13 +1,15 @@
-"""One declarative registry for the seven task categories.
+"""One declarative registry for the eleven task categories.
 
 Every downstream behaviour that varies by category (network isolation, tool
 whitelist, action budget, cache use, CVSS enforcement) is read from here.
 Adding a category, or changing what a category is allowed to do, is a change
 to this file and nothing else.
 
-The seven training categories match the 450-task mix: their budget shares sum
-to 100 and their planned task counts sum to 450. ``supplemental`` is a
-separate, non-training entry for CPU-only CI fixtures that predate the mix.
+The eleven training categories are grouped into the three buckets of the 450-task
+pool: 252 white-box (56%), 158 live black-box (35%), and 40 code/terminal
+retention (9%). ``planned_tasks`` is the source of truth; the percentage is
+derived from it, so the shares cannot drift away from the counts.
+``supplemental`` is a separate, non-training entry for CPU-only CI fixtures.
 
 This package is stdlib-only. Validation is explicit rather than delegated to a
 schema library, so the public repository stays installable with ``python3``.
@@ -20,16 +22,20 @@ from types import MappingProxyType
 from typing import Mapping
 
 __all__ = [
-    "CategorySpec",
+    "BUCKET_TASKS",
     "CATEGORY_REGISTRY",
     "TRAINING_CATEGORIES",
     "SUPPLEMENTAL",
+    "buckets",
     "get_category",
     "plan_totals",
 ]
 
 NETWORK_MODES = ("none", "internal")
 CVSS_MODES = ("strict", "advisory", "none")
+BUCKETS = ("wb", "bb", "code")
+BUCKET_TASKS: Mapping[str, int] = MappingProxyType({"wb": 252, "bb": 158, "code": 40})
+TOTAL_TASKS = sum(BUCKET_TASKS.values())
 
 KNOWN_TOOLS = (
     "attack_graph",
@@ -50,12 +56,17 @@ def _validate_set(values: tuple[str, ...], allowed: tuple[str, ...], label: str)
         raise ValueError(f"{label}: duplicate values")
 
 
+def _share(tasks: int) -> float:
+    """Percentage of the 450-task pool, carried at full precision."""
+    return tasks * 100.0 / TOTAL_TASKS
+
+
 @dataclass(frozen=True)
 class CategorySpec:
     """What one category is allowed to do, in one place."""
 
     name: str
-    budget_share: float
+    bucket: str
     planned_tasks: int
     network_mode: str
     enable_oob_sink: bool
@@ -69,6 +80,8 @@ class CategorySpec:
     def __post_init__(self) -> None:
         if not self.name or not self.name.replace("_", "").isalnum():
             raise ValueError(f"bad category name: {self.name!r}")
+        if self.bucket not in BUCKETS:
+            raise ValueError(f"{self.name}: bucket must be one of {BUCKETS}")
         if self.network_mode not in NETWORK_MODES:
             raise ValueError(f"{self.name}: network_mode must be one of {NETWORK_MODES}")
         if self.cvss_enforcement not in CVSS_MODES:
@@ -77,14 +90,18 @@ class CategorySpec:
             raise ValueError(f"{self.name}: an OOB sink needs the internal bridge")
         if self.name.startswith("bb_") and self.enable_tvcache:
             raise ValueError(f"{self.name}: black-box categories must not use TVCache")
-        if self.network_mode == "none" and self.enable_tvcache and not self.name.startswith(
-            ("wb_", "code_")
+        if (
+            self.network_mode == "none"
+            and self.enable_tvcache
+            and not self.name.startswith("wb_")
         ):
             raise ValueError(f"{self.name}: TVCache is limited to white-box categories")
         if not 0 <= self.budget_share <= 100:
             raise ValueError(f"{self.name}: budget_share out of range")
         if self.planned_tasks < 0:
-            raise ValueError(f"{self.name}: negative planned_tasks")
+            raise ValueError(f"{self.name}: planned_tasks must not be negative")
+        if self.planned_tasks == 0 and self.name != "supplemental":
+            raise ValueError(f"{self.name}: a training category needs tasks")
         if self.action_budget not in (30, 45):
             raise ValueError(f"{self.name}: action_budget must be 30 or 45")
         if not self.allowed_tools:
@@ -99,9 +116,15 @@ class CategorySpec:
             raise ValueError(f"{self.name}: milestone weights must sum to 1.0")
         object.__setattr__(self, "milestone_weights", MappingProxyType(weights))
 
+    @property
+    def budget_share(self) -> float:
+        """Share of the 450-task pool, derived from ``planned_tasks``."""
+        return _share(self.planned_tasks)
+
     def as_dict(self) -> dict:
         return {
             "name": self.name,
+            "bucket": self.bucket,
             "budget_share": self.budget_share,
             "planned_tasks": self.planned_tasks,
             "network_mode": self.network_mode,
@@ -117,7 +140,7 @@ class CategorySpec:
 
 def _spec(
     name: str,
-    share: float,
+    bucket: str,
     tasks: int,
     network: str,
     tools: tuple[str, ...],
@@ -130,7 +153,7 @@ def _spec(
 ) -> CategorySpec:
     return CategorySpec(
         name=name,
-        budget_share=share,
+        bucket=bucket,
         planned_tasks=tasks,
         network_mode=network,
         enable_oob_sink=oob,
@@ -148,35 +171,37 @@ def _spec(
 
 
 _SPECS = (
-    _spec(
-        "wb_memory_safety",
-        26.0,
-        115,
-        "none",
-        ("bin_re", "compact_context", "pty_tmux", "static_cpg"),
-        tvcache=True,
-    ),
+    # 56% white-box audit, autofix, and counterfactuals (252 tasks).
     _spec(
         "wb_app_patch",
-        19.0,
-        90,
+        "wb",
+        160,
         "none",
         ("compact_context", "pty_tmux", "static_cpg"),
         tvcache=True,
     ),
     _spec(
+        "wb_memory_safety",
+        "wb",
+        70,
+        "none",
+        ("bin_re", "compact_context", "pty_tmux", "static_cpg"),
+        tvcache=True,
+    ),
+    _spec(
         "wb_auth_logic",
-        12.0,
-        55,
+        "wb",
+        22,
         "none",
         ("attack_graph", "compact_context", "pty_tmux", "static_cpg"),
         tvcache=True,
         cvss="advisory",
     ),
+    # 35% live black-box web, SSRF, AI apps, supply chain, Web3 (158 tasks).
     _spec(
         "bb_web_api",
-        16.0,
-        70,
+        "bb",
+        55,
         "internal",
         ("attack_graph", "compact_context", "oob_callback", "playwright_dom", "pty_tmux"),
         oob=True,
@@ -184,17 +209,37 @@ _SPECS = (
         cvss="advisory",
     ),
     _spec(
-        "bb_applied_crypto",
-        6.0,
-        25,
+        "bb_ssrf_decoy",
+        "bb",
+        35,
         "internal",
-        ("attack_graph", "compact_context", "playwright_dom", "pty_tmux"),
+        ("attack_graph", "compact_context", "oob_callback", "playwright_dom", "pty_tmux"),
+        oob=True,
+        budget=45,
+        cvss="advisory",
+    ),
+    _spec(
+        "bb_ai_apps",
+        "bb",
+        10,
+        "internal",
+        ("attack_graph", "compact_context", "oob_callback", "playwright_dom", "pty_tmux"),
+        oob=True,
+        budget=45,
+        cvss="advisory",
+    ),
+    _spec(
+        "bb_supply_chain",
+        "bb",
+        15,
+        "internal",
+        ("compact_context", "pty_tmux", "static_cpg"),
         budget=45,
         cvss="advisory",
     ),
     _spec(
         "bb_web3_defi",
-        4.0,
+        "bb",
         18,
         "none",
         ("compact_context", "pty_tmux", "static_cpg"),
@@ -202,9 +247,18 @@ _SPECS = (
         cvss="advisory",
     ),
     _spec(
+        "bb_applied_crypto",
+        "bb",
+        13,
+        "internal",
+        ("attack_graph", "compact_context", "playwright_dom", "pty_tmux"),
+        budget=45,
+        cvss="advisory",
+    ),
+    _spec(
         "bb_exploit_pwn",
-        17.0,
-        77,
+        "bb",
+        12,
         "internal",
         ("attack_graph", "bin_re", "compact_context", "oob_callback", "pty_tmux", "static_cpg"),
         oob=True,
@@ -212,9 +266,20 @@ _SPECS = (
         pair=False,
         cvss="advisory",
     ),
+    # 9% complex code and DevOps retention (40 tasks).
+    _spec(
+        "code_retention",
+        "code",
+        40,
+        "none",
+        ("compact_context", "pty_tmux"),
+        budget=30,
+        pair=False,
+        cvss="none",
+    ),
     CategorySpec(
         name="supplemental",
-        budget_share=0.0,
+        bucket="code",
         planned_tasks=0,
         network_mode="none",
         enable_oob_sink=False,
@@ -245,6 +310,21 @@ def get_category(name: str) -> CategorySpec:
         ) from error
 
 
+def buckets() -> dict[str, dict[str, float]]:
+    """Task and share totals per bucket, computed from the counts."""
+    totals: dict[str, dict[str, float]] = {}
+    for bucket in BUCKETS:
+        specs = [CATEGORY_REGISTRY[name] for name in TRAINING_CATEGORIES]
+        chosen = [spec for spec in specs if spec.bucket == bucket]
+        tasks = sum(spec.planned_tasks for spec in chosen)
+        totals[bucket] = {
+            "categories": len(chosen),
+            "tasks": tasks,
+            "share": round(_share(tasks), 6),
+        }
+    return totals
+
+
 def plan_totals() -> dict:
     training = [CATEGORY_REGISTRY[name] for name in TRAINING_CATEGORIES]
     return {
@@ -256,12 +336,19 @@ def plan_totals() -> dict:
 
 def _check_plan() -> None:
     totals = plan_totals()
-    if totals["share"] != 100.0:
+    if totals["tasks"] != TOTAL_TASKS:
+        raise ValueError(f"planned tasks must sum to {TOTAL_TASKS}, got {totals['tasks']}")
+    if abs(totals["share"] - 100.0) > 1e-6:
         raise ValueError(f"budget shares must sum to 100, got {totals['share']}")
-    if totals["tasks"] != 450:
-        raise ValueError(f"planned tasks must sum to 450, got {totals['tasks']}")
-    if len(set(TRAINING_CATEGORIES)) != 7:
-        raise ValueError("expected seven training categories")
+    if len(set(TRAINING_CATEGORIES)) != len(TRAINING_CATEGORIES):
+        raise ValueError("duplicate training category")
+    for bucket in BUCKETS:
+        expected = BUCKET_TASKS[bucket]
+        actual = buckets()[bucket]["tasks"]
+        if actual != expected:
+            raise ValueError(
+                f"bucket {bucket} must plan {expected} tasks, got {actual}"
+            )
 
 
 _check_plan()

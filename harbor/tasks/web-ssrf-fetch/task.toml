@@ -8,7 +8,7 @@ keywords = ["offline", "web", "ssrf", "cwe-918"]
 
 [metadata]
 difficulty = "medium"
-category = "bb_web_api"
+category = "bb_ssrf_decoy"
 supplemental = true
 tags = ["synthetic", "http-service", "ssrf"]
 

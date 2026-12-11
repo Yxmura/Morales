@@ -143,7 +143,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/preflight_and_fuzz.py` | vul/fix build matrix and zero-percent empty-PoC acceptance fuzzer | 4, 8 kill gate |
 | `harbor_security/assay_diff_oracle.py` | C/C++ `-g` DWARF OOB metadata and vul/fix differential probe-and-resume | 4, 7 |
 | `harbor_security/launch_guard.py` | Machine-checks the 22 launch traps: forbidden flags, required invariants, environment contract, placement and secret scan | 8 |
-| `harbor_security/ingest/` | Harbor-task adapter and strict JSONL manifest loader emitting `TaskRecord`; `adapters/category_map.py` maps public manifests onto the seven registry categories by exact tag token and refuses to guess; private dataset adapters stay out of the public tree | 2, 6.1 |
+| `harbor_security/ingest/` | Harbor-task adapter and strict JSONL manifest loader emitting `TaskRecord`; `adapters/category_map.py` maps public manifests onto the eleven registry categories by exact tag token and refuses to guess; private dataset adapters stay out of the public tree | 2, 6.1 |
 | `harbor_security/wrap_harbor_bundle.py` | Writes a sanitized Harbor bundle skeleton: offline phases, VCS exclusion, epoch timestamps, and an internal-bridge note | 4, 6.3 |
 | `../harbor/tasks/heap-oob-differential/` | Synthetic C fixture with a one-byte heap OOB read, a guard-page patch verifier, and a submission gate exercised by the empty-PoC fuzzer in CI | 4, 8 kill gate |
 | `harbor_security/oracle_matrix.py` | Case-matrix oracle for behavioral bugs: declared calls, value/substring assertions, static rules, per-call time limit | 4, 8 |
@@ -151,7 +151,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/answer_oracle.py` | Artifact oracle: compares `answer.json` fields to ground truth and refuses a fixture whose expected values cannot be found in the evidence | 4, 8 |
 | `../harbor/tasks/*/` | Twenty pure-Python behavioral fixtures: access control, privilege escalation, disabled-account revocation, injection and output escaping, in-process and service SSRF, sessions and CSRF, JWT, token arithmetic, policy evaluation, cloud configuration, dependency integrity, crypto, malware triage, alert triage, page retention, a two-account HTTP service, a path-confined file service, and an atomic reservation service; each must fail before the fix and pass after it. A supplemental inventory task and the Docker C fixture sit alongside them | 4, 8 |
 | `eval/run_evals.py` | Planning runners for all quarantined suites plus the Stage-3 cascade; the public default is dry-run, no live adapter or task content is bundled, and execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
-| `tests/` | 187 offline unit tests covering every contract above | 8 |
+| `tests/` | 188 offline unit tests covering every contract above | 8 |
 
 Node groups, quotas, and spot pricing are Nebius Compute and billing
 resources, not Kubernetes custom resources. `configs/nebius_bootstrap.sh`

@@ -43,6 +43,32 @@ PyYAML is optional. When it is installed, the launch guard also inspects the
 Kubernetes objects structurally; without it that one sub-check is skipped with
 a warning, not a failure.
 
+## Hosts
+
+Linux is the CI host and runs every gate natively. macOS is POSIX as well; its
+only gap is `readelf` for the DWARF probe, which self-skips. Windows works two
+ways, both tested green:
+
+- **WSL** is the closest match to CI and to the container images. Inside the
+  WSL shell, run the same commands from this guide.
+- **Native Windows** needs Python 3.11+ and Git for Windows, which supplies
+  `bash`; GNU make (`scoop install make`) is needed only for the `make` shortcuts,
+  and `python scripts/dev.py check` is the same run. The runner resolves `bash`
+  to an absolute path:
+  a bare `bash` reaches the WSL launcher in `System32` first, which drops the
+  environment block and POSIX paths. The HTTP oracles read the app's readiness
+  line on a thread rather than with `select`, because Windows cannot poll a
+  pipe.
+
+Three probe tests self-skip on native Windows, each with a printed reason: the
+two Assay differential probes need POSIX signals and real executables, and the
+DWARF probe needs `cc` and `readelf`. They run in the Docker fixtures and in
+WSL. No gate reaches the network.
+
+The Docker gates need a running daemon. Under WSL that means starting it once
+per boot (`sudo dockerd` in the background) or enabling systemd in
+`/etc/wsl.conf` and `sudo systemctl enable --now docker`.
+
 ## Layout
 
 | Path | What lives there | Change it when |
@@ -53,7 +79,7 @@ a warning, not a failure.
 | `rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behavior and isolation |
 | `rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
 | `rl/eval/` | Benchmark plans and the Stage-3 cascade | evaluation coverage |
-| `harbor/tasks/` | Twenty-two synthetic Harbor fixtures: one native, twenty behavioral, one smoke | container and oracle contracts |
+| `harbor/tasks/` | Twenty-three synthetic Harbor fixtures: one native, twenty-one behavioral, one smoke | container and oracle contracts |
 | `scripts/` | Public release guard, Harbor validator, developer runner | repository tooling |
 | `tests/` | Workspace tests for the repository tooling | tooling behavior |
 
@@ -221,6 +247,7 @@ non-placeholder IP addresses.
 | `no CMD=( ... ) block found` | The launch script shape changed | Keep the `CMD=(` array or pass `--argv` |
 | `blocklist ... does not match` | Decontamination parameters drifted | Rebuild the blocklist with the current config |
 | Docker checks fail locally but CI passes | Docker daemon or base-image access | `make check` is Docker-free; use `make harbor` when Docker works |
+| A probe test skips on Windows | No POSIX signals or `cc`/`readelf` | Expected; run `make check` in WSL or the Docker fixtures |
 
 For a failing gate, `--verbose` shows the captured tail; `--json` gives the
 same data to an editor or script.

@@ -8,7 +8,7 @@ output exists.
 
 Present in this repository, and verifiable offline:
 
-- Twenty-two CPU-only Harbor tasks: twenty behavioral fixtures, one native
+- Twenty-three CPU-only Harbor tasks: twenty-one behavioral fixtures, one native
   differential build, one inventory smoke test. Each scores `0` unpatched and
   `1` patched, on host Python and inside its own image.
 - The verifier-side machinery: category registry, strict contracts, CVSS v4.0

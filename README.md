@@ -29,10 +29,10 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 251 tests, 20 fixtures both ways, layout, release guard, docs links | Python, ~37 s |
+| `make check` | 257 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
-| `make fixtures` | runs the twenty behavioral fixtures before and after the fix | Python, ~11 s |
+| `make fixtures` | runs the twenty-one behavioral fixtures before and after the fix | Python, ~12 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
@@ -78,7 +78,7 @@ submissions, none accepted. The last two are the real verifier on an empty
 submission and on the published patch. Summary fields only; the full JSON
 includes DWARF locations and per-iteration detail.
 
-`make harbor` is the native fixture. Twenty behavioral fixtures also run
+`make harbor` is the native fixture. Twenty-one behavioral fixtures also run
 without Docker, each required to fail unpatched and pass patched: cross-tenant
 access, multi-step escalation, disabled-account revocation, injection, SSRF,
 sessions and CSRF, JWT verification, token arithmetic, deny precedence, cloud
@@ -129,10 +129,10 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 64 tests, no network, no GPU.
+# 69 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 187 tests covering every contract below.
+# 188 tests covering every contract below.
 python3 -m unittest discover -s rl/tests -p 'test_*.py'
 
 # Static contracts: Harbor layout, release boundary, 91 launch checks.
@@ -156,11 +156,11 @@ Python 3.11+ and the standard library. Docker is needed only for `make harbor`,
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 64 tests in 17.892s
+Ran 69 tests in 17.892s
 OK
 
 $ python3 -m unittest discover -s rl/tests -p 'test_*.py'
-Ran 187 tests in 5.760s
+Ran 188 tests in 5.760s
 OK
 
 $ python3 rl/harbor_security/launch_guard.py --all
@@ -195,7 +195,8 @@ flowchart LR
 | Scoring | CVSS v4.0 base score from the specification tables, plus the evidence-calibrated penalty | `morales/cvss4.py`, `morales/cvss4_data.py`, `morales/cvss4_grader.py` |
 | Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `trainer/teacher_policy.py` |
 | Launch | 91 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
-| Categories | seven training categories in one registry: tool whitelist, network mode, budget, cache use, CVSS mode; `python3 -m morales` prints the matrix | `morales/categories.py` |
+| Categories | eleven training categories in three buckets: tool whitelist, network mode, budget, cache use, CVSS mode; `python3 -m morales` prints the matrix | `morales/categories.py` |
+| Pool | the 450-task bundle composition: per-source counts, license status, and access state, checked against the registry | `morales/pool.py` |
 | Contracts | strict task, finding, and verifier records; unknown keys fail | `morales/schema.py` |
 | Evaluation | planning manifests for 24 benchmark suites; the public runner is dry-run only and needs a private adapter plus an authorization flag | `eval/run_evals.py` |
 
@@ -252,7 +253,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty-one security fixtures, 251 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-two security fixtures, 257 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -267,20 +268,20 @@ No stage is claimed before its output exists.
 Morales/
 ├── README.md
 ├── docs/                  proposal, policy, roadmap, developer guide
-├── harbor/tasks/          twenty-two CPU-only tasks, twenty-one of them security
+├── harbor/tasks/          twenty-three CPU-only tasks, twenty-two of them security
 │   ├── heap-oob-differential/   the Docker C fixture
 │   ├── offline-inventory/       the supplemental smoke task
-│   └── ...                      twenty behavioral fixtures
+│   └── ...                      twenty-one behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 64 tests, no network
+├── tests/                 69 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── trainer/          hooks, agent bridge, rollout, rewards, teacher
     ├── pi_harness/        tools, attack graph, cache, sanitizer
     ├── harbor_security/   scrub, decon, fuzz, oracle, launch guard
     ├── eval/              plans plus one aggregate receipt
-    └── tests/             187 tests
+    └── tests/             188 tests
 ```
 
 Docker checks stay independent of the training code: `make check` never needs
@@ -308,7 +309,8 @@ the daemon. The component inventory is in
 | [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) | setup, module map, extension recipes |
 | [`docs/harbor-environments.md`](docs/harbor-environments.md) | task layout and local builds |
 | [`docs/public-release-policy.md`](docs/public-release-policy.md) | what may and may not be published |
-| [`docs/categories.md`](docs/categories.md) | seven task categories, their limits, and the registry |
+| [`docs/categories.md`](docs/categories.md) | eleven task categories in three buckets, their limits, and the registry |
+| [`docs/training-pool.md`](docs/training-pool.md) | the 450-task composition, source by source, with license and access state |
 | [`docs/coverage.md`](docs/coverage.md) | which classes the fixtures verify, and the gaps |
 | [`docs/pin-audit.md`](docs/pin-audit.md) | what the Miles pin was checked against |
 | [`docs/external-bundles.md`](docs/external-bundles.md) | importing your own vul/fix bundle |

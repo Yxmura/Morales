@@ -27,6 +27,7 @@ class FixtureGateTests(unittest.TestCase):
         self.assertEqual(
             names,
             {
+                "ai-rag-tenant",
                 "authz-idor",
                 "authz-revocation",
                 "authz-sequence",

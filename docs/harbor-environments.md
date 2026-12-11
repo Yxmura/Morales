@@ -1,7 +1,7 @@
 # Harbor environments
 
 The public Harbor scaffold is deliberately CPU-only and offline at task
-runtime. It contains twenty-two synthetic tasks: an inventory smoke test, one
+runtime. It contains twenty-three synthetic tasks: an inventory smoke test, one
 differential native build, fifteen case matrices (two stateful), four HTTP
 services scored against a reference, and one artifact triage task.
 None is a production security benchmark.

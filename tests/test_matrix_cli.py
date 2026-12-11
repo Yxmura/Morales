@@ -28,12 +28,24 @@ class MatrixCliTests(unittest.TestCase):
         data = json.loads(result.stdout)
         self.assertEqual(data["totals"]["tasks"], 450)
         self.assertEqual(data["totals"]["share"], 100.0)
-        self.assertEqual(len(data["categories"]), 7)
+        self.assertEqual(len(data["categories"]), 11)
+        self.assertEqual(
+            {bucket: values["tasks"] for bucket, values in data["buckets"].items()},
+            {"wb": 252, "bb": 158, "code": 40},
+        )
+
+    def test_pool_json_matches_the_matrix(self) -> None:
+        result = run("--pool", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["totals"]["tasks"], 450)
+        self.assertEqual(data["totals"]["buckets"], {"wb": 252, "bb": 158, "code": 40})
+        self.assertEqual(len(data["bundles"]), data["totals"]["bundles"])
 
     def test_check_tasks_accepts_the_repository(self) -> None:
         result = run("--check-tasks", "harbor/tasks")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("7 training categories", result.stdout)
+        self.assertIn("11 training categories", result.stdout)
 
     def test_check_tasks_rejects_an_unknown_category(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

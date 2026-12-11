@@ -28,8 +28,8 @@ import argparse
 import http.client
 import json
 import os
+import queue
 import secrets
-import select
 import shutil
 import signal
 import socket
@@ -83,25 +83,36 @@ def _drop_privileges() -> None:
 
 def _wait_for_ready(process: subprocess.Popen, deadline: float) -> int:
     assert process.stdout is not None
-    buffered = ""
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
+    # Read on a thread: select() cannot poll a pipe on Windows, and the server
+    # announces itself with exactly one JSON line.
+    lines: queue.Queue[bytes | None] = queue.Queue()
+
+    def pump() -> None:
+        try:
+            for raw in iter(process.stdout.readline, b""):
+                lines.put(raw)
+        finally:
+            lines.put(None)
+
+    threading.Thread(target=pump, daemon=True).start()
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             break
-        ready, _, _ = select.select([process.stdout], [], [], 0.1)
-        if not ready:
+        try:
+            raw = lines.get(timeout=min(remaining, 0.1))
+        except queue.Empty:
+            if process.poll() is not None:
+                break
             continue
-        chunk = os.read(process.stdout.fileno(), 4096).decode("utf-8", "replace")
-        if not chunk:
+        if raw is None:
             break
-        buffered += chunk
-        while "\n" in buffered:
-            line, buffered = buffered.split("\n", 1)
-            try:
-                message = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if message.get("ready") and isinstance(message.get("port"), int):
-                return message["port"]
+        try:
+            message = json.loads(raw.decode("utf-8", "replace"))
+        except json.JSONDecodeError:
+            continue
+        if message.get("ready") and isinstance(message.get("port"), int):
+            return message["port"]
 
     tail = ""
     if process.poll() is not None and process.stderr is not None:
@@ -134,7 +145,7 @@ def start_server(app: Path, data: Path, canary: str, label: str) -> tuple[subpro
         "stderr": subprocess.PIPE,
         "text": False,
     }
-    if os.geteuid() == 0:
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
         kwargs["preexec_fn"] = _drop_privileges
     try:
         process = subprocess.Popen(command, **kwargs)

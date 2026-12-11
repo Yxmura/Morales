@@ -8,9 +8,9 @@ keywords = ["offline", "web", "cwe-22", "path-traversal"]
 
 [metadata]
 difficulty = "medium"
-category = "bb_web_api"
+category = "bb_ssrf_decoy"
 supplemental = true
-tags = ["synthetic", "http-service", "path-traversal"]
+tags = ["synthetic", "http-service", "path-traversal", "lfi"]
 
 [verifier]
 timeout_sec = 120.0

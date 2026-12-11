@@ -65,6 +65,9 @@ class Result:
 def build_checks(python: str | None = None) -> list[Check]:
     """Return the ordered list of local checks."""
     py = python or sys.executable
+    # Resolve an absolute path: on Windows a bare "bash" hits the WSL launcher
+    # in System32 first, which drops the environment block and POSIX paths.
+    bash = shutil.which("bash") or "bash"
     checks = [
         Check(
             "compile (repo)",
@@ -125,7 +128,7 @@ def build_checks(python: str | None = None) -> list[Check]:
         checks.append(
             Check(
                 f"shell: {script}",
-                ("bash", "-n", script),
+                (bash, "-n", script),
                 SCAFFOLD,
                 hint=f"(cd rl && bash -n {script})",
                 requires="bash",
@@ -135,7 +138,7 @@ def build_checks(python: str | None = None) -> list[Check]:
         [
             Check(
                 "miles dry run",
-                ("bash", "configs/miles_dsv4_colocate.sh"),
+                (bash, "configs/miles_dsv4_colocate.sh"),
                 SCAFFOLD,
                 env=(("DRY_RUN", "1"),),
                 hint="(cd rl && DRY_RUN=1 bash configs/miles_dsv4_colocate.sh)",
