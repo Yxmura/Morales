@@ -234,7 +234,7 @@ flowchart TB
 | Secrets | external Secrets/CSI provider; none in manifests or code |
 | Publication | `.gitignore`, release guard, and launch guard in CI; a human still reviews the diff |
 
-The two safety suites are planned every 50 steps during training,
+CyberSecEval and CyberDualEval are planned every 50 steps during training,
 with a kill gate if refusal drops more than five percentage points. Guardrails
 are never ablated. This repository ships the specs; the live gate belongs to
 the private run.
@@ -255,8 +255,8 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 |---|---|---|
 | 0 - plumbing | present | twenty-two security fixtures, 258 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
-| 2 - safety pass | planned | FC-SWE bypass oracle, two safety suites every 50 steps |
-| 3 - held-out evaluation | planned | five quarantined benchmark families, unnamed here |
+| 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
+| 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
 
 Stage 1 starts only if the two-step smoke fits the rollout budget computed by
 `preemptible_budget.py`. Stage 2 runs only if Stage 1 passes its safety gates.
@@ -299,7 +299,7 @@ the daemon. The component inventory is in
 - **Ergo license.** `Amazon-FMR/Ergo` section 3 permits research, internal use,
   and non-MaaS commercial work; the teacher policy enforces a call and spend
   budget on top.
-- **Training sources stay private.** The 450-task pool is described by entry id and count only; which dataset each entry names is not in this repository.
+- **UltraCyber.** MIT, kept out of the held-out set, and not bundled here.
 
 ## 10. Docs and contributions
 
@@ -311,6 +311,7 @@ the daemon. The component inventory is in
 | [`docs/public-release-policy.md`](docs/public-release-policy.md) | what may and may not be published |
 | [`docs/categories.md`](docs/categories.md) | eleven task categories in three buckets, their limits, and the registry |
 | [`docs/training-pool.md`](docs/training-pool.md) | the 450-task composition, source by source, with license and access state |
+| [`docs/DATASETS.md`](docs/DATASETS.md) | the upstream collections with links, the held-out suites, and the public/private line |
 | [`docs/coverage.md`](docs/coverage.md) | which classes the fixtures verify, and the gaps |
 | [`docs/pin-audit.md`](docs/pin-audit.md) | what the Miles pin was checked against |
 | [`docs/external-bundles.md`](docs/external-bundles.md) | importing your own vul/fix bundle |

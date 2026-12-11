@@ -37,12 +37,12 @@ and a GPU quota of eight B300s in one region.
 ## Stage 2: the safety pass
 
 Runs only if Stage 1 passes its gates. Adversarial `FC-SWE` bypass oracle,
-the two safety suites every 50 steps with a five-percentage-point
+CyberSecEval and CyberDualEval every 50 steps with a five-percentage-point
 refusal-drop kill gate. Guardrails are never ablated.
 
 ## Stage 3: held-out evaluation
 
-Five quarantined benchmark families, unnamed here, on suites kept out of
+PatchEval, AA Stirrup, Sec-ACE, StrixBench, and BB Arena, on suites kept out of
 training by the CVE/GHSA and 13-gram decontamination checks. Public output is
 aggregates only.
 

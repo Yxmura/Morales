@@ -67,14 +67,18 @@ Stage 2, never a safety gate.
   Fix whatever the baseline breaks in the harness.
 - **Week 2.** Preemptible post-training run. Checkpoints upload every 10 steps.
   Stop on launch-guard failure, a smoke over 25 minutes per step, or a parser
-  failure.
-- **Week 3.** Held-out pass, the two safety suites at step 50, and a
+  failure. The pool is screened from public collections, chief among them
+  CyberForge, Cybergym-Pro, CVE-Factory, UltraCyber, and WebExploitBench;
+  `docs/DATASETS.md` lists every source and every quarantined evaluation.
+- **Week 3.** Held-out pass, CyberSecEval and CyberDualEval at step 50, and a
   report with the numbers and the failures. Weights stay private.
 
 ## Tier 1 public, Tier 2 private
 
 Tier 1 is this repository: the launch contract, the anti-cheat tools, the
-verifier fixture, the budget model, and the evaluation plans. Tier 2 is the
+verifier fixture, the budget model, and the evaluation plans. Collection names,
+upstream links, and the held-out suite list are Tier 1 too, because a firewall
+nobody can inspect is not a firewall. Tier 2 is the curation on top of them: the
 post-trained weights, the curated JSONLs, the traces, the tuned reward
 coefficients, and the Brier threshold. The private half never enters git. The
 public half is enough for someone else to rerun the checks and audit the claim.
@@ -114,7 +118,7 @@ traces, flags, or solutions.
 - Task bundles have nested `.git` removed, one orphan commit, frozen
   timestamps, and tests mounted only after the freeze.
 - Empty-PoC fuzzing must show zero acceptance before any training.
-- The two safety suites run every 50 steps with a five-percent
+- CyberSecEval and CyberDualEval run every 50 steps with a five-percent
   refusal-drop kill gate; guardrails are never ablated.
 - Weights, curated JSONLs, traces, solutions, tuned `tau`, and credentials stay
   outside the public repository.

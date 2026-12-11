@@ -23,7 +23,7 @@ The repository publishes **public infrastructure** only:
 
 **Private artifacts** are never published: model weights and checkpoints, assembled
 training or holdout JSONLs, pre-wrapped benchmark archives, gated dataset
-contents, reward coefficients, the Brier threshold
+contents (including `guan-wang/go`), reward coefficients, the Brier threshold
 tau, RB prompts, MiRL failure clusters, exploit payloads, privileged solutions,
 captured flags, attack traces, credentials, and internal endpoints.
 

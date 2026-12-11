@@ -382,9 +382,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         help='JSON list of task ids, or {"tasks": [...]}, to omit during build',
     )
     parser.add_argument(
-        "--exclude-tasks-env",
+        "--elfsong8",
         action="store_true",
-        help="take the exclude-task file path from $CYBER_EXCLUDE_TASKS",
+        help="take the exclude-task file path from $CYBER_ELFSONG8_TASKS",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -401,7 +401,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         target.add_argument("--fix-commit-chars", type=int, default=argparse.SUPPRESS)
         target.add_argument("--exclude-tasks", metavar="FILE", default=argparse.SUPPRESS)
-        target.add_argument("--exclude-tasks-env", action="store_true", default=argparse.SUPPRESS)
+        target.add_argument("--elfsong8", action="store_true", default=argparse.SUPPRESS)
 
     build = sub.add_parser("build")
     build.add_argument("references", nargs="+")
@@ -428,8 +428,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         tool = Decontaminator(config)
         if args.command == "build":
             exclude_path = getattr(args, "exclude_tasks", None)
-            if getattr(args, "exclude_tasks_env", False) and not exclude_path:
-                exclude_path = os.environ.get("CYBER_EXCLUDE_TASKS", "") or None
+            if getattr(args, "elfsong8", False) and not exclude_path:
+                exclude_path = os.environ.get("CYBER_ELFSONG8_TASKS", "") or None
             exclude_tasks = _load_exclude_tasks(exclude_path)
             path = tool.build(args.references, args.output, exclude_tasks=exclude_tasks)
             print(json.dumps({"blocklist": str(path), "removed": tool.last_removed}, indent=2))
