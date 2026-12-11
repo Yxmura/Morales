@@ -29,7 +29,7 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 257 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
+| `make check` | 258 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the twenty-one behavioral fixtures before and after the fix | Python, ~12 s |
@@ -129,7 +129,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 69 tests, no network, no GPU.
+# 70 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 188 tests covering every contract below.
@@ -156,7 +156,7 @@ Python 3.11+ and the standard library. Docker is needed only for `make harbor`,
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 69 tests in 17.892s
+Ran 70 tests in 17.892s
 OK
 
 $ python3 -m unittest discover -s rl/tests -p 'test_*.py'
@@ -253,7 +253,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty-two security fixtures, 257 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-two security fixtures, 258 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -274,7 +274,7 @@ Morales/
 │   └── ...                      twenty-one behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 69 tests, no network
+├── tests/                 70 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── trainer/          hooks, agent bridge, rollout, rewards, teacher

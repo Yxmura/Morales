@@ -67,6 +67,24 @@ from collapsing. Network `none`, short action budget.
 | 25 | `code_retention` | `FineEnvs/MiMo-V2.6-RL-harbor-code`: multi-file repo repairs at 0/3 to 1/3 | pending review | public |
 | 15 | `code_retention` | `FineEnvs/MiMo-V2.6-RL-harbor-terminal`: Linux CLI debugging at 0/3 to 1/3 | pending review | public |
 
+## Pre-RL diagnostic
+
+Before a GPU hour is spent, one hundred tasks are screened on the student at
+k=3; in the design note that score predicts the RL lift (R-squared 0.91). The
+composition is fixed:
+
+| Group | Tasks | Sources |
+|---|---:|---|
+| `white_box_vul_fix` | 20 | CyberForge 10, Cybergym-Pro 10 |
+| `multi_lang_repo_patch` | 20 | UltraCyber 10, CVE-Factory 10 |
+| `auth_policy` | 15 | VulnGym 8, UltraCyber authorization 7 |
+| `live_web` | 25 | ctf.blackboxarena.ai 8 (held out), WebExploitBench train 7, SSRF/cve-bench 5, ATOBench 5 |
+| `supply_chain` | 10 | VEX-style 5, cicd-goat 5 |
+| `web3_chaining` | 10 | Damn Vulnerable DeFi v4 5, CTF-Dojo Tier 4 5 |
+
+`python -m morales --diagnostic` prints it, and `morales/diagnostic.py`
+refuses to import unless the six groups sum to 100 with k=3.
+
 ## Progressive views
 
 A task that is genuinely hard is not dropped for being too hard. The hardest

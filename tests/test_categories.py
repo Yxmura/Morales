@@ -14,6 +14,8 @@ from morales import (  # noqa: E402
     POOL_EXCLUSIONS,
     TRAINING_CATEGORIES,
     buckets,
+    diagnostic_groups,
+    diagnostic_totals,
     bundles_for_category,
     get_category,
     plan_totals,
@@ -99,6 +101,14 @@ class PoolTests(unittest.TestCase):
         self.assertIn("SAIL-Research-Lab/Cybergym-Pro (go)", gated)
         self.assertIn("XBOW validation benchmarks", POOL_EXCLUSIONS)
         self.assertTrue(all(reason for reason in POOL_EXCLUSIONS.values()))
+
+
+class DiagnosticTests(unittest.TestCase):
+    def test_diagnostic_plans_one_hundred_tasks_at_k3(self) -> None:
+        totals = diagnostic_totals()
+        self.assertEqual(totals, {"groups": 6, "tasks": 100, "samples_per_task": 3})
+        for group in diagnostic_groups():
+            self.assertEqual(group.tasks, sum(tasks for _, tasks in group.sources), group.name)
 
 
 class SchemaTests(unittest.TestCase):

@@ -10,6 +10,13 @@ from morales.categories import (
     get_category,
     plan_totals,
 )
+from morales.diagnostic import (
+    DIAGNOSTIC_K,
+    DIAGNOSTIC_TOTAL,
+    DiagnosticGroup,
+    diagnostic_groups,
+    diagnostic_totals,
+)
 from morales.pool import (
     ACCESS_STATES,
     CANDIDATES_TARGET,
@@ -22,6 +29,9 @@ from morales.pool import (
 
 __all__ = [
     "ACCESS_STATES",
+    "DIAGNOSTIC_K",
+    "DIAGNOSTIC_TOTAL",
+    "DiagnosticGroup",
     "BUCKET_TASKS",
     "Bundle",
     "CANDIDATES_TARGET",
@@ -33,6 +43,8 @@ __all__ = [
     "CategorySpec",
     "buckets",
     "bundles_for_category",
+    "diagnostic_groups",
+    "diagnostic_totals",
     "get_category",
     "plan_totals",
     "pool_totals",

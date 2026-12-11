@@ -19,6 +19,7 @@ from morales.categories import (
     buckets,
     plan_totals,
 )
+from morales.diagnostic import diagnostic_groups, diagnostic_totals
 from morales.pool import (
     POOL_BUNDLES,
     PROGRESSIVE_VIEW_QUOTA,
@@ -46,6 +47,13 @@ def matrix() -> dict:
             }
             for spec in (CATEGORY_REGISTRY[name] for name in TRAINING_CATEGORIES)
         ],
+    }
+
+
+def diagnostic() -> dict:
+    return {
+        "totals": diagnostic_totals(),
+        "groups": [group.as_dict() for group in diagnostic_groups()],
     }
 
 
@@ -117,10 +125,27 @@ def _print_pool(data: dict) -> None:
     )
 
 
+def _print_diagnostic(data: dict) -> None:
+    print(f"{'group':<22} {'tasks':>5}  sources")
+    for group in data["groups"]:
+        sources = ", ".join(
+            f"{source['name']} {source['tasks']}" for source in group["sources"]
+        )
+        print(f"{group['name']:<22} {group['tasks']:>5}  {sources}")
+    totals = data["totals"]
+    print(
+        f"{'total':<22} {totals['tasks']:>5}  "
+        f"{totals['groups']} groups, k={totals['samples_per_task']} samples per task"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Morales category and pool matrix")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--pool", action="store_true", help="print the 450-task bundle composition")
+    parser.add_argument(
+        "--diagnostic", action="store_true", help="print the 100-task pre-RL diagnostic plan"
+    )
     parser.add_argument("--check-tasks", type=Path)
     args = parser.parse_args(argv)
 
@@ -131,6 +156,14 @@ def main(argv: list[str] | None = None) -> int:
         if errors:
             return 1
         print(f"categories ok: {plan_totals()['categories']} training categories covered")
+        return 0
+
+    if args.diagnostic:
+        data = diagnostic()
+        if args.json:
+            print(json.dumps(data, indent=2))
+        else:
+            _print_diagnostic(data)
         return 0
 
     if args.pool:
