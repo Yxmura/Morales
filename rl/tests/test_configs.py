@@ -72,8 +72,18 @@ class LaunchGuardTests(unittest.TestCase):
             "--te-precision-config-file",
             "--offload-train-target  disk",
             "--custom-agent-function-path  trainer.harbor_agent.run",
+            "--loss-type  custom_loss",
+            "--custom-loss-function-path  rl.loss.up_echo_loss",
+            "--custom-convert-samples-to-train-data-path  rl.data.convert_with_echo_masks",
+            "--grad-reduce-in-bf16",
         ):
             self.assertIn(expected, proc.stdout)
+
+    def test_custom_loss_flags_are_required_by_guard(self) -> None:
+        report = check_argv(["--colocate", "--use-session-server", "v2"])
+        joined = " ".join(report.errors)
+        self.assertIn("custom-loss-function-path", joined)
+        self.assertIn("custom-convert-samples-to-train-data-path", joined)
 
     def test_rejects_trap_flag_combinations(self) -> None:
         report = check_argv(

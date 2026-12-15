@@ -127,8 +127,14 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `configs/stage3_cascade.sh` | Dry-run Stage-3 deployment skeleton: loopback NVFP4 server, safeagents proxy on 8787, request defaults with `frequency_penalty=0.1`, Team@k=3 and Assay escalation | 7 |
 | `trainer/hooks.py` | Non-blocking rolling checkpoint upload (`async_upload_to_s3`) with manifest and retention; no-op unless a bucket is configured | 5.3 |
 | `trainer/harbor_agent.py` | `run()` posting OpenAI `/v1/chat/completions` to the session URL, `repair_param_dict` shim (sglang #38924), `[Action t / N remaining]` budget prefix, scope/AAS gate with `loss_mask=0` | 5.3, 7 |
-| `trainer/rollout.py` | `SDPOHarborRolloutFn`: token-ID splicing and the `_call_train` teacher-logprob contract with `teacher_log_probs=None` | 5.3, 8 |
-| `trainer/rewards.py` | `pprs_brier_post_process`: `R_total`, group centering by `rollout_id`, Brier target `y_gt`, `opd_reverse_kl` list; neutral defaults, private env overrides | 6.3, 5.3 |
+| `trainer/rollout.py` | `SDPOHarborRolloutFn`: token-ID splicing and the `_call_train` teacher-logprob contract with `teacher_log_probs=None`; Pilot-Commit (`PILOT_COMMIT_MODE`), inverse-acceptance weights, FocalRL pivotal-restore plans at steps 25/45, two-tier SDPO gating. Re-exported at `rollout.py` | 5.3, 8 |
+| `trainer/rewards.py` | `pprs_brier_post_process`: `R_total`, group centering by `rollout_id`, Brier target `y_gt`, `opd_reverse_kl` list; StageGate-RSI linked vul/fix verification, PreVision Brier, ForkDPO/Minerva/malformed penalties, CONCUR/HERO clamps, Re:Max diverse-mode buffer, ETRO/SP-OPD masking; neutral defaults, private env overrides. Re-exported at `morales/rl_contract/rewards.py` and `rewards.py` | 6.3, 5.3 |
+| `data.py` | Miles `--custom-convert-samples-to-train-data-path`: full Miles train-data dict plus response-aligned `echo_obs_masks`, `action_fork_weights`, `rltl_insight_masks` | 5.3 |
+| `loss.py` | Miles `--loss-type custom_loss`: UP-GRPO (unclipped positive branch, 0.2 clip negative, MIS/rs-veto), fork-weighted, +0.04 ECHO CE +0.05 RLTL;DR CE, explicit `echo_loss` metric; torch-optional CPU path | 5.3 |
+| `pi_harness/training_tools.py` | Lean training surface: exactly `bash_pty`, `browser_dom`, `state_sql`, `bin_re`, `compact_context`; deferred deploy-only tools excluded; `.git`/post-freeze `tests/` path blocks | 7 |
+| `eval/run_diagnostic_0731.py` | 100-task DeepInfra diagnostic for the 0731 student; aggregate JSON only, plan-only default | 2.1 |
+| `eval/run_top5_evals.py` | Top-5 held-out suites (Sec-ACE, PatchEval-Verified, deepcve-public, AA Stirrup, WebExploitBench) + CyberSecEval/CyberSecEval 4/Terminal-Bench 2.1 kill-gate slice; plan-only default | 2.1, 6.1 |
+| `../scripts/prepare_rl_pool.py` | Private 450-task pool prep: 3-key + 13-gram quarantine vs Top-5, wrap into gitignored Harbor tasks, Cantina 3-view for ~25 hardest | 6.1 |
 | `trainer/teacher_policy.py` | Two-tier escalation gates, Ergo section 3 constraints, OpenRouter-only routing, and a Tier-2 call/spend budget | 1, 3 |
 | `pi_harness/tools/` | `pty_tmux` (+Foundry), `playwright_dom` (persistent and dual attacker/victim), `attack_graph` (visited_probes and `object_ownership`), `oob_callback` (:8888), `bin_re`, `static_cpg`, `compact_context` | 7, 1 |
 | `pi_harness/dispatcher.py` | Filters the tool catalog to the category whitelist, permutes order per episode, emits `[Action t/N]`, triggers compaction, and repairs double-encoded arguments | 3, 7 |
@@ -151,7 +157,7 @@ checkout performs no privileged splicing and `teacher_log_probs` stays
 | `harbor_security/answer_oracle.py` | Artifact oracle: compares `answer.json` fields to ground truth and refuses a fixture whose expected values cannot be found in the evidence | 4, 8 |
 | `../harbor/tasks/*/` | Twenty pure-Python behavioral fixtures: access control, privilege escalation, disabled-account revocation, injection and output escaping, in-process and service SSRF, sessions and CSRF, JWT, token arithmetic, policy evaluation, cloud configuration, dependency integrity, crypto, malware triage, alert triage, page retention, a two-account HTTP service, a path-confined file service, and an atomic reservation service; each must fail before the fix and pass after it. A supplemental inventory task and the Docker C fixture sit alongside them | 4, 8 |
 | `eval/run_evals.py` | Planning runners for all quarantined suites plus the Stage-3 cascade; the public default is dry-run, no live adapter or task content is bundled, and execution requires explicit authorization and a private adapter | 2.1, 6.1, 7 |
-| `tests/` | 188 offline unit tests covering every contract above | 8 |
+| `tests/` | 264 offline unit tests covering every contract above | 8 |
 
 Node groups, quotas, and spot pricing are Nebius Compute and billing
 resources, not Kubernetes custom resources. `configs/nebius_bootstrap.sh`

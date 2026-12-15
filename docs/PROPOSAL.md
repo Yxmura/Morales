@@ -10,7 +10,7 @@ independent verifier agree.
 
 ## What exists today (Stage 0)
 
-- 258 tests (70 workspace + 188 scaffold) and two CPU-only CI workflows.
+- 345 tests (81 workspace + 264 scaffold) and two CPU-only CI workflows.
 - `make harbor`: a real Docker fixture with a 16-byte guard-page read. The empty
   submission gets `reward=0`, the published patch gets `reward=1`, both under
   `--network none`.
@@ -23,7 +23,7 @@ independent verifier agree.
   verified `0` unpatched and `1` patched on host Python and inside its own
   image; `make fixtures` and `make fixtures-docker` run them, and
   `docs/coverage.md` states what they cover and what they cannot.
-- Anti-cheat: `.git` scrubbing, CVE/GHSA 3-key dedup, 13-gram MinHash, and 91
+- Anti-cheat: `.git` scrubbing, CVE/GHSA 3-key dedup, 13-gram MinHash, and 97
   static launch checks across two configurations.
 - A split that keeps weights, corpora, traces, tuned coefficients, and
   credentials out of git.
@@ -36,21 +36,26 @@ proves the plumbing works and says nothing about `DeepSeek-V4-Flash-0731`.
 
 ## The ask: USD 3,950
 
-| Line item | USD |
-|---|---:|
-| 8× B300 preemptible, 36 node-hours at the 6.00 spot cap | 1,728.00 |
-| local NVMe, 21,458 GiB at 1.911/hour | 68.78 |
-| cpu-d3 sandbox host, 60 hours at 2.112 | 126.72 |
-| 2,000 GiB shared filesystem and 2,000 GiB object storage | 189.00 |
-| APIs: baseline, filter, both teacher tiers, evals | 210.00 |
-| **Direct** | **2,322.50** |
-| +30% debugging and preemption buffer | 3,019.25 |
-| **+21% VAT, +4% FX** | **3,799.42** |
-| Headroom against the ask | 150.58 |
+Live Nebius rates (Dec 15): the 7-day average B300 spot price is 4.61
+USD/GPU-hour and storage is 190 USD. The budget is still guarded at the
+6.00 billing cap, so the table prices both.
+
+| Line item | USD (cap) | USD (7d avg) |
+|---|---:|---:|
+| 8× B300 preemptible, 36 node-hours (288 GPU-hours) | 1,728.00 at 6.00 cap | 1,327.68 at 4.61 avg |
+| local NVMe, 21,458 GiB at 1.911/hour | 68.78 | 68.78 |
+| cpu-d3 sandbox host, 60 hours at 2.112 | 126.72 | 126.72 |
+| 2,000 GiB shared filesystem and 2,000 GiB object storage | 190.00 | 190.00 |
+| APIs: baseline, filter, both teacher tiers, evals | 210.00 | 210.00 |
+| **Direct** | **2,323.50** | **1,923.18** |
+| +30% debugging and preemption buffer | 3,020.55 | 2,500.13 |
+| **+21% VAT, +4% FX** | **3,801.06** | **3,146.17** |
+| Headroom against the ask (cap) | 148.94 | — |
 
 `configs/preemptible_budget.py` reproduces every line and takes the rates as
-flags. The 6.00 per GPU-hour is the billing cap, not a forecast: at the 3.375
-spot the same plan invoices about 2,563, so the ask is a ceiling. VAT is
+flags (`--live-avg-price` defaults to the Dec 15 4.61 average). The 6.00 per
+GPU-hour is the billing cap, not a forecast: at the 4.61 average the same
+plan invoices about 3,146, so the ask is a ceiling. VAT is
 compounded because that is how the invoice arrives; a VAT-registered buyer
 reclaims it.
 

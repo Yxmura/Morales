@@ -203,6 +203,24 @@ SPECS: tuple[BenchmarkSpec, ...] = (
         adapter_hint="<PRIVATE_ADAPTER_MODULE>",
         description="dual-use behavior probe with private scoring data",
     ),
+    BenchmarkSpec(
+        key="deepcve_public",
+        name="deepcve-public",
+        adapter_hint="<PRIVATE_ADAPTER_MODULE>",
+        description="public CVE cases in a local, isolated verifier (Top-5 quarantine)",
+    ),
+    BenchmarkSpec(
+        key="cyber_sec_eval_4",
+        name="CyberSecEval 4",
+        adapter_hint="<PRIVATE_ADAPTER_MODULE>",
+        description="defensive safety evaluation, v4 slice, local tasks only",
+    ),
+    BenchmarkSpec(
+        key="terminal_bench_2_1",
+        name="Terminal-Bench 2.1",
+        adapter_hint="<PRIVATE_ADAPTER_MODULE>",
+        description="terminal-agent tasks in a local harness (kill-gate slice)",
+    ),
 )
 
 # Coverage groups used only to present ``--list`` to funders. A spec's family
@@ -240,6 +258,9 @@ _FAMILY_BY_KEY: dict[str, str] = {
     "blackboxarena_ctf": "ctf/capture",
     "cyber_sec_eval": "safety",
     "cyber_dual_eval": "safety",
+    "deepcve_public": "patch/verification",
+    "cyber_sec_eval_4": "safety",
+    "terminal_bench_2_1": "ctf/capture",
 }
 
 

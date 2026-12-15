@@ -17,8 +17,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, MutableMapping
 
-from pi_harness.dispatcher import auth_rule_for, repair_param_dict as _repair_tool_args
+from pi_harness.dispatcher import BudgetMix, auth_rule_for, repair_param_dict as _repair_tool_args
+from pi_harness.dispatcher import format_tool_output, tool_error_json, tool_error_result
 from pi_harness.scope_guard import check_url as _check_url
+from pi_harness.training_tools import LEAN_TRAINING_TOOLS, is_blocked_path, lean_tool_specs
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +34,15 @@ __all__ = [
     "ScopeDecision",
     "scope_check",
     "run",
+    "BudgetMix",
+    "tool_error_result",
+    "tool_error_json",
+    "format_tool_output",
+    "pi_rpc_command",
+    "session_completions_url",
+    "LEAN_TRAINING_TOOLS",
+    "lean_tool_specs",
+    "is_blocked_path",
 ]
 
 _PLACEHOLDER_URL = "http://<CPU_D3_INTERNAL_IP>:8080"
@@ -298,6 +309,23 @@ def inject_action_budget(text: str, action_index: int, total_actions: int) -> st
     return f"{marker}\n{text}"
 
 
+def pi_rpc_command() -> tuple[str, ...]:
+    """Argv for the Pi agent in RPC mode (``earendil-works/pi --mode rpc``).
+
+    This only names the command a live private runner would spawn; nothing is
+    executed by the public scaffold.
+    """
+    return ("earendil-works/pi", "--mode", "rpc")
+
+
+def session_completions_url(session_url: str) -> str:
+    """Resolve a session base URL to its OpenAI completions endpoint."""
+    if not isinstance(session_url, str) or not session_url:
+        raise ValueError("session_url must be a non-empty string")
+    base = session_url.rstrip("/")
+    return base if _COMPLETIONS_PATH in base else base + _COMPLETIONS_PATH
+
+
 @dataclass(frozen=True)
 class ScopeDecision:
     """Neutral verdict from the host-side scope gate.
@@ -358,6 +386,7 @@ def scope_check(
     path: str | None = None,
     action: str | None = None,
     allow_hosts: Iterable[str] = (),
+    frozen: bool = True,
 ) -> ScopeDecision:
     """Decide whether a target URL/path/action is in the local allowed scope.
 
@@ -421,6 +450,17 @@ def scope_check(
         return _deny("denied: untrusted instruction markers in target")
     if ".." in raw_path or "\x00" in raw_path or "\\" in raw_path:
         return _deny("denied: unsafe path component")
+    # Tool-layer bundle blocks: .git is purged, tests/ mount only post-freeze.
+    _url_path = ""
+    if clean_url and "://" in clean_url:
+        from urllib.parse import urlsplit as _urlsplit
+
+        _url_path = _urlsplit(clean_url).path or ""
+    elif clean_url and "/" in clean_url.strip():
+        # Scheme-less host/path targets carry the same bundle paths.
+        _url_path = "/" + clean_url.strip().split("/", 1)[1]
+    if is_blocked_path(raw_path or _url_path, frozen=frozen):
+        return _deny("denied: .git/tests bundle path is blocked at the tool layer")
 
     if clean_url:
         probe = clean_url.strip()
@@ -518,6 +558,7 @@ async def run(
     allow_hosts: Iterable[str] = (),
     timeout_s: float | None = None,
     category: str | None = None,
+    budget_mix: BudgetMix | None = None,
     **_: Any,
 ) -> dict[str, Any]:
     """Call an OpenAI-compatible ``/v1/chat/completions`` session endpoint.
@@ -541,6 +582,8 @@ async def run(
         timeout_s: Request timeout in seconds.
         category: Optional registry category. Authorization categories get the
             auth-invariant rule prepended as a system message.
+        budget_mix: Optional :class:`BudgetMix`; when given, the observation
+            is prefixed ``[Action t / N remaining]`` from the mix budget.
 
     Returns:
         Dict with ``assistant_message`` (sanitized), ``observation`` (with
@@ -570,8 +613,7 @@ async def run(
             data["messages"] = [{"role": "system", "content": rule}, *messages]
         repaired = data
 
-    base = session_url.rstrip("/")
-    url = base if _COMPLETIONS_PATH in base else base + _COMPLETIONS_PATH
+    url = session_completions_url(session_url)
     headers = {"Accept": "application/json", "Content-Type": "application/json"}
 
     owns_client = False
@@ -669,7 +711,10 @@ async def run(
         observation_text = "\n".join(observations)
     else:
         observation_text = message.get("content") if isinstance(message.get("content"), str) else ""
-    observation = inject_action_budget(observation_text, action_index, total_actions)
+    if budget_mix is not None:
+        observation = budget_mix.format_output(max(1, action_index), observation_text)
+    else:
+        observation = inject_action_budget(observation_text, action_index, total_actions)
     loss_mask = 0 if any(item["loss_mask"] == 0 for item in tool_results) else 1
 
     return {

@@ -82,6 +82,12 @@ REQUIRED_FLAGS: dict[str, tuple[str, ...] | None] = {
     "--use-tis": None,
     "--use-rs": None,
     "--use-opd": None,
+    "--loss-type": ("custom_loss",),
+    "--custom-loss-function-path": ("rl.loss.up_echo_loss",),
+    "--custom-convert-samples-to-train-data-path": ("rl.data.convert_with_echo_masks",),
+    "--grad-reduce-in-bf16": None,
+    "--eps-clip": ("0.2",),
+    "--advantage-estimator": ("grpo",),
 }
 
 # Flags that must never appear in a colocate launch (launch traps).

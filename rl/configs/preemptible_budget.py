@@ -47,11 +47,14 @@ class Plan:
     budget_usd: float = 3950.00
     gpus: int = 8
     price_cap_usd_per_gpu_hour: float = 6.00
+    # Dec 15 live Nebius rate: 7-day average spot price for B300. The invoice
+    # is still guarded at the 6.00 cap; the average prices the expected run.
+    live_avg_price_usd_per_gpu_hour: float = 4.61
     gpu_node_hours: float = 36.0
     nvme_usd: float = 68.78
     cpu_hours: float = 60.0
     cpu_hourly_usd: float = 2.112
-    storage_usd: float = 189.00
+    storage_usd: float = 190.00
     api_usd: float = 210.00
     buffer_pct: float = 30.0
     vat_pct: float = 21.0
@@ -65,6 +68,7 @@ class Plan:
         for name in (
             "budget_usd",
             "price_cap_usd_per_gpu_hour",
+            "live_avg_price_usd_per_gpu_hour",
             "gpu_node_hours",
             "nvme_usd",
             "cpu_hours",
@@ -106,6 +110,28 @@ def direct_cost(plan: Plan) -> float:
     return gpu_cost(plan) + plan.nvme_usd + cpu_cost(plan) + plan.storage_usd + plan.api_usd
 
 
+def gpu_cost_avg(plan: Plan) -> float:
+    """Expected compute spend at the Dec 15 live 7-day average rate."""
+    return plan.gpu_node_hours * plan.gpus * plan.live_avg_price_usd_per_gpu_hour
+
+
+def gross_cost_at_gpu_price(plan: Plan, gpu_price: float) -> float:
+    """Invoice total if compute were billed at ``gpu_price`` per GPU-hour."""
+    direct = (
+        plan.gpu_node_hours * plan.gpus * gpu_price
+        + plan.nvme_usd
+        + cpu_cost(plan)
+        + plan.storage_usd
+        + plan.api_usd
+    )
+    return (
+        direct
+        * (1.0 + plan.buffer_pct / 100.0)
+        * (1.0 + plan.vat_pct / 100.0)
+        * (1.0 + plan.fx_pct / 100.0)
+    )
+
+
 def buffered_cost(plan: Plan) -> float:
     """Direct cost plus the debugging/preemption buffer."""
     return direct_cost(plan) * (1.0 + plan.buffer_pct / 100.0)
@@ -144,8 +170,15 @@ def capacity(plan: Plan) -> dict[str, float]:
             f"plan invoices ${gross:,.0f} against a ${plan.budget_usd:,.0f} budget"
         )
     hours = usable_hours(plan)
+    gross_avg = gross_cost_at_gpu_price(plan, plan.live_avg_price_usd_per_gpu_hour)
     return {
         "gpu_cost_usd": round(gpu_cost(plan), 2),
+        "gpu_cost_avg_usd": round(gpu_cost_avg(plan), 2),
+        "gross_cap_usd": round(gross, 2),
+        "gross_avg_usd": round(gross_avg, 2),
+        "live_avg_price_usd_per_gpu_hour": round(
+            plan.live_avg_price_usd_per_gpu_hour, 2
+        ),
         "nvme_cost_usd": round(plan.nvme_usd, 2),
         "cpu_cost_usd": round(cpu_cost(plan), 2),
         "storage_cost_usd": round(plan.storage_usd, 2),
@@ -183,7 +216,9 @@ def _table(plan: Plan) -> str:
         "Preemptible B300 plan",
         f"  budget                ${row['budget_usd']:>10,.2f}",
         f"  GPU (cap)             ${row['gpu_cost_usd']:>10,.2f}"
-        f"   {row['gpu_hours']:.0f} GPU-hours at ${plan.price_cap_usd_per_gpu_hour:.2f}",
+        f"   {row['gpu_hours']:.0f} GPU-hours at ${plan.price_cap_usd_per_gpu_hour:.2f} cap",
+        f"  GPU (7d avg, Dec 15)  ${row['gpu_cost_avg_usd']:>10,.2f}"
+        f"   at ${plan.live_avg_price_usd_per_gpu_hour:.2f}/GPU-hour",
         f"  local NVMe            ${row['nvme_cost_usd']:>10,.2f}",
         f"  CPU host              ${row['cpu_cost_usd']:>10,.2f}"
         f"   {plan.cpu_hours:.0f} h at ${plan.cpu_hourly_usd:.3f}/h",
@@ -192,6 +227,8 @@ def _table(plan: Plan) -> str:
         f"  direct                ${row['direct_usd']:>10,.2f}",
         f"  +{plan.buffer_pct:.0f}% buffer            ${row['buffered_usd']:>10,.2f}",
         f"  +{plan.vat_pct:.0f}% VAT, +{plan.fx_pct:.0f}% FX     ${row['gross_usd']:>10,.2f}",
+        f"  expected at 7d avg    ${row['gross_avg_usd']:>10,.2f}"
+        f"   (cap ${row['gross_cap_usd']:,.2f})",
         f"  headroom              ${row['headroom_usd']:>10,.2f}"
         f"   {row['headroom_pct']:.0f}% of budget",
         "",
@@ -221,11 +258,17 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--budget", type=float, default=3950.00, help="USD, all in")
     parser.add_argument("--gpus", type=int, default=8)
     parser.add_argument("--price-cap", type=float, default=6.00, help="USD per GPU-hour")
+    parser.add_argument(
+        "--live-avg-price",
+        type=float,
+        default=4.61,
+        help="Dec 15 live 7-day average USD per GPU-hour (expected, not cap)",
+    )
     parser.add_argument("--node-hours", type=float, default=36.0)
     parser.add_argument("--nvme", type=float, default=68.78)
     parser.add_argument("--cpu-hours", type=float, default=60.0)
     parser.add_argument("--cpu-hourly", type=float, default=2.112)
-    parser.add_argument("--storage", type=float, default=189.00)
+    parser.add_argument("--storage", type=float, default=190.00)
     parser.add_argument("--api", type=float, default=210.00)
     parser.add_argument("--buffer-pct", type=float, default=30.0)
     parser.add_argument("--vat-pct", type=float, default=21.0)
@@ -250,6 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         budget_usd=args.budget,
         gpus=args.gpus,
         price_cap_usd_per_gpu_hour=args.price_cap,
+        live_avg_price_usd_per_gpu_hour=args.live_avg_price,
         gpu_node_hours=args.node_hours,
         nvme_usd=args.nvme,
         cpu_hours=args.cpu_hours,

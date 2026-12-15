@@ -26,8 +26,17 @@ class PlanTests(unittest.TestCase):
         row = capacity(Plan())
         self.assertLessEqual(row["gross_usd"], Plan().budget_usd)
         self.assertGreaterEqual(row["steps"], 80)
-        self.assertEqual(row["gross_usd"], 3799.42)
-        self.assertEqual(row["headroom_usd"], 150.58)
+        # Dec 15 live rates: $190 storage, $6.00 cap grosses $3,801.06.
+        self.assertEqual(row["gross_usd"], 3801.06)
+        self.assertEqual(row["gross_cap_usd"], 3801.06)
+        self.assertEqual(row["headroom_usd"], 148.94)
+
+    def test_live_average_prices_the_expected_run(self) -> None:
+        row = capacity(Plan())
+        self.assertEqual(row["live_avg_price_usd_per_gpu_hour"], 4.61)
+        self.assertEqual(row["gpu_cost_avg_usd"], 1327.68)
+        self.assertEqual(row["gross_avg_usd"], 3146.17)
+        self.assertLess(row["gross_avg_usd"], row["gross_cap_usd"])
 
     def test_gpu_cost_is_the_worst_case_cap_not_the_spot_price(self) -> None:
         plan = Plan(gpu_node_hours=36.0, gpus=8, price_cap_usd_per_gpu_hour=6.0)

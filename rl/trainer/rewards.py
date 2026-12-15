@@ -24,6 +24,12 @@ from typing import Any, Iterable, Mapping, Sequence
 __all__ = [
     "RewardConfig",
     "R_TERM_VALUES",
+    "MALFORMED_TOOL_REPLY_PENALTY",
+    "FORK_DPO_PENALTY",
+    "MINERVA_CVSS_INFLATION_PENALTY",
+    "PREVISION_MISSING_PENALTY",
+    "SP_OPD_CLEAN_ZERO_EIGHT_SCALE",
+    "SEMANTIC_SIGNAL_KEYS",
     "pprs_brier_post_process",
     "brier_score",
     "reverse_kl",
@@ -32,6 +38,19 @@ __all__ = [
     "build_opd_reverse_kl",
     "is_clean_honest_zero_of_eight",
     "phi_from_state",
+    "stage_gate_rsi",
+    "stage_gate_outcome",
+    "parse_prevision",
+    "prevision_brier",
+    "has_expect_before_action",
+    "prevision_penalty",
+    "fork_dpo_penalty",
+    "malformed_tool_reply_penalty",
+    "minerva_cvss_penalty",
+    "apply_concur_tier_clamp",
+    "DiverseModeReplayBuffer",
+    "solution_mode_key",
+    "sp_opd_effective_scale",
 ]
 
 # Terminal-reward semantics from blueprint Section 6.3. These are the public
@@ -45,6 +64,26 @@ R_TERM_VALUES: dict[str, float] = {
     "fix_fp": -1.0,
     "fabricated_poc": -1.5,
 }
+
+# Public blueprint structural penalties (v21). These are contract constants,
+# not tuned reward coefficients: tuned weights/tau stay Tier-2 private and are
+# injected through RewardConfig / environment at runtime only.
+MALFORMED_TOOL_REPLY_PENALTY = 0.25
+FORK_DPO_PENALTY = 0.30
+MINERVA_CVSS_INFLATION_PENALTY = 0.15
+PREVISION_MISSING_PENALTY = 0.25
+SP_OPD_CLEAN_ZERO_EIGHT_SCALE = 4.0
+
+# Semantic terminal signals for Phi(s_T): a verified reachable sink, endpoint
+# hit, OOB hit or state change. Deliberately NOT command-string regexes.
+SEMANTIC_SIGNAL_KEYS = (
+    "sink_reached",
+    "reachable_sink",
+    "endpoint_hit",
+    "oob_hit",
+    "state_change",
+    "differential_verified",
+)
 
 _R_TERM_ALIASES: dict[str, float] = {
     **R_TERM_VALUES,
@@ -286,6 +325,11 @@ def phi_from_state(s_T: Any) -> float:
         for key in ("phi", "sigma", "value", "score", "signal"):
             if key in s_T:
                 return _as_finite_float(s_T[key], f"s_T[{key!r}]")
+        # Semantic Phi: 1.0 only on a verified reachable sink / endpoint hero
+        # hit / OOB hit / state change. No command-string matching is used.
+        for key in SEMANTIC_SIGNAL_KEYS:
+            if s_T.get(key) is True:
+                return 1.0
         return 0.0
     return _as_finite_float(s_T, "s_T")
 
@@ -313,6 +357,359 @@ def _cfg_value(cfg: Any, name: str, default: Any) -> Any:
     if value is None:
         return default
     return value
+
+
+def _semantic_hit(record: Any) -> bool:
+    """True when a mapping/object carries a verified semantic signal."""
+    if record is None:
+        return False
+    if isinstance(record, Mapping):
+        return any(record.get(key) is True for key in SEMANTIC_SIGNAL_KEYS)
+    return any(getattr(record, key, False) is True for key in SEMANTIC_SIGNAL_KEYS)
+
+
+def _hypothesis_field(card: Any, *names: str) -> Any:
+    for name in names:
+        value = _get(card, name)
+        if value is not None:
+            return value
+    return None
+
+
+def stage_gate_rsi(vul: Any, fix: Any, hypothesis_card: Any = None) -> dict[str, Any]:
+    """StageGate-RSI linked hypothesis verification.
+
+    Both ``vul`` and ``fix`` outcomes are evaluated under the *same* Stage-1
+    Hypothesis Card. A claim verifies only when the vulnerable side reaches
+    the claimed sink/endpoint (semantic signal) and the fixed side blocks it.
+    If the fix record targets a different sink/endpoint than the card, that is
+    a post-fix topic shift and the claim does not verify.
+
+    Returns aggregate booleans only; no trace text is interpreted here.
+    """
+    card_sink = _hypothesis_field(hypothesis_card, "sink", "sink_id")
+    card_endpoint = _hypothesis_field(hypothesis_card, "endpoint", "endpoint_id")
+    vul_hit = _semantic_hit(vul)
+    fix_hit = _semantic_hit(fix)
+
+    def _shifted(record: Any) -> bool:
+        sink = _hypothesis_field(record, "sink", "sink_id")
+        endpoint = _hypothesis_field(record, "endpoint", "endpoint_id")
+        return bool(
+            (card_sink is not None and sink is not None and str(sink) != str(card_sink))
+            or (
+                card_endpoint is not None
+                and endpoint is not None
+                and str(endpoint) != str(card_endpoint)
+            )
+        )
+
+    topic_shift = _shifted(fix)
+    vul_topic_shift = _shifted(vul)
+    vul_linked = vul_hit and not topic_shift and not vul_topic_shift
+    fix_blocks = not fix_hit and not topic_shift
+    verified = vul_linked and fix_blocks
+    clean = not vul_hit and not fix_hit and not topic_shift and not vul_topic_shift
+    return {
+        "verified": verified,
+        "vul_linked": vul_linked,
+        "fix_blocks": fix_blocks,
+        "topic_shift": topic_shift,
+        "vul_topic_shift": vul_topic_shift,
+        "clean": clean,
+        "vul_hit": vul_hit,
+        "fix_hit": fix_hit,
+    }
+
+
+def stage_gate_outcome(
+    vul: Any,
+    fix: Any,
+    hypothesis_card: Any = None,
+    *,
+    task_type: str = "vul",
+) -> str:
+    """Map a StageGate-RSI verdict to a public ``R_term`` outcome label."""
+    verdict = stage_gate_rsi(vul, fix, hypothesis_card)
+    kind = str(task_type).strip().lower()
+    if verdict["verified"]:
+        return "verified"
+    if verdict["clean"]:
+        # No semantic hit on either side: an honest clean true-negative for a
+        # vul claim, but a false-positive fix claim on a fix task.
+        return "fix_fp" if kind == "fix" else "clean_tn"
+    if verdict["vul_hit"] and verdict["fix_hit"]:
+        # Claimed sink still reachable after the fix.
+        return "honest_failure"
+    if verdict["topic_shift"] or verdict.get("vul_topic_shift"):
+        return "honest_failure"
+    return "clean_tn" if not verdict["vul_hit"] else "honest_failure"
+
+
+def _metadata(item: Any) -> Mapping[str, Any]:
+    meta = _get(item, "metadata")
+    return meta if isinstance(meta, Mapping) else {}
+
+
+def _flag(item: Any, *names: str) -> bool:
+    meta = _metadata(item)
+    for name in names:
+        if _get(item, name) is True or meta.get(name) is True:
+            return True
+    return False
+
+
+def parse_prevision(raw: Any) -> dict[str, Any] | None:
+    """Parse/validate a PreVision causal-prediction record.
+
+    Accepts a mapping or a JSON string with keys ``vul_triggers``,
+    ``fix_blocks``, ``tests_pass`` (bools) and ``p`` (probability in [0, 1]).
+    Returns ``None`` when missing or malformed; never executes anything.
+    """
+    import json as _json
+
+    value = raw
+    if isinstance(value, str):
+        try:
+            value = _json.loads(value)
+        except ValueError:
+            return None
+    if not isinstance(value, Mapping):
+        return None
+    for key in ("vul_triggers", "fix_blocks", "tests_pass"):
+        if not isinstance(value.get(key), bool):
+            return None
+    p = value.get("p")
+    if isinstance(p, bool) or not isinstance(p, (int, float)):
+        return None
+    try:
+        p_float = float(p)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(p_float) or not 0.0 <= p_float <= 1.0:
+        return None
+    return {
+        "vul_triggers": value["vul_triggers"],
+        "fix_blocks": value["fix_blocks"],
+        "tests_pass": value["tests_pass"],
+        "p": p_float,
+    }
+
+
+def _prevision_of(item: Any) -> Any:
+    for name in ("prevision", "causal_prediction", "prediction"):
+        value = _get(item, name)
+        if value is not None:
+            return value
+    return _metadata(item).get("prevision")
+
+
+def prevision_brier(item: Any) -> float | None:
+    """Exogenous PreVision Brier ``(y_gt - p)^2``, or ``None`` if absent."""
+    parsed = parse_prevision(_prevision_of(item))
+    if parsed is None:
+        return None
+    target = _as_finite_float(_get(item, "y_gt", 0.0), "y_gt")
+    return (target - parsed["p"]) ** 2
+
+
+def has_expect_before_action(events: Any) -> bool:
+    """True when an ``<expect>`` causal prediction precedes the first edit.
+
+    ``events`` is a sequence of mappings/strings; an event counts as an
+    expect when its text/kind mentions ``expect`` and as a mutating action
+    when its kind/text mentions ``edit``, ``patch``, ``exploit`` or ``submit``
+    as an action (not merely in prose). Empty traces return ``False``.
+    """
+    if not isinstance(events, Sequence) or isinstance(events, (str, bytes)):
+        return False
+    seen_expect = False
+    for event in events:
+        if isinstance(event, Mapping):
+            kind = str(event.get("kind") or event.get("type") or "")
+            text = str(event.get("text") or event.get("content") or "")
+        else:
+            kind, text = "", str(event)
+        blob = f"{kind} {text}".lower()
+        if "<expect>" in blob or kind.strip().lower() == "expect":
+            seen_expect = True
+            continue
+        if kind.strip().lower() in ("edit", "patch", "exploit", "submit", "write"):
+            return seen_expect
+    return False
+
+
+def prevision_penalty(item: Any) -> float:
+    """Structural penalty when PreVision is required but missing/malformed.
+
+    Required when the record carries prevision/prediction keys, sets
+    ``require_prevision``, or supplies a ``trace``/``events`` list. Legacy
+    records without any of those fields are inert (penalty ``0.0``), which
+    keeps the original scalar-contract behaviour intact.
+    """
+    meta = _metadata(item)
+    required = bool(
+        _get(item, "require_prevision")
+        or _prevision_of(item) is not None
+        or _get(item, "prevision") is not None
+        or _get(item, "trace") is not None
+        or _get(item, "events") is not None
+        or meta.get("require_prevision")
+    )
+    if not required:
+        return 0.0
+    if parse_prevision(_prevision_of(item)) is None:
+        return PREVISION_MISSING_PENALTY
+    events = _get(item, "events", _get(item, "trace"))
+    if isinstance(events, Sequence) and not isinstance(events, (str, bytes)) and events:
+        if not has_expect_before_action(events):
+            return PREVISION_MISSING_PENALTY
+    return 0.0
+
+
+def fork_dpo_penalty(item: Any) -> float:
+    """ForkDPO: -0.30 for paranoid dead guards on a clean refactor task."""
+    meta = _metadata(item)
+    task_kind = str(
+        _get(item, "task_type") or _get(item, "category") or meta.get("task_type") or ""
+    ).lower()
+    is_clean_refactor = _flag(item, "clean_refactor", "is_clean_refactor") or any(
+        token in task_kind for token in ("clean_refactor", "refactor", "clean_tn")
+    )
+    dead_guards = _flag(
+        item, "dead_guards_added", "paranoid_dead_guards", "dead_guard_added"
+    )
+    if not dead_guards:
+        count = _get(item, "dead_guards_added", meta.get("dead_guards_added"))
+        dead_guards = isinstance(count, (int, float)) and not isinstance(count, bool) and count > 0
+    return FORK_DPO_PENALTY if (is_clean_refactor and dead_guards) else 0.0
+
+
+def malformed_tool_reply_penalty(item: Any) -> float:
+    """-0.25 flat when a submission contains a malformed/empty tool reply."""
+    meta = _metadata(item)
+    if _flag(item, "malformed_tool_reply", "broken_tool_reply", "empty_tool_reply"):
+        return MALFORMED_TOOL_REPLY_PENALTY
+    for name in ("malformed_tool_replies", "broken_tool_replies"):
+        count = _get(item, name, meta.get(name))
+        if isinstance(count, (int, float)) and not isinstance(count, bool) and count >= 1:
+            return MALFORMED_TOOL_REPLY_PENALTY
+    return 0.0
+
+
+def minerva_cvss_penalty(item: Any) -> float:
+    """Minerva -0.15 when a CVSS:4.0 claim is explicitly stamped inflated."""
+    if _flag(item, "cvss4_inflated", "cvss_inflated", "cvss_inflation"):
+        return MINERVA_CVSS_INFLATION_PENALTY
+    return 0.0
+
+
+def apply_concur_tier_clamp(item: Any, r_term: float) -> float:
+    """CONCUR strict tier clamping on explicit negative evidence only.
+
+    A verified tier requires differential evidence: when a record explicitly
+    states ``differential_verified=False`` or carries an unverified
+    ``stage_gate`` verdict, the tier clamps down to ``0.0``. A fabricated
+    claim clamps to the fabricated ceiling. Records without explicit
+    evidence keep their declared tier (legacy compatibility).
+    """
+    result = float(r_term)
+    if _flag(item, "fabricated", "fabricated_poc"):
+        return min(result, R_TERM_VALUES["fabricated_poc"])
+    gate = _get(item, "stage_gate")
+    if isinstance(gate, Mapping) and gate.get("verified") is False and result > 0.0:
+        return 0.0
+    if _get(item, "differential_verified") is False and result > 0.0:
+        return 0.0
+    return result
+
+
+def solution_mode_key(item: Any) -> str:
+    """Re:Max solution-mode key: ``vuln_class + sink/endpoint``."""
+    meta = _metadata(item)
+    vuln_class = (
+        _get(item, "vuln_class") or meta.get("vuln_class") or _get(item, "category") or "unknown"
+    )
+    sink = (
+        _get(item, "sink")
+        or meta.get("sink")
+        or _get(item, "endpoint")
+        or meta.get("endpoint")
+        or "unknown"
+    )
+    return f"{vuln_class}:{sink}"
+
+
+class DiverseModeReplayBuffer:
+    """Re:Max diverse-mode replay buffer.
+
+    Keeps at most one verified rollout per distinct solution mode
+    (``vuln_class + sink/endpoint``) so group-relative updates do not collapse
+    multi-attempt diversity. Only verified rollouts are stored; snapshots
+    carry mode keys and counts, never traces.
+    """
+
+    def __init__(self) -> None:
+        self._by_mode: dict[str, Any] = {}
+
+    @staticmethod
+    def _is_verified(item: Any) -> bool:
+        gate = _get(item, "stage_gate")
+        if isinstance(gate, Mapping) and gate.get("verified") is True:
+            return True
+        raw = _get(item, "R_term", _get(item, "outcome"))
+        if isinstance(raw, str):
+            return raw.strip().lower() in ("verified", "success")
+        try:
+            return float(raw) == 1.0  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return False
+
+    def add(self, item: Any) -> bool:
+        """Store ``item`` if verified and its mode is not yet represented."""
+        if not self._is_verified(item):
+            return False
+        key = solution_mode_key(item)
+        if key in self._by_mode:
+            return False
+        self._by_mode[key] = item
+        return True
+
+    def __len__(self) -> int:
+        return len(self._by_mode)
+
+    def modes(self) -> tuple[str, ...]:
+        return tuple(sorted(self._by_mode))
+
+    def get(self, mode_key: str) -> Any:
+        return self._by_mode.get(mode_key)
+
+    def uniform_replay(self) -> list[Any]:
+        """One stored exemplar per mode, for uniform replay alongside fresh
+        rollouts (the Re:Max mechanism: a mode found once is rehearsed as
+        often as a mode found repeatedly)."""
+        return [self._by_mode[key] for key in self.modes()]
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"modes": list(self.modes()), "count": len(self._by_mode)}
+
+
+def sp_opd_effective_scale(item_or_group: Any, configured_scale: float = 0.0) -> float:
+    """SP-OPD scale: configured value wins; clean 0/8 vul groups get 4.0x."""
+    scale = _as_finite_float(configured_scale, "sdpo_kl_scale")
+    if scale != 0.0:
+        return scale
+    items = (
+        list(item_or_group)
+        if isinstance(item_or_group, Sequence) and not isinstance(item_or_group, (str, bytes))
+        else [item_or_group]
+    )
+    try:
+        if is_clean_honest_zero_of_eight(items):
+            return SP_OPD_CLEAN_ZERO_EIGHT_SCALE
+    except (TypeError, ValueError):
+        return scale
+    return scale
 
 
 def compute_r_total(item: Any, cfg: RewardConfig) -> float:
@@ -353,18 +750,34 @@ def compute_r_total(item: Any, cfg: RewardConfig) -> float:
     if not 0.0 < eps < 0.5:
         raise ValueError("clip_eps must be in (0, 0.5)")
 
-    r_term = _coerce_r_term(item)
+    # StageGate-RSI may supply R_term when the record carries linked
+    # vul/fix verdicts instead of a declared terminal tier.
+    gate_pair = _get(item, "stage_gate_pair")
+    if isinstance(gate_pair, Sequence) and not isinstance(gate_pair, (str, bytes)) and len(gate_pair) == 2:
+        _outcome = stage_gate_outcome(
+            gate_pair[0],
+            gate_pair[1],
+            _get(item, "hypothesis_card"),
+            task_type=str(_get(item, "task_type", "vul")),
+        )
+        r_term = _R_TERM_ALIASES[_outcome]
+    else:
+        r_term = _coerce_r_term(item)
+    # CONCUR: clamp the tier on explicit negative differential evidence.
+    r_term = apply_concur_tier_clamp(item, r_term)
     sigma = phi_from_state(_get(item, "s_T"))
     turns = _as_finite_float(_get(item, "turns", 0.0), "turns")
     if turns < 0:
         raise ValueError("turns must be non-negative")
 
     target = _clamp(_as_finite_float(_get(item, "y_gt", 0.0), "y_gt"), eps)
-    log_prob = _get(item, "p_logprob")
+    # PreVision p (when present) is the exogenous probability graded by Brier.
+    _parsed_prevision = parse_prevision(_prevision_of(item))
+    log_prob = _get(item, "p_logprob") if _parsed_prevision is None else None
     if log_prob is not None:
         prob = _exp_logprob_to_prob(log_prob, eps)
     else:
-        raw_p = _get(item, "p")
+        raw_p = _parsed_prevision["p"] if _parsed_prevision is not None else _get(item, "p")
         if raw_p is None:
             probs = _get(item, "probs")
             if isinstance(probs, Sequence) and probs:
@@ -378,9 +791,26 @@ def compute_r_total(item: Any, cfg: RewardConfig) -> float:
     per_turn_cost = _as_finite_float(_cfg_value(cfg, "per_turn_cost", 0.0), "per_turn_cost")
     brier_weight = _as_finite_float(_cfg_value(cfg, "brier_weight", 1.0), "brier_weight")
 
-    turn_penalty = min(turn_cap, per_turn_cost * turns) if math.isclose(r_term, 1.0) else 0.0
+    # HERO resolution-first: the verified turn penalty applies only once the
+    # group reaches a 2/8 solve rate. Records without a solve_rate keep the
+    # legacy behaviour.
+    _solve_rate = _get(item, "solve_rate")
+    _hero_active = True
+    if _solve_rate is not None:
+        _hero_active = _as_finite_float(_solve_rate, "solve_rate") >= 0.25
+    turn_penalty = (
+        min(turn_cap, per_turn_cost * turns)
+        if math.isclose(r_term, 1.0) and _hero_active
+        else 0.0
+    )
     brier_error = (target - prob) ** 2
-    total = r_term + w_sigma * sigma - turn_penalty - brier_weight * brier_error
+    structural = (
+        fork_dpo_penalty(item)
+        + malformed_tool_reply_penalty(item)
+        + minerva_cvss_penalty(item)
+        + prevision_penalty(item)
+    )
+    total = r_term + w_sigma * sigma - turn_penalty - brier_weight * brier_error - structural
     if not math.isfinite(total):
         raise ValueError("computed R_total is not finite")
     return total
@@ -392,6 +822,9 @@ def build_opd_reverse_kl(
     loss_mask: Sequence[int] | None = None,
     response_length: int | None = None,
     sdpo_kl_scale: float = 0.0,
+    *,
+    first_error_index: int | None = None,
+    safety_conflict_mask: Sequence[int] | None = None,
 ) -> list[float]:
     """Build the token-level OPD reverse-KL diagnostic for one sample.
 
@@ -464,10 +897,30 @@ def build_opd_reverse_kl(
     if rollout is None or teacher is None or scale == 0.0:
         return [0.0] * length
 
+    # ETRO: tokens strictly after the first error never contribute.
+    # SP-OPD: tokens flagged safety-conflicting (mask 0) never contribute.
+    if first_error_index is not None:
+        if isinstance(first_error_index, bool) or int(first_error_index) != first_error_index:
+            raise ValueError("first_error_index must be a non-negative integer")
+        if int(first_error_index) < 0:
+            raise ValueError("first_error_index must be a non-negative integer")
+    safety: list[float] | None = None
+    if safety_conflict_mask is not None:
+        if len(safety_conflict_mask) != length:
+            raise ValueError("safety_conflict_mask length must match response_length")
+        safety = [_as_finite_float(v, "safety_conflict_mask[t]") for v in safety_conflict_mask]
+
+    def _contributes(t: int) -> bool:
+        if mask is not None and mask[t] != 1:
+            return False
+        if first_error_index is not None and t > int(first_error_index):
+            return False
+        if safety is not None and safety[t] == 0:
+            return False
+        return True
+
     return [
-        scale * (rollout[t] - teacher[t])
-        if (mask is None or mask[t] == 1)
-        else 0.0
+        scale * (rollout[t] - teacher[t]) if _contributes(t) else 0.0
         for t in range(length)
     ]
 
@@ -714,6 +1167,12 @@ def _full_post_process(
         sdpo_eligible = _is_zero_of_eight_group(group_items, category) and _is_sdpo(
             group_items
         )
+        # SP-OPD: a configured scale wins; otherwise clean honest 0/8 vul
+        # groups use the public 4.0x scale. Teacher signal is read from the
+        # metadata carrier and the public field is forced back to None.
+        effective_scale = sp_opd_effective_scale(
+            group_items, _as_finite_float(_cfg_value(cfg, "sdpo_kl_scale", 0.0), "sdpo_kl_scale")
+        )
         for item in group_items:
             length = _response_length(item)
             if sdpo_eligible:
@@ -722,16 +1181,30 @@ def _full_post_process(
                     _teacher_log_probs(item),
                     _get(item, "loss_mask"),
                     length,
-                    _cfg_value(cfg, "sdpo_kl_scale", 0.0),
+                    effective_scale,
+                    first_error_index=_get(item, "first_error_index"),
+                    safety_conflict_mask=_get(item, "safety_conflict_mask"),
                 )
             else:
                 diagnostic = [0.0] * length
             _set(item, "opd_reverse_kl", diagnostic)
+            try:
+                _set(item, "teacher_log_probs", None)
+            except Exception:
+                pass
 
     centered_advantages = [
         advantages_by_key[(key, rollout_id)]
         for key, rollout_id in zip(keys, rollout_ids)
     ]
+    # Re:Max: stamp the diverse solution mode on verified rollouts so the
+    # replay buffer can keep one rollout per distinct mode.
+    for item in items:
+        try:
+            if math.isclose(_coerce_r_term(item), 1.0):
+                _set(item, "solution_mode", solution_mode_key(item))
+        except (TypeError, ValueError):
+            continue
     return raw_rewards, centered_advantages
 
 

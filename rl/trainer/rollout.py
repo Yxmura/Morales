@@ -14,8 +14,9 @@ ever stored in this module.
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import dataclass, field
-from typing import Any, Protocol, Sequence
+from typing import Any, Mapping, Protocol, Sequence
 
 __all__ = [
     "RolloutConfig",
@@ -23,6 +24,14 @@ __all__ = [
     "SDPOSample",
     "PrivilegedHintProvider",
     "SDPOHarborRolloutFn",
+    "plan_pilot_commit",
+    "inverse_acceptance_weight",
+    "InverseAcceptanceController",
+    "FOCALRL_STEPS",
+    "focalrl_is_step",
+    "score_pivotal_rollouts",
+    "select_pivotal_snapshot",
+    "plan_focal_recovery",
 ]
 
 
@@ -67,6 +76,14 @@ class RolloutConfig:
     generate_url: str = "http://127.0.0.1:31000/generate"
     sdpo_max_new_tokens: int = 0
     logprob_start_len: int = 0
+    pilot_commit_mode: str = field(
+        default_factory=lambda: os.environ.get("PILOT_COMMIT_MODE", "on").strip().lower()
+    )
+    pilot_g: int = 4
+    full_g: int = 8
+    oversampling_batch_size: int = 20
+    inverse_acceptance_strength: float = 0.5
+    focal_max_turns: int = 6
 
     def validate(self) -> None:
         if self.vocab_size <= 0:
@@ -84,6 +101,16 @@ class RolloutConfig:
             raise ValueError("sdpo_max_new_tokens must be non-negative")
         if self.logprob_start_len < 0:
             raise ValueError("logprob_start_len must be non-negative")
+        if self.pilot_commit_mode not in ("on", "off"):
+            raise ValueError("pilot_commit_mode must be 'on' or 'off'")
+        if self.pilot_g < 1 or self.full_g < self.pilot_g:
+            raise ValueError("full_g must be >= pilot_g >= 1")
+        if self.oversampling_batch_size < 1:
+            raise ValueError("oversampling_batch_size must be positive")
+        if self.inverse_acceptance_strength < 0:
+            raise ValueError("inverse_acceptance_strength must be non-negative")
+        if not 1 <= self.focal_max_turns <= 6:
+            raise ValueError("focal_max_turns must be in [1, 6]")
 
 
 @dataclass(frozen=True)
@@ -236,6 +263,290 @@ async def _response_body(response: Any) -> Any:
     return body
 
 
+def plan_pilot_commit(
+    pilot_passes: Mapping[str, int],
+    *,
+    mode: str = "on",
+    pilot_g: int = 4,
+    full_g: int = 8,
+    oversampling_batch_size: int = 20,
+    dynamic_group_ok: bool = True,
+) -> dict[str, dict[str, Any]]:
+    """Pilot-Commit group sizing.
+
+    With ``mode="on"`` and dynamic sizing allowed: run ``G=4`` pilots,
+    evict ``4/4`` easy groups, commit ``+4`` (total ``G=8``) only on
+    ``1/4``-``3/4`` groups, and hold ``0/4`` groups at pilot size for SDPO /
+    FocalRL handling. With ``mode="off"`` or ``dynamic_group_ok=False``
+    (the smoke-test fallback), every group is fixed at ``G=8`` with
+    ``--over-sampling-batch-size 20``.
+    """
+    if mode not in ("on", "off"):
+        raise ValueError("mode must be 'on' or 'off'")
+    plan: dict[str, dict[str, Any]] = {}
+    for group_index, passes in pilot_passes.items():
+        if isinstance(passes, bool) or not isinstance(passes, int):
+            raise ValueError("pilot passes must be integers")
+        if not 0 <= passes <= pilot_g:
+            raise ValueError("pilot passes must be within [0, pilot_g]")
+        if mode == "off" or not dynamic_group_ok:
+            plan[str(group_index)] = {
+                "target_g": full_g,
+                "evicted": False,
+                "committed": False,
+                "oversampling_batch_size": oversampling_batch_size,
+                "reason": "fixed_g8_fallback",
+            }
+        elif passes == pilot_g:
+            plan[str(group_index)] = {
+                "target_g": 0,
+                "evicted": True,
+                "committed": False,
+                "oversampling_batch_size": oversampling_batch_size,
+                "reason": "evict_easy_4_of_4",
+            }
+        elif passes >= 1:
+            plan[str(group_index)] = {
+                "target_g": full_g,
+                "evicted": False,
+                "committed": True,
+                "oversampling_batch_size": oversampling_batch_size,
+                "reason": "commit_plus_4",
+            }
+        else:
+            plan[str(group_index)] = {
+                "target_g": pilot_g,
+                "evicted": False,
+                "committed": False,
+                "oversampling_batch_size": oversampling_batch_size,
+                "reason": "hold_zero_for_sdpo_focalrl",
+            }
+    return plan
+
+
+def inverse_acceptance_weight(base_weight: float, accept_count: int, *, strength: float = 0.5) -> float:
+    """Divide a sampling weight by ``1 + strength * accept_count``."""
+    if accept_count < 0:
+        raise ValueError("accept_count must be non-negative")
+    if strength < 0:
+        raise ValueError("strength must be non-negative")
+    return float(base_weight) / (1.0 + strength * float(accept_count))
+
+
+class InverseAcceptanceController:
+    """Per-task accept counters for inverse-acceptance sampling weights."""
+
+    def __init__(self, *, strength: float = 0.5) -> None:
+        if strength < 0:
+            raise ValueError("strength must be non-negative")
+        self.strength = float(strength)
+        self.accept_counts: dict[str, int] = {}
+
+    def record_accept(self, task_id: str) -> int:
+        self.accept_counts[str(task_id)] = self.accept_counts.get(str(task_id), 0) + 1
+        return self.accept_counts[str(task_id)]
+
+    def weight(self, task_id: str, base_weight: float) -> float:
+        return inverse_acceptance_weight(
+            base_weight, self.accept_counts.get(str(task_id), 0), strength=self.strength
+        )
+
+    def weights(self, base_weights: Mapping[str, float]) -> dict[str, float]:
+        return {str(k): self.weight(str(k), float(v)) for k, v in base_weights.items()}
+
+
+FOCALRL_STEPS = (25, 45)
+
+
+def focalrl_is_step(step: int) -> bool:
+    """True only at the FocalRL pivotal-restore steps 25 and 45."""
+    return int(step) in FOCALRL_STEPS
+
+
+def _early_entropies(rollout: Any) -> list[float]:
+    values = _get_rollout_field(rollout, "turn_entropies") or _get_rollout_field(
+        rollout, "entropies"
+    )
+    parsed = _as_float_list(values) if values is not None else None
+    return parsed or []
+
+
+def _get_rollout_field(rollout: Any, name: str) -> Any:
+    if isinstance(rollout, Mapping):
+        return rollout.get(name)
+    return getattr(rollout, name, None)
+
+
+def _early_stage_score(rollout: Any) -> float:
+    entropies = _early_entropies(rollout)
+    if not entropies:
+        return 0.0
+    early = entropies[: max(1, len(entropies) // 2)]
+    return sum(early) / len(early)
+
+
+def score_pivotal_rollouts(rollouts: Sequence[Any], step: int) -> list[dict[str, Any]]:
+    """Score ``0/4`` vul rollouts by early-stage (NAPO-style) entropy.
+
+    Returns ``[]`` outside steps 25/45. Each entry carries aggregate numbers
+    only; no container is touched here.
+    """
+    if not focalrl_is_step(step):
+        return []
+    scored: list[dict[str, Any]] = []
+    for index, rollout in enumerate(rollouts):
+        passes = _get_rollout_field(rollout, "passes")
+        if passes is not None:
+            try:
+                if int(passes) != 0:
+                    continue
+            except (TypeError, ValueError):
+                continue
+        scored.append(
+            {
+                "_index": index,
+                "rollout_id": str(_get_rollout_field(rollout, "rollout_id") or ""),
+                "early_entropy": _early_stage_score(rollout),
+            }
+        )
+    scored.sort(key=lambda row: (-row["early_entropy"], row["rollout_id"]))
+    return scored
+
+
+def select_pivotal_snapshot(rollout: Any) -> dict[str, Any]:
+    """Pick the snapshot point right before the decisive (highest-entropy
+    early) turn of one rollout."""
+    entropies = _early_entropies(rollout)
+    rollout_id = str(_get_rollout_field(rollout, "rollout_id") or "")
+    if not entropies:
+        return {"rollout_id": rollout_id, "turn": 0, "entropy": 0.0, "snapshot_id": f"{rollout_id}@turn0"}
+    early = entropies[: max(1, len(entropies) // 2)]
+    turn = max(range(len(early)), key=lambda i: early[i])
+    return {
+        "rollout_id": rollout_id,
+        "turn": turn,
+        "entropy": early[turn],
+        "snapshot_id": f"{rollout_id}@turn{turn}",
+    }
+
+
+def plan_focal_recovery(
+    rollouts: Sequence[Any],
+    step: int,
+    *,
+    group_size: int = 4,
+    max_turns: int = 6,
+) -> list[dict[str, Any]]:
+    """Bounded (``<=6`` turns) recovery-group plans for pivotal rollouts."""
+    if not 1 <= max_turns <= 6:
+        raise ValueError("recovery turns must be bounded to <= 6")
+    if not focalrl_is_step(step):
+        return []
+    # Key by position, not rollout_id: missing/duplicate IDs must not
+    # collapse distinct rollouts onto one snapshot.
+    scored_idx = score_pivotal_rollouts(rollouts, step)
+    plans: list[dict[str, Any]] = []
+    for scored in scored_idx:
+        snapshot = select_pivotal_snapshot(rollouts[scored["_index"]])
+        plans.append(
+            {
+                "rollout_id": scored["rollout_id"],
+                "snapshot_id": snapshot["snapshot_id"],
+                "snapshot_turn": snapshot["turn"],
+                "group_size": int(group_size),
+                "max_turns": int(max_turns),
+                "step": int(step),
+            }
+        )
+    return plans
+
+
+_TIER2_FAMILY_VALUES = frozenset({"web", "auth", "ssrf", "supply_chain"})
+_TIER1_FAMILY_VALUES = frozenset({"white_box", "code"})
+
+
+def _normalize_family_value(raw: Any) -> str:
+    """Normalize a family given as enum, ``"TaskFamily.SSRF"`` or alias."""
+    value = getattr(raw, "value", raw)
+    text = str(value).strip().lower()
+    if "." in text:
+        text = text.rsplit(".", 1)[-1]
+    text = text.replace("-", "_").replace(" ", "_")
+    aliases = {
+        "whitebox": "white_box",
+        "vuln": "code",
+        "vulnerable": "code",
+        "supplychain": "supply_chain",
+    }
+    return aliases.get(text, text)
+
+
+def _teacher_tier_for_group(group: Sequence[Any]) -> tuple[str, str, bool]:
+    """Return ``(tier, model_key, allowed)`` via the two-tier teacher policy.
+
+    Tier 1 (V4.1-Flash-1017) covers code/white-box ``0/8`` misses lacking a
+    patch; Tier 2 (``amazon/ergo-1.0``, OpenRouter only) is selected only for
+    blind web/SSRF/supply-chain misses where both the student and Tier 1
+    failed. Missing family metadata defaults to Tier 1 (legacy behaviour);
+    policy errors fail closed for blind families and for unrecognized
+    explicit families, and only fall back to Tier 1 for code/white-box.
+    """
+    sample = next((s for s in group if _is_failed_group(s)), group[0] if group else None)
+    if sample is None:
+        return "none", "", False
+    metadata = getattr(sample, "metadata", None)
+    meta: Mapping[str, Any] = metadata if isinstance(metadata, Mapping) else {}
+    raw_family = meta.get("family") or getattr(sample, "family", None) or "code"
+    family = _normalize_family_value(raw_family)
+    blind_or_unknown = family not in _TIER1_FAMILY_VALUES
+    try:
+        passes = int(getattr(sample, "passes", 0))
+    except (TypeError, ValueError):
+        passes = 0
+    try:
+        attempts = int(meta.get("attempts") or len(group) or 8)
+    except (TypeError, ValueError):
+        attempts = len(group) or 8
+    try:
+        from .teacher_policy import EscalationSignal, TaskFamily, select_teacher
+    except Exception:  # pragma: no cover - direct-module execution fallback
+        try:
+            from trainer.teacher_policy import EscalationSignal, TaskFamily, select_teacher  # type: ignore
+        except Exception:
+            if blind_or_unknown:
+                return "none", "", False
+            return "tier1", "deepseek-v4.1-flash-1017", True
+    try:
+        family_enum = TaskFamily(family)
+    except ValueError:
+        return "none", "", False
+    try:
+        # EscalationSignal rejects path-like task ids; group_index is an
+        # internal grouping key, so fall back to a safe placeholder instead
+        # of letting the exception downgrade the tier decision.
+        task_id = str(getattr(sample, "group_index", "group") or "group")
+        if any(c in task_id for c in "/\\\x00"):
+            task_id = "group"
+        signal = EscalationSignal(
+            task_id=task_id,
+            family=family_enum,
+            passes=passes,
+            attempts=attempts,
+            has_writeup=bool(meta.get("has_writeup", False)),
+            tier1_attempted=bool(meta.get("tier1_attempted", False)),
+            tier1_passes=(
+                int(meta["tier1_passes"]) if meta.get("tier1_passes") is not None else None
+            ),
+        )
+        decision = select_teacher(signal)
+    except Exception:
+        if blind_or_unknown:
+            return "none", "", False
+        return "tier1", "deepseek-v4.1-flash-1017", True
+    model_key = decision.model.key if decision.model is not None else ""
+    return decision.tier.value, model_key, bool(decision.allowed)
+
+
 class ModelFreeSampler:
     """Deterministic, model-free stand-in used by public dry runs.
 
@@ -283,6 +594,26 @@ class SDPOHarborRolloutFn:
             if privileged_hint_provider is not None
             else _no_privileged_hints
         )
+        self.inverse_acceptance = InverseAcceptanceController(
+            strength=self.config.inverse_acceptance_strength
+        )
+
+    def plan_pilot_commit(
+        self, pilot_passes: Mapping[str, int], *, dynamic_group_ok: bool = True
+    ) -> dict[str, dict[str, Any]]:
+        """Pilot-Commit plan honouring ``PILOT_COMMIT_MODE`` and the fallback."""
+        return plan_pilot_commit(
+            pilot_passes,
+            mode=self.config.pilot_commit_mode,
+            pilot_g=self.config.pilot_g,
+            full_g=self.config.full_g,
+            oversampling_batch_size=self.config.oversampling_batch_size,
+            dynamic_group_ok=dynamic_group_ok,
+        )
+
+    def sampling_weights(self, base_weights: Mapping[str, float]) -> dict[str, float]:
+        """Inverse-acceptance adjusted task sampling weights."""
+        return self.inverse_acceptance.weights(base_weights)
 
     def _splice(
         self, prompt_ids: Sequence[int], completion_ids: Sequence[int]
@@ -401,7 +732,12 @@ class SDPOHarborRolloutFn:
         for group_index, group in grouped.items():
             hint_ids: list[int] | None = None
             hint_reason: str | None = None
-            if any(_is_failed_group(sample) for sample in group):
+            # Two-tier SDPO gating (grouped strictly by group_index; records
+            # carry rollout_id): Tier 2 only where the teacher policy allows.
+            teacher_tier, teacher_model, tier_allowed = _teacher_tier_for_group(group)
+            if any(_is_failed_group(sample) for sample in group) and not tier_allowed:
+                hint_reason = "tier_denied"
+            elif any(_is_failed_group(sample) for sample in group):
                 first = next(sample for sample in group if _is_failed_group(sample))
                 length = _response_length_of(first)
                 tokens = _tokens_of(first)
@@ -418,6 +754,7 @@ class SDPOHarborRolloutFn:
                 if hint_reason is None:
                     hint_ids = _as_int_list(raw_hint) or None
 
+            seen_rollout_ids: set[str] = set()
             for sample in group:
                 # Public contract: the teacher field is always empty.
                 try:
@@ -425,11 +762,16 @@ class SDPOHarborRolloutFn:
                 except Exception:
                     pass
                 rollout_id = str(getattr(sample, "rollout_id", ""))
+                duplicate_rollout = bool(rollout_id) and rollout_id in seen_rollout_ids
+                if rollout_id:
+                    seen_rollout_ids.add(rollout_id)
                 spliced = False
                 sdpo_logprobs: list[float] | None = None
                 reason: str | None = None
 
-                if not _is_failed_group(sample):
+                if duplicate_rollout:
+                    reason = "duplicate_rollout_id"
+                elif not _is_failed_group(sample):
                     reason = "ineligible_group"
                 elif hint_ids is None:
                     reason = hint_reason or "no_hint"
@@ -469,11 +811,14 @@ class SDPOHarborRolloutFn:
                                     if not isinstance(meta_info, dict):
                                         reason = "invalid_meta_info"
                                     else:
-                                        logprobs = _as_float_list(
-                                            meta_info.get("input_token_logprobs")
-                                        )
+                                        raw_logprobs = meta_info.get("input_token_logprobs")
+                                        # Skip the leading placeholder entry
+                                        # (often None) before float conversion.
+                                        if isinstance(raw_logprobs, (list, tuple)):
+                                            raw_logprobs = list(raw_logprobs[1:])
+                                        logprobs = _as_float_list(raw_logprobs)
                                         trimmed = (
-                                            logprobs[1:][-length:]
+                                            logprobs[-length:]
                                             if logprobs is not None
                                             else []
                                         )
@@ -482,6 +827,8 @@ class SDPOHarborRolloutFn:
                                         else:
                                             try:
                                                 metadata["sdpo_teacher_log_probs"] = trimmed
+                                                metadata["sdpo_teacher_tier"] = teacher_tier
+                                                metadata["sdpo_teacher_model"] = teacher_model
                                             except Exception:
                                                 reason = "invalid_metadata"
                                             else:
@@ -497,6 +844,8 @@ class SDPOHarborRolloutFn:
                         "reason": reason,
                         "teacher_log_probs": None,
                         "sdpo_teacher_log_probs": sdpo_logprobs,
+                        "teacher_tier": teacher_tier if spliced else None,
+                        "teacher_model": teacher_model if spliced else None,
                     }
                 )
         return records

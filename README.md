@@ -29,7 +29,7 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 258 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
+| `make check` | 345 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the twenty-one behavioral fixtures before and after the fix | Python, ~12 s |
@@ -129,13 +129,13 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 70 tests, no network, no GPU.
+# 81 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 188 tests covering every contract below.
+# 264 tests covering every contract below.
 python3 -m unittest discover -s rl/tests -p 'test_*.py'
 
-# Static contracts: Harbor layout, release boundary, 91 launch checks.
+# Static contracts: Harbor layout, release boundary, 97 launch checks.
 python3 scripts/validate_harbor_tasks.py harbor/tasks
 python3 scripts/check_public_artifacts.py
 python3 rl/harbor_security/launch_guard.py --all
@@ -156,15 +156,15 @@ Python 3.11+ and the standard library. Docker is needed only for `make harbor`,
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 70 tests in 17.892s
+Ran 81 tests in 17.892s
 OK
 
 $ python3 -m unittest discover -s rl/tests -p 'test_*.py'
-Ran 188 tests in 5.760s
+Ran 264 tests in 5.760s
 OK
 
 $ python3 rl/harbor_security/launch_guard.py --all
-[PASS] rl/configs/miles_dsv4_colocate.sh (65 checks)
+[PASS] rl/configs/miles_dsv4_colocate.sh (71 checks)
 [PASS] rl/configs/nebius_uk_south1_k8s.yaml (26 checks)
 ```
 
@@ -190,15 +190,16 @@ flowchart LR
 | Piece | What it does | Where |
 |---|---|---|
 | Harness | tool whitelist and permutation per category, budget tag, compaction trigger, argument repair, scope blocks, auth-invariant prompt rule | `pi_harness/`, `trainer/harbor_agent.py` |
-| Rollout | splices the sampled token IDs back into training, teacher log-probs stay `None` | `trainer/rollout.py` |
-| Reward | Brier term plus per-group centering; tuned coefficients and `tau` are private | `trainer/rewards.py` |
+| Rollout | splices the sampled token IDs back into training, teacher log-probs stay `None`; Pilot-Commit, inverse acceptance, FocalRL pivotal restore | `trainer/rollout.py` |
+| Reward | Brier term plus per-group centering, StageGate-RSI linked verification, PreVision, ForkDPO, Re:Max modes; tuned coefficients and `tau` are private | `trainer/rewards.py`, `morales/rl_contract/rewards.py` |
+| Trace data/loss | echo-observation masks, action-fork weights, RLTL;DR insight masks; UP-GRPO + ECHO + RLTL;DR custom loss | `data.py`, `loss.py` |
 | Scoring | CVSS v4.0 base score from the specification tables, plus the evidence-calibrated penalty | `morales/cvss4.py`, `morales/cvss4_data.py`, `morales/cvss4_grader.py` |
 | Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `trainer/teacher_policy.py` |
-| Launch | 91 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
+| Launch | 97 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
 | Categories | eleven training categories in three buckets: tool whitelist, network mode, budget, cache use, CVSS mode; `python3 -m morales` prints the matrix | `morales/categories.py` |
 | Pool | the 450-task bundle composition: per-source counts, license status, and access state, checked against the registry | `morales/pool.py` |
 | Contracts | strict task, finding, and verifier records; unknown keys fail | `morales/schema.py` |
-| Evaluation | planning manifests for 24 benchmark suites; the public runner is dry-run only and needs a private adapter plus an authorization flag | `eval/run_evals.py` |
+| Evaluation | planning manifests for 27 benchmark suites; the public runner is dry-run only and needs a private adapter plus an authorization flag | `eval/run_evals.py` |
 
 There are two Python roots on purpose. `morales/` is the reusable offline
 harness: category registry, strict contracts, CVSS v4 base scores and
@@ -253,7 +254,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty-two security fixtures, 258 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-two security fixtures, 345 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -274,14 +275,14 @@ Morales/
 │   └── ...                      twenty-one behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 70 tests, no network
+├── tests/                 81 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── trainer/          hooks, agent bridge, rollout, rewards, teacher
     ├── pi_harness/        tools, attack graph, cache, sanitizer
     ├── harbor_security/   scrub, decon, fuzz, oracle, launch guard
     ├── eval/              plans plus one aggregate receipt
-    └── tests/             188 tests
+    └── tests/             264 tests
 ```
 
 Docker checks stay independent of the training code: `make check` never needs

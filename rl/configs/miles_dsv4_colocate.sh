@@ -23,6 +23,7 @@ export SGLANG_SKIP_CHECKPOINT_LOAD_CHECK=1
 export SGLANG_HEALTH_CHECK_TIMEOUT="${SGLANG_HEALTH_CHECK_TIMEOUT:-120}"
 export SGLANG_DG_CACHE_DIR_PER_PROCESS=1
 export SGLANG_OPT_FP8_WO_A_GEMM=0
+export PILOT_COMMIT_MODE="${PILOT_COMMIT_MODE:-on}"
 
 MILES_ROOT="${MILES_ROOT:-/mnt/shared_fs/src}"
 HF_CHECKPOINT="${HF_CHECKPOINT:-/mnt/models/DeepSeek-V4-Flash-0731}"
@@ -117,6 +118,8 @@ CMD=(
   --sglang-chunked-prefill-size 8192 --sglang-mem-fraction-static 0.5 --sglang-max-running-requests 64
   --rollout-temperature 1.0 --rollout-top-p 1.0 --rollout-top-k -1
   --advantage-estimator grpo --disable-grpo-std-normalization --calculate-per-token-loss
+  --loss-type custom_loss --custom-loss-function-path rl.loss.up_echo_loss
+  --custom-convert-samples-to-train-data-path rl.data.convert_with_echo_masks
   --eps-clip 0.2 --eps-clip-high 0.28 --kl-loss-coef 0.00 --entropy-coef 0.00
   --use-tis --use-rs --tis-level token --rs-level token --tis-mode truncate
   --tis-lower-bound 0.5 --tis-upper-bound 2.0 --rs-veto-threshold 1.0e-4 --tis-batch-normalize

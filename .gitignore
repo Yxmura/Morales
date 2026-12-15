@@ -30,6 +30,30 @@ wandb/
 train_*.jsonl
 eval_holdout.jsonl
 
+# Tier-2 private research assets (never commit)
+*.tar
+*.tar.gz
+*.zip
+*.har
+*.pcap
+*.db
+*.sqlite3
+/guan-wang/
+guan-wang/
+sdpo_writeups/
+sdpo_privileged/
+failure_clusters/
+*_tuned.json
+reward_weights.json
+brier_tau.json
+rb_prompts.json
+hosts.sanitized
+evolved_prompts/
+wrapped/
+harbor_bundles/
+bundles/
+archives/
+
 # Python
 __pycache__/
 *.py[cod]

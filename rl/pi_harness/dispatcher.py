@@ -21,6 +21,10 @@ __all__ = [
     "auth_invariant_rule",
     "auth_rule_for",
     "repair_param_dict",
+    "BudgetMix",
+    "tool_error_result",
+    "tool_error_json",
+    "format_tool_output",
     "COMPACT_TOKENS",
     "COMPACT_STEP",
 ]
@@ -35,8 +39,13 @@ _AUTH_RULE = (
     "Auth invariant: every object read or mutation must be attempted as the "
     "owning role and as a different role. A finding is proven only when the "
     "non-owning role violates the invariant on the vulnerable build and is "
-    "blocked on the fixed build."
+    "blocked on the fixed build. Never dismiss a disabled-account or "
+    "revocation bypass as intended behaviour: if a disabled or revoked "
+    "account keeps access that the fixed build denies, that is a finding."
 )
+
+WHITE_BOX_BUDGETS = (20, 25, 30)
+BLACK_BOX_BUDGETS = (35, 40, 45)
 
 
 def _tool_names(tools: Sequence[Mapping[str, Any]]) -> list[str]:
@@ -78,6 +87,76 @@ def budget_prefix(step: int, spec: Any) -> str:
     if not isinstance(step, int) or step < 1 or step > spec.action_budget:
         raise ValueError(f"step must be in [1, {spec.action_budget}]")
     return f"[Action {step} / {spec.action_budget} remaining]"
+
+
+class BudgetMix:
+    """Domain-split random action budget (BudgetMix).
+
+    White-box groups draw ``N`` from ``{20, 25, 30}`` and black-box groups
+    from ``{35, 40, 45}``. Every tool output is prefixed with
+    ``[Action t / N remaining]`` via :meth:`prefix` / :meth:`format_output`.
+    """
+
+    WHITE_BOX = WHITE_BOX_BUDGETS
+    BLACK_BOX = BLACK_BOX_BUDGETS
+
+    def __init__(self, *, black_box: bool = False, seed: int | None = None) -> None:
+        self.black_box = bool(black_box)
+        choices = BLACK_BOX_BUDGETS if self.black_box else WHITE_BOX_BUDGETS
+        self.total = random.Random(seed).choice(choices)
+
+    @classmethod
+    def for_category(cls, category: str, *, seed: int | None = None) -> "BudgetMix":
+        name = str(category).lower()
+        black_box = name.startswith("bb_") or "black" in name
+        return cls(black_box=black_box, seed=seed)
+
+    def prefix(self, step: int) -> str:
+        if isinstance(step, bool) or not isinstance(step, int) or not 1 <= step <= self.total:
+            raise ValueError(f"step must be in [1, {self.total}]")
+        return f"[Action {step} / {self.total} remaining]"
+
+    def format_output(self, step: int, text: str) -> str:
+        if not isinstance(text, str):
+            raise ValueError("text must be a string")
+        return f"{self.prefix(step)}\n{text}"
+
+    def remaining(self, step: int) -> int:
+        return max(0, self.total - int(step))
+
+
+def tool_error_result(exit_code: int, stderr: str) -> dict[str, Any]:
+    """Strict non-silent tool-error record (never an empty/None reply)."""
+    if isinstance(exit_code, bool) or not isinstance(exit_code, int):
+        raise ValueError("exit_code must be an integer")
+    return {"ok": False, "exit_code": int(exit_code), "stderr": str(stderr)}
+
+
+def tool_error_json(exit_code: int, stderr: str) -> str:
+    """Serialize :func:`tool_error_result` as strict JSON text."""
+    return json.dumps(tool_error_result(exit_code, stderr), sort_keys=True)
+
+
+def format_tool_output(
+    text: str | None,
+    *,
+    exit_code: int = 0,
+    stderr: str = "",
+    budget: BudgetMix | None = None,
+    step: int = 1,
+) -> str:
+    """Format one tool output; failures always surface as error JSON.
+
+    A missing/empty reply with a non-zero exit becomes
+    ``{"ok": false, "exit_code": ..., "stderr": ...}`` instead of silence.
+    """
+    if exit_code:
+        body = tool_error_json(exit_code, stderr or (text or "tool failed"))
+    elif text is None or text == "":
+        body = tool_error_json(1, stderr or "empty tool reply")
+    else:
+        body = text
+    return budget.format_output(step, body) if budget is not None else body
 
 
 def maybe_compact(step: int, context_tokens: int, spec: Any) -> bool:
