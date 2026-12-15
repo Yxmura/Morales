@@ -168,24 +168,6 @@ Python 3.11+ and the standard library. Docker is needed only for `make harbor`,
 `make harbor-all`, and `import_bundle.py --run`; every other gate runs offline. The developer guide maps modules, extension points, and failure modes:
 [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md).
 
-<details>
-<summary>Captured CPU-only output</summary>
-
-```text
-$ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 85 tests in 17.892s
-OK
-
-$ python3 -m unittest discover -s rl/tests -p 'test_*.py'
-Ran 275 tests in 5.760s
-OK
-
-$ python3 rl/harbor_security/launch_guard.py --all
-[PASS] rl/configs/miles_dsv4_colocate.sh (71 checks)
-[PASS] rl/configs/nebius_uk_south1_k8s.yaml (26 checks)
-```
-
-</details>
 
 The dry run omits the `model_args_utils.py deepseek-v4-flash` flags because
 that upstream file is not mounted in CI. At cluster runtime it adds the 40+
@@ -328,8 +310,7 @@ the daemon. The component inventory is in
 | [`docs/harbor-environments.md`](docs/harbor-environments.md) | task layout and local builds |
 | [`docs/public-release-policy.md`](docs/public-release-policy.md) | what may and may not be published |
 | [`docs/categories.md`](docs/categories.md) | eleven task categories in three buckets, their limits, and the registry |
-| [`docs/training-pool.md`](docs/training-pool.md) | the 450-task composition, source by source, with license and access state |
-| [`docs/DATASETS.md`](docs/DATASETS.md) | the upstream collections with links, the held-out suites, and the public/private line |
+| [`docs/training-pool.md`](docs/training-pool.md) | the 450-task pool, upstream collections, held-out suites, and the public/private line |
 | [`docs/coverage.md`](docs/coverage.md) | which classes the fixtures verify, and the gaps |
 | [`docs/pin-audit.md`](docs/pin-audit.md) | what the Miles pin was checked against |
 | [`docs/external-bundles.md`](docs/external-bundles.md) | importing your own vul/fix bundle |

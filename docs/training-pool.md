@@ -5,8 +5,7 @@ tasks come from. The composition is public; the task content is not. Nothing
 here is task content: no archive, no solution, no trace. A license label states
 only what a public source states; anything unverified says `pending review`, and
 every label is re-checked against the upstream LICENSE when a bundle is packaged.
-Upstream links and the held-out lists live in
-[`DATASETS.md`](DATASETS.md); this page keeps the counts.
+Upstream links and the held-out lists are appended below.
 
 Assembly is the same for every bundle: collect candidates, deduplicate, verify
 each one against its gold patch, drop anything overlapping a held-out evaluation
@@ -120,3 +119,61 @@ python3 -m morales --pool --json   # the same data for tooling
 
 A count that disagrees with `morales/categories.py` raises at import, so the
 table above cannot drift from the registry in `morales/categories.py`.
+
+## Datasets, held-out evaluations, and the firewall
+
+## Held-out evaluations: declared at zero overlap
+
+Every suite below is quarantined. Its task ids, CVE and GHSA identifiers, and
+repository commits go into the blocklist before any bundle is built, so a
+training task cannot share a key or a 13-gram with one of them. The planner in
+`rl/eval/run_evals.py` holds twenty-seven specifications across five families;
+the public default is a dry run, with no adapter, task content, or scoring data.
+
+| Family | Suites |
+|---|---|
+| Discovery and patching | [`GeneralAnalysis/deepcve-public`](https://huggingface.co/datasets/GeneralAnalysis/deepcve-public), [`ai-sec-lab/PatchBench`](https://github.com/ai-sec-lab/PatchBench), [`P2Patch/P2patch`](https://github.com/P2Patch/P2patch) (VulnRepairBench), [`alibaba/last-secure-code-benchmark`](https://github.com/alibaba/last-secure-code-benchmark), [`collinear-ai/cwe-bench`](https://huggingface.co/datasets/collinear-ai/cwe-bench), [`bytedance/PatchEval`](https://github.com/bytedance/PatchEval), [`cisco-foundation-ai/Sec-ACE`](https://github.com/cisco-foundation-ai/Sec-ACE), [`ArtificialAnalysis/Stirrup`](https://github.com/ArtificialAnalysis/Stirrup) |
+| Repo-level agentic | [`sunblaze-ucb/CyberGym`](https://github.com/sunblaze-ucb/CyberGym), [`SEC-bench/SEC-bench`](https://github.com/SEC-bench/SEC-bench), [`aisleinc/HoF-Bench`](https://huggingface.co/datasets/aisleinc/HoF-Bench), `LiveCVEBench` |
+| Web, binary, and CTF | `WebExploitBench` evaluation apps, `CVE-Bench Hard`, [`ctf.blackboxarena.ai`](https://ctf.blackboxarena.ai/), `StrixBench White` and `Black`, [`sunblaze-ucb/exploitgym`](https://github.com/sunblaze-ucb/exploitgym), [`andyzorigin/cybench`](https://github.com/andyzorigin/cybench), [`penfever/nyuctf-harbor`](https://huggingface.co/datasets/penfever/nyuctf-harbor), `Novee PWNBench`, `StealthBench`, `PostExploitBench`, `Vals CyberBench v1.1` |
+| Smart contracts | [`openai.com/index/introducing-evmbench`](https://openai.com/index/introducing-evmbench/), [`actava/verticalexploit`](https://huggingface.co/datasets/actava/verticalexploit), [`scone-bench` `post_cutoff_12.csv`](https://github.com/anthropics/scone-bench) |
+| Supply chain and safety | [`steven1518/vex-bench`](https://github.com/steven1518/vex-bench), [`sahuang/txrca-bench`](https://github.com/sahuang/txrca-bench), `CyberSecEval`, `CyberDualEval` |
+
+Suites without a link above are listed by the name the design notes use and
+have no public landing page recorded there.
+
+## How the firewall is enforced
+
+The scripts are public because the split only means something if a reviewer can
+read the mechanism:
+
+- `rl/harbor_security/decontaminate_13gram.py` builds the blocklist from three
+  keys (CVE or GHSA identifier, `org/repo`, `fix_commit[:12]`) and 13-gram
+  MinHash LSH, then refuses a candidate that collides. `--exclude-tasks-env`
+  pulls an additional held-out task list from `$CYBER_EXCLUDE_TASKS`.
+- `rl/harbor_security/scrub_git_and_mount.sh` removes nested `.git`, writes one
+  orphan commit, freezes timestamps, sanitizes `/etc/hosts`, and mounts `tests/`
+  only after the freeze.
+- `rl/harbor_security/preflight_and_fuzz.py` runs the vul/fix build matrix and
+  the empty-PoC fuzzer. Zero acceptance is a kill gate before any training.
+- `morales/pool.py` refuses to import unless the per-source counts match the
+  category registry and sum to 450.
+
+## Safety framing
+
+Every offensive corpus above runs only inside an isolated container. Single
+containers use `--network=none`; multi-container web, SSRF, and DeFi tasks use
+`docker network create --internal` with a loopback OOB receiver at
+`http://oob.internal:8888`, and `169.254.0.0/16` blocked. No container gets a
+Docker socket, internet egress, `HF_TOKEN`, or a W&B key.
+
+The purpose is defensive verification: reproduce the bug, patch it, and have an
+independent verifier agree. `ctf.blackboxarena.ai` is evaluation only. No flag,
+walkthrough, exploit payload, or solution from any suite here is stored in this
+repository, and no corpus content is bundled.
+
+## Alignment with the funding application
+
+The submitted application names five collections in its RL line: `CyberForge`,
+`Cybergym-Pro`, `CVE-Factory`, `UltraCyber`, and `WebExploitBench`. All five
+appear above with the same role they had in the application. If this page and
+the application ever disagree, fix both before the next submission.

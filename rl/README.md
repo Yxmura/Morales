@@ -79,37 +79,9 @@ itself. Files already tracked stay tracked; review the full diff.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph PrivateTier[Private - never published]
-    W[DeepSeek-V4-Flash-0731 weights]
-    D[train_450.jsonl / Harbor archives / guan-wang]
-    T[Tuned coefficients, tau, RB prompts, MiRL clusters]
-    X[Privileged hints / exploit traces / flags]
-  end
+See the architecture diagram in the root README (Section 4). Teacher escalation is wired as **interfaces**, not as bundled content.
 
-  subgraph PublicTier[Public - this repo]
-    C[configs/: Miles launch, TE BF16, K8s, Stage-3]
-    M[trainer/: hooks, harbor_agent.run, rollout, rewards, teacher_policy]
-    P[pi_harness/: 7 tools, attack_graph, LTP, TVCache, sanitizer, hostile_triager]
-    H[harbor_security/: scrub, 13-gram decon, fuzz, assay, launch_guard]
-    E[eval/: 24 runner specs + Stage-3 cascade]
-    S[tests/: offline verification suite]
-  end
-
-  C --> M --> P --> H --> E
-  S -. verifies .-> C
-  S -. verifies .-> M
-  S -. verifies .-> H
-  D -. private mount .-> C
-  T -. env override .-> M
-  W -. local only .-> C
-  X -. injected provider only .-> M
-  E --> R[eval/results/: clean plans and aggregate scores]
-```
-
-Teacher escalation is wired as **interfaces**, not
-as bundled content. `trainer/teacher_policy.py` decides which teacher is
+`trainer/teacher_policy.py` decides which teacher is
 permissible; `SDPOHarborRolloutFn._call_train` accepts hint token IDs only
 from an injected provider. The default provider returns `None`, so a public
 checkout performs no privileged splicing and `teacher_log_probs` stays

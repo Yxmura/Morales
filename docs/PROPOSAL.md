@@ -74,7 +74,7 @@ Stage 2, never a safety gate.
   Stop on launch-guard failure, a smoke over 25 minutes per step, or a parser
   failure. The pool is screened from public collections, chief among them
   CyberForge, Cybergym-Pro, CVE-Factory, UltraCyber, and WebExploitBench;
-  `docs/DATASETS.md` lists every source and every quarantined evaluation.
+  `docs/training-pool.md` lists every source and every quarantined evaluation.
 - **Week 3.** Held-out pass, CyberSecEval and CyberDualEval at step 50, and a
   report with the numbers and the failures. Weights stay private.
 
