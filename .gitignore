@@ -67,3 +67,8 @@ venv/
 .DS_Store
 .idea/
 .vscode/
+
+# Python packaging build artifacts
+build/
+dist/
+*.egg-info/
