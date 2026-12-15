@@ -143,6 +143,53 @@ class TierNormalizationTests(unittest.TestCase):
         self.assertEqual([p["snapshot_turn"] for p in plans], [0, 1])
 
 
+class PilotWiringTests(unittest.TestCase):
+    def test_call_applies_pilot_plan_and_records_accepts(self) -> None:
+        fn = SDPOHarborRolloutFn(RolloutConfig(max_new_tokens=2, n_samples=1))
+        results = run(
+            fn(
+                [[1], [2], [3]],
+                group_ids=["easy", "mid", "hard"],
+                pilot_passes={"easy": 4, "mid": 2, "hard": 0},
+            )
+        )
+        self.assertEqual(len(results), 0 + 8 + 4)
+        self.assertTrue(fn.last_pilot_plan["easy"]["evicted"])
+        weights = fn.sampling_weights({"easy": 1.0, "mid": 1.0})
+        self.assertLess(weights["easy"], weights["mid"])
+
+    def test_call_mode_off_fixes_full_g(self) -> None:
+        fn = SDPOHarborRolloutFn(
+            RolloutConfig(max_new_tokens=2, n_samples=1, pilot_commit_mode="off")
+        )
+        results = run(
+            fn([[1], [2]], group_ids=["a", "b"], pilot_passes={"a": 4, "b": 0})
+        )
+        self.assertEqual(len(results), 16)
+
+    def test_focal_restore_executes_through_injected_fn(self) -> None:
+        fn = SDPOHarborRolloutFn(RolloutConfig(max_new_tokens=1))
+        rollouts = [{"rollout_id": "r1", "passes": 0, "turn_entropies": [0.9, 0.1]}]
+        calls: list[tuple[str, int]] = []
+        done = fn.restore_focal_snapshots(
+            rollouts, 25, restore_fn=lambda sid, turn: calls.append((sid, turn))
+        )
+        self.assertEqual(calls, [("r1@turn0", 0)])
+        self.assertTrue(done[0]["restored"])
+        skipped = fn.restore_focal_snapshots(
+            rollouts, 26, restore_fn=lambda sid, turn: calls.append((sid, turn))
+        )
+        self.assertEqual(skipped, [])
+        self.assertEqual(len(calls), 1)
+
+        def boom(sid, turn):
+            raise RuntimeError("container gone")
+
+        failed = fn.restore_focal_snapshots(rollouts, 45, restore_fn=boom)
+        self.assertFalse(failed[0]["restored"])
+        self.assertTrue(failed[0]["restore_reason"].startswith("restore_error"))
+
+
 class TwoTierSdpoTests(unittest.TestCase):
     def make_sample(self, **overrides) -> SDPOSample:
         values = {

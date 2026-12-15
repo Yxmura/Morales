@@ -32,6 +32,7 @@ __all__ = [
     "score_pivotal_rollouts",
     "select_pivotal_snapshot",
     "plan_focal_recovery",
+    "restore_pivotal_snapshots",
 ]
 
 
@@ -481,6 +482,36 @@ def _normalize_family_value(raw: Any) -> str:
     return aliases.get(text, text)
 
 
+def restore_pivotal_snapshots(
+    plans: Sequence[Mapping[str, Any]],
+    restore_fn: Any = None,
+) -> list[dict[str, Any]]:
+    """Execute FocalRL snapshot restores through an injected callable.
+
+    ``restore_fn(snapshot_id, snapshot_turn)`` performs the private
+    container snapshot/restore; it is never invoked implicitly. Without a
+    callable every plan is reported unrestored. A raising restore is
+    recorded per-plan (``restored=False``) and does not abort the batch.
+    """
+    executed: list[dict[str, Any]] = []
+    for plan in plans:
+        row = dict(plan)
+        if restore_fn is None:
+            row["restored"] = False
+            row["restore_reason"] = "no_restore_fn"
+        else:
+            try:
+                restore_fn(row.get("snapshot_id", ""), row.get("snapshot_turn", 0))
+            except Exception as exc:  # container boundary: record, don't abort
+                row["restored"] = False
+                row["restore_reason"] = f"restore_error:{type(exc).__name__}"
+            else:
+                row["restored"] = True
+                row["restore_reason"] = "restored"
+        executed.append(row)
+    return executed
+
+
 def _teacher_tier_for_group(group: Sequence[Any]) -> tuple[str, str, bool]:
     """Return ``(tier, model_key, allowed)`` via the two-tier teacher policy.
 
@@ -597,6 +628,8 @@ class SDPOHarborRolloutFn:
         self.inverse_acceptance = InverseAcceptanceController(
             strength=self.config.inverse_acceptance_strength
         )
+        self.last_pilot_plan: dict[str, dict[str, Any]] = {}
+        self.last_sampling_weights: dict[str, float] = {}
 
     def plan_pilot_commit(
         self, pilot_passes: Mapping[str, int], *, dynamic_group_ok: bool = True
@@ -614,6 +647,20 @@ class SDPOHarborRolloutFn:
     def sampling_weights(self, base_weights: Mapping[str, float]) -> dict[str, float]:
         """Inverse-acceptance adjusted task sampling weights."""
         return self.inverse_acceptance.weights(base_weights)
+
+    def restore_focal_snapshots(
+        self, rollouts: Sequence[Any], step: int, *, restore_fn: Any = None
+    ) -> list[dict[str, Any]]:
+        """Plan (steps 25/45 only) and restore FocalRL pivotal snapshots.
+
+        ``restore_fn(snapshot_id, snapshot_turn)`` is the injected private
+        container hook; without it plans are returned unrestored. Recovery
+        groups are bounded by ``config.focal_max_turns`` (<=6).
+        """
+        plans = plan_focal_recovery(
+            rollouts, step, max_turns=self.config.focal_max_turns
+        )
+        return restore_pivotal_snapshots(plans, restore_fn=restore_fn)
 
     def _splice(
         self, prompt_ids: Sequence[int], completion_ids: Sequence[int]
@@ -636,6 +683,9 @@ class SDPOHarborRolloutFn:
         *,
         privileged_context: Any = None,
         privileged_answer: Any = None,
+        group_ids: Sequence[str] | None = None,
+        pilot_passes: Mapping[str, int] | None = None,
+        dynamic_group_ok: bool = True,
         **_: Any,
     ) -> list[RolloutResult]:
         """Produce spliced rollouts for a batch of prompt token IDs.
@@ -644,17 +694,51 @@ class SDPOHarborRolloutFn:
             prompts: Batch of prompt token-ID sequences.
             privileged_context: Must be ``None``; rejected otherwise.
             privileged_answer: Must be ``None``; rejected otherwise.
+            group_ids: Optional per-prompt group key (defaults to the batch
+                index as a string). Used for Pilot-Commit sizing and
+                inverse-acceptance accounting.
+            pilot_passes: Optional ``group -> pilot passes (0..pilot_g)``
+                from a completed G=4 pilot phase. When given, group sizes
+                follow :meth:`plan_pilot_commit`: 4/4 evicted (0 samples,
+                accept recorded), 1/4-3/4 committed to full G, 0/4 held at
+                pilot G. ``PILOT_COMMIT_MODE=off`` or
+                ``dynamic_group_ok=False`` falls back to fixed full G.
+            dynamic_group_ok: Smoke-test fallback switch; ``False`` forces
+                the fixed-G8 fallback regardless of pilot results.
 
         Returns:
-            One :class:`RolloutResult` per prompt (and per configured sample).
+            One :class:`RolloutResult` per prompt (and per configured or
+            pilot-planned sample). The last Pilot-Commit plan and adjusted
+            sampling weights are exposed as ``last_pilot_plan`` /
+            ``last_sampling_weights``.
         """
         if privileged_context is not None or privileged_answer is not None:
             raise ValueError(
                 "privileged context/answer must not be passed to the public rollout"
             )
+        self.last_pilot_plan: dict[str, dict[str, Any]] = {}
+        self.last_sampling_weights: dict[str, float] = {}
+        plan: dict[str, dict[str, Any]] = {}
+        if pilot_passes is not None:
+            plan = self.plan_pilot_commit(pilot_passes, dynamic_group_ok=dynamic_group_ok)
+            self.last_pilot_plan = plan
+            base_weights = {str(g): 1.0 for g in pilot_passes}
+            for group_id, entry in plan.items():
+                if entry.get("evicted"):
+                    self.inverse_acceptance.record_accept(str(group_id))
+            self.last_sampling_weights = self.inverse_acceptance.weights(base_weights)
         results: list[RolloutResult] = []
         for batch_index, prompt in enumerate(prompts):
-            for sample_index in range(self.config.n_samples):
+            group_id = (
+                str(group_ids[batch_index])
+                if group_ids is not None and batch_index < len(group_ids)
+                else str(batch_index)
+            )
+            if group_id in plan:
+                sample_count = int(plan[group_id]["target_g"])
+            else:
+                sample_count = self.config.n_samples
+            for sample_index in range(sample_count):
                 seed = self.config.seed + batch_index * 31 + sample_index
                 completion = self.sampler(
                     prompt,

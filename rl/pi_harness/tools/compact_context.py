@@ -45,7 +45,7 @@ _OMISSION_MARKER = re.compile(r"^\s*\.\.\. \[\d+ lines omitted\] \.\.\.\s*$")
 _DEFAULT_KEYWORDS: tuple[str, ...] = (
     "error", "fail", "exception", "traceback", "denied", "refused", "timeout",
     "warning", "critical", "assert", "mismatch", "found", "result", "status",
-    "evidence", "port", "http", "path", "proof", "vulnerable", "fixed",
+    "evidence", "port", "http", "path", "proof", "vulnerable", "fixed", "unproven",
 )
 
 
@@ -66,6 +66,7 @@ class CompactConfig:
     tail_lines: int = 40
     drop_duplicates: bool = True
     redact: bool = True
+    cite_turns: bool = False
     max_tokens: int = field(default_factory=_default_max_tokens)
     max_turns: int = 45
     score_keywords: tuple[str, ...] = field(default_factory=lambda: _DEFAULT_KEYWORDS)
@@ -170,24 +171,45 @@ def compact(text: str, *, config: CompactConfig | None = None) -> CompactResult:
     cfg = config or CompactConfig()
     cfg.validate()
     original = len(text)
-    lines = text.splitlines()
+    indexed: list[tuple[int, str]] = list(enumerate(text.splitlines()))
 
     duplicates = 0
     if cfg.drop_duplicates:
-        lines, duplicates = _dedupe(lines)
+        seen: set[str] = set()
+        deduped: list[tuple[int, str]] = []
+        for idx, line in indexed:
+            key = line.strip()
+            if key and key in seen:
+                duplicates += 1
+                continue
+            if key:
+                seen.add(key)
+            deduped.append((idx, line))
+        indexed = deduped
 
-    head = lines[: cfg.head_lines]
+    def _fmt(pair: tuple[int, str]) -> str:
+        idx, line = pair
+        return f"[turn_id={idx}] {line}" if cfg.cite_turns else line
+
+    def _texts(pairs: Sequence[tuple[int, str]]) -> list[str]:
+        return [_fmt(p) for p in pairs]
+
+    head_pairs = indexed[: cfg.head_lines]
     if cfg.tail_lines:
-        tail_start = max(cfg.head_lines, len(lines) - cfg.tail_lines)
-        tail = lines[tail_start:]
+        tail_start = max(cfg.head_lines, len(indexed) - cfg.tail_lines)
+        tail_pairs = indexed[tail_start:]
     else:
-        tail = []
-    middle_end = tail_start if cfg.tail_lines else len(lines)
-    middle = lines[cfg.head_lines : middle_end]
+        tail_pairs = []
+        tail_start = len(indexed)
+    middle_end = tail_start if cfg.tail_lines else len(indexed)
+    middle_pairs = indexed[cfg.head_lines : middle_end]
+    head = _texts(head_pairs)
+    tail = _texts(tail_pairs)
+    middle = [line for _idx, line in middle_pairs]
 
     scores = [_line_score(line, cfg.score_keywords) for line in middle]
     is_turn = [bool(_TURN_MARKER.search(line)) for line in middle]
-    marked_mode = any(_TURN_MARKER.search(line) for line in lines)
+    marked_mode = any(_TURN_MARKER.search(line) for line in middle + head + tail)
     priority = sorted(range(len(middle)), key=lambda i: (-scores[i], i))
 
     selected = set(range(len(middle)))
@@ -199,7 +221,7 @@ def compact(text: str, *, config: CompactConfig | None = None) -> CompactResult:
     current_turns = (
         sum(1 for flag in is_turn if flag) + reserved_turns
         if marked_mode
-        else _count_turns(lines)
+        else _count_turns([line for _idx, line in indexed])
     )
     excess_turns = current_turns - cfg.max_turns
     if excess_turns > 0:
@@ -212,7 +234,8 @@ def compact(text: str, *, config: CompactConfig | None = None) -> CompactResult:
 
     # Token/character budget: drop the lowest-scoring middle lines first.
     def fits(indices: set[int]) -> bool:
-        output = _assemble(head, [middle[i] for i in sorted(indices)], tail, len(middle) - len(indices))
+        kept_texts = _texts([middle_pairs[i] for i in sorted(indices)])
+        output = _assemble(head, kept_texts, tail, len(middle) - len(indices))
         return len(output) <= cfg.max_chars and estimate_tokens(output) <= cfg.max_tokens
 
     if not fits(selected):
@@ -222,7 +245,7 @@ def compact(text: str, *, config: CompactConfig | None = None) -> CompactResult:
             if fits(selected):
                 break
 
-    kept = [middle[i] for i in sorted(selected)]
+    kept = _texts([middle_pairs[i] for i in sorted(selected)])
     omitted = len(middle) - len(kept)
     output = _assemble(head, kept, tail, omitted)
 

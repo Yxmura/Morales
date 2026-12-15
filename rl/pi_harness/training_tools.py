@@ -40,6 +40,7 @@ __all__ = [
     "lean_tool_specs",
     "select_lean_tools",
     "is_blocked_path",
+    "compact_training_context",
     "DEFERRED_TO_DEPLOY",
 ]
 
@@ -135,6 +136,20 @@ def select_lean_tools(catalog: Sequence[Mapping[str, Any] | str]) -> list[str]:
         if isinstance(name, str) and name in _LEAN_NAMES and name not in names:
             names.append(name)
     return names
+
+
+def compact_training_context(text: str) -> Any:
+    """Lean ``compact_context`` call: <=24K budget with ``[turn_id]`` citations.
+
+    UNPROVEN claims are scoring keywords in the underlying compactor, so
+    they survive middle-line dropping like other evidence lines.
+    """
+    from pi_harness.tools.compact_context import CompactConfig, compact
+
+    return compact(
+        text,
+        config=CompactConfig(cite_turns=True, max_tokens=24_576),
+    )
 
 
 def is_blocked_path(path: str, *, frozen: bool = True) -> bool:

@@ -59,6 +59,8 @@ __all__ = [
     "build_echo_obs_masks",
     "build_action_fork_weights",
     "build_rltl_insight_masks",
+    "segments_from_transcript",
+    "attach_trace",
     "normalize_fork_weights",
     "ECHO_MAX_TOKENS",
     "TOOL_CALL_WEIGHT",
@@ -253,8 +255,151 @@ def _shift_span(
     return start, end
 
 
+_KNOWN_SEGMENT_KINDS = frozenset(
+    {
+        "system", "expect", "think", "tool_call", "observation", "tool_result",
+        "tool_output", "output", "user", "result", "build_log", "insight", "assistant",
+    }
+)
+
+
+def _event_kind(event: Mapping[str, Any]) -> str:
+    explicit = str(event.get("kind") or event.get("type") or "").lower()
+    if explicit in _KNOWN_SEGMENT_KINDS:
+        return explicit
+    text = str(event.get("text") or event.get("content") or "")
+    lowered = text.lower()
+    if "<expect>" in lowered:
+        return "expect"
+    if _DSML_OPEN in lowered:
+        return "tool_call"
+    if "<think>" in lowered:
+        return "think"
+    role = str(event.get("role") or "").lower()
+    if role == "system":
+        return "system"
+    if role in ("tool", "observation", "user"):
+        return "observation" if role != "user" else "user"
+    if role == "assistant":
+        return "assistant"
+    return explicit or role or "observation"
+
+
+def segments_from_transcript(transcript: Any) -> list[dict[str, Any]]:
+    """Build token segments from a rollout transcript (producer for live data).
+
+    Each event is a mapping with ``text``/``content`` and optional
+    ``token_start``/``token_end`` (or ``start``/``end``) offsets, ``role``/
+    ``kind``, ``turn`` and per-token ``entropies``. Events without offsets
+    fall back to cumulative whitespace-word counts (proxy alignment only;
+    live callers should supply tokenizer offsets).
+    """
+    if not isinstance(transcript, Sequence) or isinstance(transcript, (str, bytes)):
+        return []
+    segments: list[dict[str, Any]] = []
+    cursor = 0
+    for position, event in enumerate(transcript):
+        if not isinstance(event, Mapping):
+            continue
+        text = str(event.get("text") or event.get("content") or "")
+        try:
+            start = int(event.get("token_start", event.get("start", cursor)))
+            end = int(event.get("token_end", event.get("end", start + len(text.split()))))
+        except (TypeError, ValueError):
+            start, end = cursor, cursor + len(text.split())
+        if end < start:
+            end = start
+        cursor = end
+        segments.append(
+            {
+                "start": start,
+                "end": end,
+                "kind": _event_kind(event),
+                "text": text,
+                "turn": event.get("turn", position),
+            }
+        )
+    return segments
+
+
+def _transcript_of(sample: Any) -> Any:
+    for name in ("transcript", "events", "trace"):
+        value = _get(sample, name)
+        if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+            return value
+    metadata = _get(sample, "metadata")
+    if isinstance(metadata, Mapping):
+        for name in ("transcript", "events"):
+            value = metadata.get(name)
+            if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+                return value
+    return None
+
+
+def _transcript_entropies(sample: Any) -> list[float] | None:
+    transcript = _transcript_of(sample)
+    if not transcript:
+        return None
+    out: list[float] = []
+    for event in transcript:
+        if not isinstance(event, Mapping):
+            return None
+        values = event.get("entropies") or event.get("entropy")
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+            return None
+        try:
+            out.extend(float(v) for v in values)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return None
+    return out or None
+
+
+def _transcript_insight(sample: Any) -> str | None:
+    transcript = _transcript_of(sample)
+    if not transcript:
+        return None
+    for event in reversed(list(transcript)):
+        if isinstance(event, Mapping) and _event_kind(event) == "insight":
+            text = str(event.get("text") or event.get("content") or "")
+            if text:
+                return text
+    return None
+
+
+def attach_trace(sample: Any, transcript: Any) -> Any:
+    """Attach derived segments/entropies/insight to a sample in place.
+
+    Existing explicit fields win: segments/entropies/insight already on the
+    sample are never overwritten. Returns the sample for chaining.
+    """
+    segments = segments_from_transcript(transcript)
+    entropies = _transcript_entropies({"transcript": transcript})
+    insight = _transcript_insight({"transcript": transcript})
+    updates: dict[str, Any] = {}
+    if segments:
+        updates["segments"] = segments
+    if entropies:
+        updates["entropies"] = entropies
+    if insight:
+        updates["rltl_insight"] = insight
+    if isinstance(sample, dict):
+        for key, value in updates.items():
+            sample.setdefault(key, value)
+    else:
+        for key, value in updates.items():
+            try:
+                if getattr(sample, key, None) is None:
+                    setattr(sample, key, value)
+            except Exception:
+                pass
+    return sample
+
+
 def _segment_spans(sample: Any, n_tokens: int, prompt_len: int) -> list[dict[str, Any]]:
     segments = _get(sample, "segments")
+    if segments is None:
+        derived = segments_from_transcript(_transcript_of(sample))
+        segments = derived or None
     if not isinstance(segments, Sequence) or isinstance(segments, (str, bytes)):
         return []
     raw: list[tuple[int, int, Mapping[str, Any]]] = []
@@ -464,6 +609,8 @@ def build_action_fork_weights(sample: Any) -> list[float]:
         weights[idx] = TOOL_CALL_WEIGHT
     think = _think_token_indices(sample, n_tokens, words, text, prompt_len)
     entropies_raw = _get(sample, "entropies", _get(sample, "entropy"))
+    if entropies_raw is None:
+        entropies_raw = _transcript_entropies(sample)
     entropies: list[float] | None = None
     if isinstance(entropies_raw, Sequence) and not isinstance(entropies_raw, (str, bytes)):
         try:
@@ -533,6 +680,8 @@ def build_rltl_insight_masks(sample: Any) -> list[int]:
             masks[pos] = 1
         return masks
     insight = _insight_meta(sample, "rltl_insight", "insight")
+    if not (isinstance(insight, str) and insight):
+        insight = _transcript_insight(sample)
     if not (isinstance(insight, str) and text):
         return masks
     pos = text.find(insight)

@@ -118,6 +118,35 @@ class CoordinateAlignmentTests(unittest.TestCase):
         self.assertEqual(out["modified_response_masks"][0], [0, 0, 0, 0])
 
 
+class TranscriptProducerTests(unittest.TestCase):
+    def _transcript(self) -> list[dict]:
+        return [
+            {"role": "system", "text": "sys prompt", "token_start": 0, "token_end": 2},
+            {"role": "assistant", "text": "<expect>hit</expect>", "token_start": 2, "token_end": 4},
+            {"role": "tool", "text": "HTTP 500 boom", "token_start": 4, "token_end": 7},
+            {"role": "assistant", "text": "thinking", "token_start": 7, "token_end": 9},
+        ]
+
+    def test_convert_derives_segments_from_transcript(self) -> None:
+        sample = {
+            "tokens": list(range(12)),
+            "response_length": 12,
+            "metadata": {"transcript": self._transcript()},
+        }
+        out = convert_with_echo_masks(None, [sample])
+        self.assertEqual([i for i, v in enumerate(out["echo_obs_masks"][0]) if v], [4, 5, 6])
+
+    def test_attach_trace_sets_segments_without_overwriting(self) -> None:
+        from data import attach_trace
+
+        sample: dict = {"tokens": list(range(12)), "response_length": 12}
+        attach_trace(sample, self._transcript())
+        self.assertEqual(len(sample["segments"]), 4)
+        original = sample["segments"]
+        attach_trace(sample, self._transcript())
+        self.assertIs(sample["segments"], original)
+
+
 class ForkWeightTests(unittest.TestCase):
     def test_tool_and_high_entropy_think_outweigh_filler(self) -> None:
         sample = {

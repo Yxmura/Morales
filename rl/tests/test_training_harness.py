@@ -91,6 +91,31 @@ class LeanToolTests(unittest.TestCase):
         self.assertFalse(is_blocked_path("src/app.py"))
 
 
+class StateSqlAndCompactTests(unittest.TestCase):
+    def test_state_sql_ledger_wraps_attack_graph(self) -> None:
+        from pi_harness.tools.state_sql import StateSqlTool
+
+        tool = StateSqlTool()
+        try:
+            tool.record_visit("node-1", "probe-1:v1", "covered")
+            self.assertEqual(len(tool.visited_probes()), 1)
+            tool.set_owner("obj-1", "victim", "owner", "res")
+            tool.set_owner("obj-1", "attacker", "reader", "res")
+            self.assertTrue(tool.check_access("obj-1", "victim", "owner")["allowed"])
+            self.assertFalse(tool.check_access("obj-1", "victim", "reader")["allowed"])
+            self.assertEqual(len(tool.coverage_map()["object_ownership"]), 2)
+        finally:
+            tool.close()
+
+    def test_compact_training_context_cites_turns_and_keeps_unproven(self) -> None:
+        from pi_harness.training_tools import compact_training_context
+
+        text = "first line\nclaim UNPROVEN on host A\nlast line"
+        result = compact_training_context(text)
+        self.assertIn("[turn_id=0] first line", result.text)
+        self.assertIn("[turn_id=1] claim UNPROVEN on host A", result.text)
+
+
 class PiWiringTests(unittest.TestCase):
     def test_pi_rpc_and_completions_url(self) -> None:
         self.assertEqual(pi_rpc_command(), ("earendil-works/pi", "--mode", "rpc"))
@@ -128,6 +153,21 @@ class PiWiringTests(unittest.TestCase):
         self.assertTrue(
             result["observation"].startswith(f"[Action 1 / {mix.total} remaining]")
         )
+
+    def test_run_surfaces_tool_errors_as_json(self) -> None:
+        transport = FakeTransport(
+            {
+                "choices": [{"message": {"content": "done"}}],
+                "tool_results": [
+                    {"exit_code": 2, "stderr": "boom happened", "observation": ""}
+                ],
+            }
+        )
+        result = asyncio.run(
+            run("http://127.0.0.1:11000", {"model": "local"}, transport=transport)
+        )
+        self.assertIn('"ok": false', result["observation"])
+        self.assertIn("boom happened", result["observation"])
 
     def test_scope_blocks_scheme_less_tests_paths(self) -> None:
         self.assertEqual(scope_check("127.0.0.1:9000/tests/secret").loss_mask, 0)

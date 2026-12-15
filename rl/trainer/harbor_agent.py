@@ -679,9 +679,25 @@ async def run(
     observations: list[str] = []
     for entry in _iter_tool_entries(body):
         raw = _entry_text(entry)
-        if not raw:
+        # Strict non-silent tool errors: an entry carrying an exit_code or
+        # stderr surfaces as error JSON instead of being dropped/skipped.
+        exit_code_raw = entry.get("exit_code", entry.get("exitCode", 0))
+        try:
+            exit_code = int(exit_code_raw)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            exit_code = 1
+        stderr_raw = entry.get("stderr") if isinstance(entry.get("stderr"), str) else ""
+        if not raw and not exit_code and not stderr_raw:
             continue
         text, flags = _sanitize_text(raw)
+        if exit_code or stderr_raw or not raw:
+            clean_stderr, stderr_flags = _sanitize_text(stderr_raw)
+            flags = tuple(flags) + tuple(stderr_flags)
+            text = format_tool_output(
+                text,
+                exit_code=exit_code or (1 if stderr_raw else 0),
+                stderr=clean_stderr,
+            )
         target = _entry_target(entry)
         if target is None:
             decision = _allow("local tool result without external target")
