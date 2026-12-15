@@ -34,7 +34,7 @@ result is claimed. One smoke trial has run through Harbor end to end: one
 `DeepSeek-V4.1-Flash-1017`. That is a stronger teacher, not the student, so it
 proves the plumbing works and says nothing about `DeepSeek-V4-Flash-0731`.
 
-## The ask: USD 3,950
+## The ask: USD 4,000 to 6,000
 
 Live Nebius rates (Dec 15): the 7-day average B300 spot price is 4.61
 USD/GPU-hour and storage is 190 USD. The budget is still guarded at the
@@ -50,7 +50,7 @@ USD/GPU-hour and storage is 190 USD. The budget is still guarded at the
 | **Direct** | **2,323.50** | **1,923.18** |
 | +30% debugging and preemption buffer | 3,020.55 | 2,500.13 |
 | **+21% VAT, +4% FX** | **3,801.06** | **3,146.17** |
-| Headroom against the ask (cap) | 148.94 | — |
+| Headroom against the $4,000 minimum (cap) | 198.94 | — |
 
 `configs/preemptible_budget.py` reproduces every line and takes the rates as
 flags (`--live-avg-price` defaults to the Dec 15 4.61 average). The 6.00 per
@@ -67,9 +67,9 @@ Stage 2, never a safety gate.
 
 ## Three weeks
 
-- **Week 1.** Run the `0731` baseline that is missing today: 10 authorized
-  tasks through Harbor on stock `DeepSeek-V4-Flash-0731`, aggregate JSON only.
-  Fix whatever the baseline breaks in the harness.
+- **Week 1.** Run the `0731` baseline that is missing today: the 100-task
+  diagnostic on stock `DeepSeek-V4-Flash-0731` via DeepInfra, aggregate JSON
+  only. Fix whatever the baseline breaks in the harness.
 - **Week 2.** Preemptible post-training run. Checkpoints upload every 10 steps.
   Stop on launch-guard failure, a smoke over 25 minutes per step, or a parser
   failure. The pool is screened from public collections, chief among them
