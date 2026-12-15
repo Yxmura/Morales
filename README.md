@@ -9,7 +9,9 @@ repo builds the check instead of trusting the prose: an agent gets an isolated
 sandbox and a task, and its answer is scored by running the patch against a
 vulnerable and a fixed build. It is the public half of the project, runs
 offline, and is meant to be reused on your own fixtures; the trained model and
-its data stay private.
+its data stay private. The reusable primitives (category registry, reward
+contract, trace data/loss hooks) are packaged for other RL projects — see
+“Use it in your project” below.
 
 [![RL scaffold](https://github.com/Yxmura/Morales/actions/workflows/rl-scaffold.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/rl-scaffold.yml)
 [![Harbor validation](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml)
@@ -29,12 +31,27 @@ on a single 8-GPU B300 node at 24K context.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 356 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
+| `make check` | 360 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the twenty-one behavioral fixtures before and after the fix | Python, ~12 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
+
+## Use it in your project
+
+Morales is also a reusable, stdlib-only toolkit for RL engineers — the
+Morales run is one consumer of it:
+
+```bash
+pip install .            # core package: categories, reward contract, trace hooks
+python3 examples/quickstart.py   # rewards + trace masks + loss, no GPU/torch
+```
+
+`morales.trace.convert_with_echo_masks` and `morales.trace.up_echo_loss`
+plug into Miles as custom convert/loss hooks; `morales.RewardConfig` /
+`compute_r_total` give neutral-default reward math you tune yourself.
+Guide: [`docs/reusing-morales.md`](docs/reusing-morales.md).
 
 ## 1. The idea, in one picture
 
@@ -129,7 +146,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 81 tests, no network, no GPU.
+# 85 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 275 tests covering every contract below.
@@ -156,7 +173,7 @@ Python 3.11+ and the standard library. Docker is needed only for `make harbor`,
 
 ```text
 $ python3 -m unittest discover -s tests -p 'test_*.py'
-Ran 81 tests in 17.892s
+Ran 85 tests in 17.892s
 OK
 
 $ python3 -m unittest discover -s rl/tests -p 'test_*.py'
@@ -192,7 +209,7 @@ flowchart LR
 | Harness | tool whitelist and permutation per category, budget tag, compaction trigger, argument repair, scope blocks, auth-invariant prompt rule | `pi_harness/`, `trainer/harbor_agent.py` |
 | Rollout | splices the sampled token IDs back into training, teacher log-probs stay `None`; Pilot-Commit, inverse acceptance, FocalRL pivotal restore | `trainer/rollout.py` |
 | Reward | Brier term plus per-group centering, StageGate-RSI linked verification, PreVision, ForkDPO, Re:Max modes; tuned coefficients and `tau` are private | `trainer/rewards.py`, `morales/rl_contract/rewards.py` |
-| Trace data/loss | echo-observation masks, action-fork weights, RLTL;DR insight masks; UP-GRPO + ECHO + RLTL;DR custom loss | `data.py`, `loss.py` |
+| Trace data/loss | echo-observation masks, action-fork weights, RLTL;DR insight masks; UP-GRPO + ECHO + RLTL;DR custom loss | `morales/trace/` (shims at `rl/data.py`, `rl/loss.py`) |
 | Scoring | CVSS v4.0 base score from the specification tables, plus the evidence-calibrated penalty | `morales/cvss4.py`, `morales/cvss4_data.py`, `morales/cvss4_grader.py` |
 | Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `trainer/teacher_policy.py` |
 | Launch | 97 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
@@ -254,7 +271,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty-two security fixtures, 356 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-two security fixtures, 360 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
@@ -275,7 +292,7 @@ Morales/
 │   └── ...                      twenty-one behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 81 tests, no network
+├── tests/                 85 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── trainer/          hooks, agent bridge, rollout, rewards, teacher
@@ -317,6 +334,7 @@ the daemon. The component inventory is in
 | [`docs/pin-audit.md`](docs/pin-audit.md) | what the Miles pin was checked against |
 | [`docs/external-bundles.md`](docs/external-bundles.md) | importing your own vul/fix bundle |
 | [`docs/roadmap.md`](docs/roadmap.md) | staged plan and current limits |
+| [`docs/reusing-morales.md`](docs/reusing-morales.md) | install Morales and adapt the reusable primitives to your own RL stack |
 
 Report repository or documentation problems through GitHub issues. Do not post
 secrets, personal data, or unpatched third-party details publicly. See

@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "morales"
+version = "0.1.0"
+description = "Reusable RL harness toolkit: sandboxed agent tasks, differential verifiers, reward contract, and trace-level Miles training hooks."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+keywords = ["reinforcement-learning", "GRPO", "LLM-agents", "verifiers", "Miles", "Harbor"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+# The core package is stdlib-only. Training loops that call up_echo_loss
+# with real tensors need torch (provided by the Miles runtime in practice).
+torch = ["torch"]
+
+[project.urls]
+Homepage = "https://github.com/Yxmura/Morales"
+Repository = "https://github.com/Yxmura/Morales"
+Issues = "https://github.com/Yxmura/Morales/issues"
+
+# The reusable library is the `morales` package. The `trainer` and
+# `pi_harness` top-level packages (source under rl/) are included so the
+# installed distribution exposes the same import paths the scaffold tests
+# and Miles hooks use.
+[tool.setuptools]
+packages = [
+    "morales",
+    "morales.rl_contract",
+    "morales.trace",
+    "trainer",
+    "pi_harness",
+    "pi_harness.tools",
+]
+include-package-data = false
+
+[tool.setuptools.package-dir]
+"" = "."
+"trainer" = "rl/trainer"
+"pi_harness" = "rl/pi_harness"
