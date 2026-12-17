@@ -499,6 +499,28 @@ class BaselineProfileTests(unittest.TestCase):
         self.assertNotIn("sk-test-secret", json.dumps(payload))
 
 
+
+class TextToolCallTests(unittest.TestCase):
+    """A host that returns native tool syntax as text must still be driven."""
+
+    @staticmethod
+    def _markup(name: str, body: str) -> str:
+        bar = chr(0xFF5C)
+        return f"<{bar}DSML{bar}parameter name=\"{name}\">{body}</{bar}DSML{bar}parameter>"
+
+    def test_dsml_command_becomes_a_call(self) -> None:
+        command = "cd /src/jsoncpp && sed -n '470,545p' src/lib_json/json_reader.cpp"
+        calls = agent.calls_from_text(self._markup("bash", command))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["function"]["name"], "bash")
+        self.assertEqual(json.loads(calls[0]["function"]["arguments"])["command"], command)
+
+    def test_submit_and_prose(self) -> None:
+        submit = agent.calls_from_text(self._markup("submit", "done"))
+        self.assertEqual(submit[0]["function"]["name"], "submit")
+        self.assertEqual(agent.calls_from_text("no call here"), [])
+
+
 class ReportTests(unittest.TestCase):
     def test_cost_uses_the_three_rates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

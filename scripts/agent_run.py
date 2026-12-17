@@ -28,6 +28,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -606,6 +607,8 @@ def run_task(
                     result.usage[key] = result.usage.get(key, 0.0) + value
                 message = (response.get("choices") or [{}])[0].get("message") or {}
                 calls = message.get("tool_calls") or []
+                if not calls:
+                    calls = calls_from_text(message.get("content") or "")
                 _append(
                     handle,
                     {
@@ -730,6 +733,36 @@ def _parse_arguments(raw: Any) -> dict[str, Any]:
     except json.JSONDecodeError:
         return {"command": raw}
     return parsed if isinstance(parsed, dict) else {}
+
+
+# DeepSeek models on some hosts return their native tool syntax as plain text
+# instead of an OpenAI ``tool_calls`` array. Without this the loop sees an
+# empty call list, executes nothing, and the model repeats itself until the
+# action budget is gone.
+_DSML_CALL = re.compile(
+    r"<[^>]*\bparameter\b[^>]*\bname\s*=\s*[\"'](\w+)[\"'][^>]*>(.*?)</[^>]*\bparameter\s*>",
+    re.DOTALL,
+)
+
+
+def calls_from_text(text: str) -> list[dict[str, Any]]:
+    """Recover tool calls a host returned as text instead of a structured list."""
+    if not text or "<" not in text:
+        return []
+    calls: list[dict[str, Any]] = []
+    for index, (name, body) in enumerate(_DSML_CALL.findall(text)):
+        command = body.strip()
+        if not command:
+            continue
+        arguments = {"command": command} if name != "submit" else {}
+        calls.append(
+            {
+                "id": f"dsml-{index}",
+                "type": "function",
+                "function": {"name": name, "arguments": json.dumps(arguments)},
+            }
+        )
+    return calls
 
 
 def load_api_key(explicit: str | None = None) -> str:
