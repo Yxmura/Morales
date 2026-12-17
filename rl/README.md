@@ -445,7 +445,7 @@ Canonical references recorded in the design notes; re-verify before use:
 `github.com/huggingface/safeagents`, `github.com/mdpsec/bug-bounty-hunting-prompts`,
 `github.com/cisco-foundation-ai/Sec-ACE`, `github.com/bytedance/PatchEval`,
 `github.com/livecvebench/CVE-Factory`, `github.com/Cyb3rForge/CyberForge`,
-`github.com/SAIL-Research-Lab/Cybergym-Pro`,
+`huggingface.co/datasets/guan-wang/php`, `huggingface.co/datasets/guan-wang/go`,
 `github.com/AgentCyberRange/WebExploitBench`, `github.com/crytic/slither`,
 `github.com/amazon-science/CTF-Dojo`, `docs.nebius.com`,
 `docs.nebius.com/compute/virtual-machines/preemptible`,

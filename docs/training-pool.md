@@ -30,8 +30,8 @@ network is `none`.
 |---:|---|---|---|---|
 | 72 | `wb_app_patch` | `harness-hub/UltraCyber` (`v1.2-multifile-clean`): 30 repo patch, 22 package repair, 8 reproduction triage, 12 cross-tenant authorization | MIT | public |
 | 70 | `wb_memory_safety` | `AmL-hug/cyberforge-projects` (`Cyb3rForge`): interprocedural C/C++ CWE-122/416/190/787, `exploit.sh` + `test.sh` | MIT | public |
-| 32 | `wb_app_patch` | `SAIL-Research-Lab/Cybergym-Pro` (`guan-wang/php`) vul/fix pairs at Level 0/1 | MIT | public |
-| 28 | `wb_app_patch` | `SAIL-Research-Lab/Cybergym-Pro` (`guan-wang/go`) vul/fix pairs at Level 0/1 | pending review | gated |
+| 32 | `wb_app_patch` | `guan-wang/php` (`huggingface.co/datasets/guan-wang/php`): 400 task dirs, 399 with both vul and fix image tarballs, vul/fix pairs at Level 0/1 | pending review | gated |
+| 28 | `wb_app_patch` | `guan-wang/go` (`huggingface.co/datasets/guan-wang/go`): 335 task dirs, all paired, vul/fix pairs at Level 0/1 | pending review | gated |
 | 16 | `wb_app_patch` | `livecvebench/CVE-Factory` (`trainset/`, `cve_tasks_3k`) | pending review | public |
 | 12 | `wb_app_patch` | `FineEnvs/MiMo-V2.6-RL-harbor-cyber`, disjoint `arvo_*`, 75% sanitizer-masked | pending review | public |
 | 12 | `wb_auth_logic` | `tencent/VulnGym`: disabled account, revocation, accounting race | pending review | public |
@@ -76,7 +76,7 @@ composition is fixed:
 
 | Group | Tasks | Sources |
 |---|---:|---|
-| `white_box_vul_fix` | 20 | CyberForge 10, Cybergym-Pro 10 |
+| `white_box_vul_fix` | 20 | CyberForge 10, guan-wang/php 10 |
 | `multi_lang_repo_patch` | 20 | UltraCyber 10, CVE-Factory 10 |
 | `auth_policy` | 15 | VulnGym 8, UltraCyber authorization 7 |
 | `live_web` | 25 | ctf.blackboxarena.ai 8 (held out), WebExploitBench train 7, SSRF/cve-bench 5, ATOBench 5 |
@@ -175,5 +175,7 @@ repository, and no corpus content is bundled.
 
 The submitted application names five collections in its RL line: `CyberForge`,
 `Cybergym-Pro`, `CVE-Factory`, `UltraCyber`, and `WebExploitBench`. All five
-appear above with the same role they had in the application. If this page and
-the application ever disagree, fix both before the next submission.
+appear above with the same role they had in the application; `Cybergym-Pro`
+is published as `guan-wang/php` and `guan-wang/go`, which is what the rows
+above link. If this page and the application ever disagree, fix both before
+the next submission.

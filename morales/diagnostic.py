@@ -65,7 +65,7 @@ _GROUPS = (
         "white_box_vul_fix",
         (
             ("AmL-hug/cyberforge-projects", 10),
-            ("SAIL-Research-Lab/Cybergym-Pro", 10),
+            ("guan-wang/php", 10),
         ),
     ),
     DiagnosticGroup(
