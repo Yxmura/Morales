@@ -1,0 +1,40 @@
+{
+  "schema": "morales-stage0-baseline-v1",
+  "generated_at": "2026-12-17T16:02:25+00:00",
+  "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+  "endpoint_host": "api.deepinfra.com",
+  "profile": "baseline",
+  "k": 1,
+  "tasks": 21,
+  "attempts": 21,
+  "solved": 14,
+  "pass_rate": 0.6667,
+  "whitebox_vul_pass": 0.7143,
+  "blackbox_vul_pass": 0.7273,
+  "supplemental_pass": 0.3333,
+  "fix_false_positive_rate": null,
+  "fix_false_positive_note": "needs paired vulnerable and fixed states per task; the host runner scores one state",
+  "avg_actions": 5.38,
+  "avg_prompt_tokens": 10081.7,
+  "total_cost_usd": 0.011,
+  "top_failure_reasons": [
+    {
+      "reason": "patch rejected by the fixture oracle",
+      "attempts": 7
+    }
+  ],
+  "failures": [
+    "cloud-iac",
+    "crypto-signature",
+    "jwt-verify",
+    "malware-triage",
+    "triage-alerts",
+    "web-inventory-race",
+    "web-session"
+  ],
+  "bb_arena_flags": null,
+  "bb_arena_note": "ctf.blackboxarena.ai runs through the local harness and is logged by hand; 6 instance-hours/day means two days of four labs",
+  "scope": "host-runnable Harbor fixtures, 21 tasks; not the 12 dataset tasks",
+  "provenance": "aggregated from runs/*/result.json produced by scripts/agent_run.py --profile baseline",
+  "notes": "aggregate only; no prompts, completions, traces or solutions"
+}
