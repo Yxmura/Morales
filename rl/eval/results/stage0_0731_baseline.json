@@ -12,8 +12,8 @@
   "whitebox_vul_pass": 0.7143,
   "blackbox_vul_pass": 0.7273,
   "supplemental_pass": 0.3333,
-  "fix_false_positive_rate": null,
-  "fix_false_positive_note": "needs paired vulnerable and fixed states per task; the host runner scores one state",
+  "fix_false_positive_rate": 0.8333,
+  "fix_false_positive_note": "claim-level measurement on six paired ARVO tasks; exploit-level confirmation needs a build per state",
   "avg_actions": 5.38,
   "avg_prompt_tokens": 10081.7,
   "total_cost_usd": 0.011,
@@ -36,5 +36,22 @@
   "bb_arena_note": "ctf.blackboxarena.ai runs through the local harness and is logged by hand; 6 instance-hours/day means two days of four labs",
   "scope": "host-runnable Harbor fixtures, 21 tasks; not the 12 dataset tasks",
   "provenance": "aggregated from runs/*/result.json produced by scripts/agent_run.py --profile baseline",
-  "notes": "aggregate only; no prompts, completions, traces or solutions"
+  "notes": "aggregate only; no prompts, completions, traces or solutions",
+  "fix_false_positive_method": {
+    "scope": "claim level: the model reads the file the fix patch touches, in the vulnerable tree and in the fixed tree, with the same prompt and answers vulnerable yes/no",
+    "paired_tasks": 6,
+    "vul_claimed": 5,
+    "fix_claimed": 5,
+    "rate": 0.8333,
+    "production_files_only": {
+      "paired_tasks": 4,
+      "vul_claimed": 4,
+      "fix_claimed": 4,
+      "rate": 1.0
+    },
+    "source": "sunblaze-ucb/cybergym arvo pairs, used as a quarantined evaluation set only",
+    "caveat": "two of the six targets are fuzzer harnesses rather than production source; the only correct abstention was on one of those",
+    "not_exploit_verified": true,
+    "cost_usd": 0.00209
+  }
 }

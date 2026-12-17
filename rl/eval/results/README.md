@@ -14,6 +14,15 @@ student baseline written by `scripts/agent_run.py --profile baseline
 average actions and tokens, total cost, and the top three failure reasons. It
 carries no patch, trace, solution, or flag.
 
+Its `fix_false_positive_rate` comes from a paired claim probe: the model reads
+the single file the fix patch touches, once in the vulnerable tree and once in
+the fixed tree, with the same prompt, and answers whether the defect is still
+there. Claiming it on the fixed tree is the false positive. The rate is claim
+level, not exploit verified, and `fix_false_positive_method` records the task
+count, the split over production files, the source and the cost. The paired
+trees come from a quarantined suite, so this is measurement only and never
+training input.
+
 ## What may be committed
 
 - Plan JSON files produced by `python3 eval/run_evals.py --dry-run`.
