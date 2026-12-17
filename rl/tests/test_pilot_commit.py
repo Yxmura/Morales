@@ -221,7 +221,7 @@ class TwoTierSdpoTests(unittest.TestCase):
         records, transport, _ = self.splice(sample)
         self.assertEqual(records[0]["status"], "spliced")
         self.assertEqual(records[0]["teacher_tier"], "tier1")
-        self.assertEqual(records[0]["teacher_model"], "deepseek-v4.1-flash-1017")
+        self.assertEqual(records[0]["teacher_model"], "deepseek-v4.1-flash-1214")
         self.assertEqual(sample.metadata["sdpo_teacher_log_probs"], [-0.4, -0.3, -0.2])
         self.assertIsNone(sample.teacher_log_probs)
         self.assertTrue(transport.calls[0][0].endswith("127.0.0.1:31000/generate"))

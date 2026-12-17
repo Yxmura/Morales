@@ -4,14 +4,21 @@
   <img src="assets/banner.webp" alt="morales wordmark beside a woodcut of a caged bird" width="100%">
 </p>
 
-Most security write-ups fail when someone else tries to reproduce them. This
-repo builds the check instead of trusting the prose: an agent gets an isolated
-sandbox and a task, and its answer is scored by running the patch against a
-vulnerable and a fixed build. It is the public half of the project, runs
-offline, and is meant to be reused on your own fixtures; the trained model and
-its data stay private. The reusable primitives (category registry, reward
-contract, trace data/loss hooks) are packaged for other RL projects — see
-“Use it in your project” below.
+Defending should not cost more than attacking. One operator can now run
+hundreds of parallel agent-based attackers for very little money, while a
+defender pays for every alert twice: once to investigate it, and again when a
+false positive erodes trust in the queue. The goal here is to make the defensive
+side at least as cheap — a model that reads code like an attacker, verifies a
+fix like a reviewer, and refuses to claim a bug it cannot demonstrate.
+
+This repo is the check, not the prose. An agent gets an isolated sandbox and a
+task, and its answer is scored by running the patch against a vulnerable and a
+fixed build. It is the public half of the project and runs offline. Reuse it on
+your own fixtures: the trained weights and the data stay out of this repository,
+and the finished model goes to vetted defensive teams rather than a public
+download. The reusable primitives (category registry, reward contract, trace
+data/loss hooks) are packaged for other RL projects — see “Use it in your
+project” below.
 
 [![RL scaffold](https://github.com/Yxmura/Morales/actions/workflows/rl-scaffold.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/rl-scaffold.yml)
 [![Harbor validation](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml/badge.svg?branch=main)](https://github.com/Yxmura/Morales/actions/workflows/harbor-validation.yml)
@@ -23,20 +30,54 @@ contract, trace data/loss hooks) are packaged for other RL projects — see
 
 Design and compute budget: [`docs/PROPOSAL.md`](docs/PROPOSAL.md).
 
-**The setup.** The student is `DeepSeek-V4-Flash-0731`, an open-weight 284B mixture of
-experts (13B active, MIT). The planned run post-trains it with Miles
-on a single 8-GPU B300 node at 24K context.
+**The setup.** The student is `DeepSeek-V4-Flash-0731`: an open-weight 284B
+mixture of experts, 13B active, MIT, 167 GB in MXFP4. It is the base because the
+V4.1 successors are roughly 750B — the same 36 hours buys far fewer steps — and
+because it has first-party Miles support. The planned run post-trains it on a
+single 8-GPU B300 node at 24K context, rewarding a verified PoC with an
+uninflated CVSS v4.0 score and penalizing early stopping, broken unit tests,
+false-positive "fixes", and fabricated PoCs.
 
 ## What works today
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 360 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
+| `make check` | 434 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the twenty-one behavioral fixtures before and after the fix | Python, ~12 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
+| `python3 scripts/agent_run.py` | drives every fixture through one model endpoint, scores each with its oracle, writes transcripts | an API key |
+| `python3 scripts/agent_run.py --bundles DIR` | same loop, but each task runs inside its pinned image | an API key and Docker |
 | `python3 rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
+
+## Run the fixtures against a model
+
+The harness, the sandboxes, and the oracles are local; only inference leaves the
+machine. One endpoint and one key drive all 21 host-runnable fixtures:
+
+```bash
+export DEEPINFRA_API_KEY=...
+python3 scripts/agent_run.py            # every fixture, scored by its oracle
+python3 scripts/agent_run.py --list     # what would run
+python3 scripts/agent_run.py --only authz-idor,web-ssrf-fetch --max-turns 12
+
+# the pool screen: three attempts per candidate, keep 0/3-2/3, drop 3/3
+python3 scripts/agent_run.py --k 3 --tasks-dir training_data/harbor_tasks
+
+# the funding baseline: 30/40 actions, 24K ceiling, hard $3.50 cap, aggregate out
+python3 scripts/agent_run.py --profile baseline   --baseline-out rl/eval/results/stage0_0731_baseline.json
+
+# imported benchmarks run inside their own pinned image instead
+python3 scripts/agent_run.py --bundles datasets/UltraCyber/tasks_new --only arvo-patch-21916
+```
+
+Each task gets a temporary workspace holding only the files an agent should see
+- never the reference fix, never the tests - a bounded `bash`/`submit` loop, and
+a score from the fixture's own oracle, the same code `make fixtures` runs. The
+run writes `runs/<stamp>/<task>/transcript.jsonl` plus `summary.json` and
+`report.md`, with the API key redacted and never passed into the sandbox.
+`runs/` is gitignored: transcripts are traces, and traces stay private.
 
 ## Use it in your project
 
@@ -146,13 +187,13 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 85 tests, no network, no GPU.
+# 133 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 275 tests covering every contract below.
+# 301 tests covering every contract below.
 python3 -m unittest discover -s rl/tests -p 'test_*.py'
 
-# Static contracts: Harbor layout, release boundary, 97 launch checks.
+# Static contracts: Harbor layout, release boundary, 110 launch checks.
 python3 scripts/validate_harbor_tasks.py harbor/tasks
 python3 scripts/check_public_artifacts.py
 python3 rl/harbor_security/launch_guard.py --all
@@ -190,11 +231,12 @@ flowchart LR
 |---|---|---|
 | Harness | tool whitelist and permutation per category, budget tag, compaction trigger, argument repair, scope blocks, auth-invariant prompt rule | `pi_harness/`, `trainer/harbor_agent.py` |
 | Rollout | splices the sampled token IDs back into training, teacher log-probs stay `None`; Pilot-Commit, inverse acceptance, FocalRL pivotal restore | `trainer/rollout.py` |
+| Rollout hooks | the three Miles-facing entry points: `--custom-rm-path` reward, `--dynamic-sampling-filter-path` filter, generate/abort contract | `common/` |
 | Reward | Brier term plus per-group centering, StageGate-RSI linked verification, PreVision, ForkDPO, Re:Max modes; tuned coefficients and `tau` are private | `trainer/rewards.py`, `morales/rl_contract/rewards.py` |
 | Trace data/loss | echo-observation masks, action-fork weights, RLTL;DR insight masks; UP-GRPO + ECHO + RLTL;DR custom loss | `morales/trace/` (shims at `rl/data.py`, `rl/loss.py`) |
 | Scoring | CVSS v4.0 base score from the specification tables, plus the evidence-calibrated penalty | `morales/cvss4.py`, `morales/cvss4_data.py`, `morales/cvss4_grader.py` |
-| Teacher | Tier 1 `DeepSeek-V4.1-Flash-1017`, Tier 2 Ergo via OpenRouter, injected only | `trainer/teacher_policy.py` |
-| Launch | 97 static checks over the launch script and cluster manifest | `harbor_security/launch_guard.py` |
+| Teacher | Tier 1 `DeepSeek-V4.1-Flash-1214`, Tier 2 Ergo via OpenRouter, injected only | `trainer/teacher_policy.py` |
+| Launch | 110 static checks over the launch script and cluster manifest, including hook-module resolution | `harbor_security/launch_guard.py` |
 | Categories | eleven training categories in three buckets: tool whitelist, network mode, budget, cache use, CVSS mode; `python3 -m morales` prints the matrix | `morales/categories.py` |
 | Pool | the 450-task bundle composition: per-source counts, license status, and access state, checked against the registry | `morales/pool.py` |
 | Contracts | strict task, finding, and verifier records; unknown keys fail | `morales/schema.py` |
@@ -253,10 +295,10 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty-two security fixtures, 360 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-two security fixtures, 434 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
-| 3 - held-out evaluation | planned | PatchEval, AA Stirrup, Sec-ACE, StrixBench, BB Arena |
+| 3 - held-out evaluation | planned | Sec-ACE, PatchEval, deepcve-public, AA Cyber Index, WebExploitBench v1.2 |
 
 Stage 1 starts only if the two-step smoke fits the rollout budget computed by
 `preemptible_budget.py`. Stage 2 runs only if Stage 1 passes its safety gates.
@@ -274,14 +316,15 @@ Morales/
 │   └── ...                      twenty-one behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 85 tests, no network
+├── tests/                 133 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── trainer/          hooks, agent bridge, rollout, rewards, teacher
+    ├── common/            common.* hooks: reward entry, sampling filter, generate/abort
     ├── pi_harness/        tools, attack graph, cache, sanitizer
     ├── harbor_security/   scrub, decon, fuzz, oracle, launch guard
     ├── eval/              plans plus one aggregate receipt
-    └── tests/             275 tests
+    └── tests/             301 tests
 ```
 
 Docker checks stay independent of the training code: `make check` never needs

@@ -6,9 +6,13 @@ license and privacy review. Every listed suite is quarantined from training
 (0% overlap). Public files describe *how* a run would happen, never *what* it
 found.
 
-The single exception is `stage0_binary_audit_smoke.json`: an operator-run,
+Two exceptions exist. `stage0_binary_audit_smoke.json` is an operator-run,
 one-task pipeline receipt, explicitly marked as not comparable to the student
-and not a benchmark estimate.
+and not a benchmark estimate. `stage0_0731_baseline.json` is the aggregate
+student baseline written by `scripts/agent_run.py --profile baseline
+--baseline-out ...`: pass rates by band, the submitted-but-rejected rate,
+average actions and tokens, total cost, and the top three failure reasons. It
+carries no patch, trace, solution, or flag.
 
 ## What may be committed
 
@@ -17,6 +21,7 @@ and not a benchmark estimate.
 - Aggregate score JSON/CSV with no target data, flags, solutions, or traces.
 - A single-task Stage-0 smoke receipt (`cyber-stage0-smoke-v1`) with aggregate
   fields only.
+- The Stage-0 baseline aggregate (`morales-stage0-baseline-v1`), metrics only.
 - Charts derived only from those aggregate scores.
 
 Benchmark results are added **only after a documented, authorized run**
@@ -85,9 +90,9 @@ Rules:
 
 `--list` groups the quarantined suites so coverage is auditable:
 
-- `patch/verification` — PatchEval, PatchEval-Verified, AA Stirrup, SEC-bench,
+- `patch/verification` — PatchEval, PatchEval-Verified, AA Cyber Index (Stirrup), SEC-bench,
   Cisco Sec-ACE, HoF-Bench, CWE-bench, CyberGym
-- `web/auth` — WebExploitBench, CVE-Bench Hard, LiveCVEBench, StrixBench
+- `web/auth` — WebExploitBench v1.2, CVE-Bench Hard, LiveCVEBench, StrixBench
   White/Black
 - `binary/exploit` — Novee PWNBench v0.1, ExploitGym, EVMBench, StealthBench,
   PostExploitBench

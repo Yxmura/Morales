@@ -515,7 +515,7 @@ def restore_pivotal_snapshots(
 def _teacher_tier_for_group(group: Sequence[Any]) -> tuple[str, str, bool]:
     """Return ``(tier, model_key, allowed)`` via the two-tier teacher policy.
 
-    Tier 1 (V4.1-Flash-1017) covers code/white-box ``0/8`` misses lacking a
+    Tier 1 (V4.1-Flash-1214) covers code/white-box ``0/8`` misses lacking a
     patch; Tier 2 (``amazon/ergo-1.0``, OpenRouter only) is selected only for
     blind web/SSRF/supply-chain misses where both the student and Tier 1
     failed. Missing family metadata defaults to Tier 1 (legacy behaviour);

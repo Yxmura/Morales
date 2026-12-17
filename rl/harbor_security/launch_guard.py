@@ -23,15 +23,20 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
+from urllib.parse import urlsplit
 
 __all__ = [
     "GuardReport",
     "REQUIRED_FLAGS",
     "FORBIDDEN_FLAGS",
+    "HOOK_FLAGS",
+    "REPO_HOOK_PREFIXES",
     "check_argv",
     "check_script",
     "check_text",
     "check_k8s",
+    "check_hook_modules",
+    "hook_module_path",
 ]
 
 # Required single-value flags: flag -> allowed values (None means "any value").
@@ -61,10 +66,21 @@ REQUIRED_FLAGS: dict[str, tuple[str, ...] | None] = {
     "--offload-train": None,
     "--offload-train-target": ("disk",),
     "--te-precision-config-file": None,
-    "--custom-megatron-post-save-hook-path": ("trainer.hooks.async_upload_to_s3",),
+    "--custom-megatron-post-save-hook-path": (
+        "trainer.hooks.async_upload_to_s3",
+        "rl.hooks.async_upload_to_s3",
+    ),
     "--custom-agent-function-path": ("trainer.harbor_agent.run",),
     "--rollout-function-path": ("trainer.rollout.SDPOHarborRolloutFn",),
     "--custom-reward-post-process-path": ("trainer.rewards.pprs_brier_post_process",),
+    # The three Harbor rollout hooks: generation, dynamic sampling, and the
+    # per-sample reward. All three live in the public tree, so a missing module
+    # is a launch error rather than a private-side detail.
+    "--custom-generate-function-path": ("common.harbor_abort.generate",),
+    "--dynamic-sampling-filter-path": ("common.harbor_rollout.check_no_infra_failure",),
+    "--custom-rm-path": ("common.harbor_rollout.reward_func",),
+    "--rm-url": None,
+    "--custom-tis-function-path": None,
     "--tensor-model-parallel-size": ("1",),
     "--pipeline-model-parallel-size": ("1",),
     "--expert-model-parallel-size": ("8",),
@@ -107,6 +123,28 @@ FORBIDDEN_FLAGS = (
         "--sglang-enable-dp-attention",
         "trap 14: forbidden during 8-GPU RL",
     ),
+)
+
+# Flags that carry a dotted module path. Values with a repository-owned prefix
+# must resolve to a file under one of the launch import roots, so a renamed or
+# deleted hook fails the guard instead of failing after the GPUs are allocated.
+HOOK_FLAGS = (
+    "--custom-agent-function-path",
+    "--custom-convert-samples-to-train-data-path",
+    "--custom-generate-function-path",
+    "--custom-loss-function-path",
+    "--custom-reward-post-process-path",
+    "--dynamic-sampling-filter-path",
+    "--rollout-function-path",
+)
+
+REPO_HOOK_PREFIXES = (
+    "common.",
+    "harbor_security.",
+    "morales.",
+    "pi_harness.",
+    "rl.",
+    "trainer.",
 )
 
 # Required environment variables and their neutral expected values.
@@ -251,6 +289,65 @@ def _last(flags: Mapping[str, list[str | None]], name: str) -> str | None:
     return values[-1]
 
 
+def hook_module_path(module: str, roots: Sequence[str | Path]) -> Path | None:
+    """Resolve a dotted hook path to the module file that must provide it.
+
+    A hook path is ``package.module.attribute``, so the longest prefix that
+    resolves to a file wins: ``rl.data.convert_with_echo_masks`` resolves
+    through ``rl/data.py``.
+    """
+    parts = module.split(".")
+    if not all(parts):
+        return None
+    for length in range(len(parts), 0, -1):
+        for root in roots:
+            base = Path(root).joinpath(*parts[:length])
+            for candidate in (base.with_suffix(".py"), base / "__init__.py"):
+                if candidate.is_file():
+                    return candidate
+    return None
+
+
+def check_hook_modules(
+    flags: Mapping[str, list[str | None]],
+    roots: Sequence[str | Path],
+) -> tuple[list[str], int]:
+    """Check that repository-owned hook modules exist under ``roots``.
+
+    Upstream hooks (for example ``examples.*`` from the Miles checkout) are
+    skipped: this guard can only see the tree it ships with.
+
+    Returns:
+        ``(errors, checks)`` where ``errors`` names every unresolvable hook and
+        ``checks`` counts the repository-owned hooks that were examined.
+    """
+    errors: list[str] = []
+    checks = 0
+    for flag in HOOK_FLAGS:
+        for value in flags.get(flag, ()):
+            if not value or not value.startswith(REPO_HOOK_PREFIXES):
+                continue
+            checks += 1
+            if hook_module_path(value, roots) is None:
+                searched = ", ".join(str(root) for root in roots)
+                errors.append(f"{flag} = {value!r} does not resolve under {searched}")
+    return errors, checks
+
+
+def _is_loopback_url(value: str) -> bool:
+    """True when ``value`` is a loopback HTTP URL."""
+    parsed = urlsplit(value)
+    if parsed.scheme not in ("http", "https"):
+        return False
+    host = parsed.hostname or ""
+    if host in ("localhost", "::1"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def _flag_checks(
     flags: Mapping[str, list[str | None]],
     env: Mapping[str, str],
@@ -333,6 +430,13 @@ def _flag_checks(
             f"--offload-train-disk-dir is {offload_dir!r}; expected a /scratch path"
         )
 
+    checks += 1
+    rm_url = _last(flags, "--rm-url") or ""
+    if rm_url and not _is_loopback_url(rm_url):
+        errors.append(
+            f"--rm-url is {rm_url!r}; the reward endpoint must stay on loopback"
+        )
+
     if script_mode and text is not None:
         checks += 2
         if "set -f" not in text:
@@ -387,13 +491,26 @@ def check_script(
             label=str(source),
         )
     flags = parse_flags(tokens, resolved_env)
-    return _flag_checks(
+    report = _flag_checks(
         flags,
         resolved_env,
         label=str(source),
         text=text,
         script_mode=True,
     )
+    # The script sits in `rl/configs/`, so the two import roots it exports are
+    # its parent (`trainer.*`, `common.*`) and the repository root (`rl.*`).
+    hook_errors, hook_checks = check_hook_modules(
+        flags, (source.parent.parent, source.parent.parent.parent)
+    )
+    if hook_checks:
+        report = GuardReport(
+            errors=report.errors + tuple(hook_errors),
+            warnings=report.warnings,
+            checks=report.checks + hook_checks,
+            label=report.label,
+        )
+    return report
 
 
 def check_text(text: str, *, label: str = "text") -> GuardReport:
@@ -463,7 +580,7 @@ def check_k8s(path: str | Path) -> GuardReport:
             errors.append(message)
 
     require("uk-south1" in text, "cluster must be pinned to uk-south1")
-    require("6.00" in text, "spot bid cap of 6.00 USD/GPU-hr must be present")
+    require("7.50" in text, "spot bid cap of 7.50 USD/GPU-hr must be present")
     require("/scratch" in text, "local NVMe RAID-0 mount must be /scratch")
     require("169.254" in text, "link-local metadata range must be blocked")
     require("oob.internal:8888" in text, "OOB callback receiver must be declared")

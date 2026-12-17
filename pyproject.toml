@@ -42,6 +42,7 @@ packages = [
     "morales",
     "morales.rl_contract",
     "morales.trace",
+    "common",
     "trainer",
     "pi_harness",
     "pi_harness.tools",
@@ -50,5 +51,6 @@ include-package-data = false
 
 [tool.setuptools.package-dir]
 "" = "."
+"common" = "rl/common"
 "trainer" = "rl/trainer"
 "pi_harness" = "rl/pi_harness"

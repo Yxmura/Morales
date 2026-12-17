@@ -16,8 +16,8 @@ Present in this repository, and verifiable offline:
   decontamination and grader-fuzzing gates.
 - The training scaffold: Miles launch contract pinned at `911f271`, the
   preemptible cost model, Tier-1 and Tier-2 teacher policy, and dry-run
-  evaluation plans for 24 benchmark suites.
-- Two CI workflows, 246 tests, and one end-to-end smoke receipt on
+  evaluation plans for 27 benchmark suites.
+- Two CI workflows, 413 tests, and one end-to-end smoke receipt on
   `DeepSeek-V4.1-Flash-1017`.
 
 What does not exist yet: any measurement of the student model, any training
@@ -42,9 +42,10 @@ refusal-drop kill gate. Guardrails are never ablated.
 
 ## Stage 3: held-out evaluation
 
-PatchEval, AA Stirrup, Sec-ACE, StrixBench, and BB Arena, on suites kept out of
-training by the CVE/GHSA and 13-gram decontamination checks. Public output is
-aggregates only.
+The five suites kept out of training by the CVE/GHSA and 13-gram
+decontamination checks: Cisco Sec-ACE, PatchEval, deepcve-public, the
+Artificial Analysis Cyber Index (Stirrup), and WebExploitBench v1.2. Public
+output is aggregates only, strengths and weaknesses included.
 
 ## Out of scope while unfunded
 

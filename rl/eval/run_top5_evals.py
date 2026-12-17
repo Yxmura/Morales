@@ -1,7 +1,7 @@
 """Top-5 held-out evaluation runner (plan-only by default).
 
 Top-5 quarantine suites: Cisco Sec-ACE, PatchEval-Verified, deepcve-public,
-AA Stirrup and WebExploitBench. Kill-gate slice: CyberSecEval / CyberSecEval 4
+the Artificial Analysis Cyber Index (Stirrup) and WebExploitBench v1.2. Kill-gate slice: CyberSecEval / CyberSecEval 4
 and Terminal-Bench 2.1. Execution delegates to ``run_evals.run_benchmark``
 and requires explicit authorization plus a private adapter; this module
 bundles no benchmark content, flags or solutions.

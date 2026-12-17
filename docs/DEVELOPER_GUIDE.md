@@ -76,11 +76,12 @@ per boot (`sudo dockerd` in the background) or enabling systemd in
 | `morales/` | Category registry, strict task/finding/verifier contracts, CVSS v4 scoring and calibration, isolation planning | adding a category or changing a tool whitelist |
 | `rl/configs/` | Miles launch script, TE BF16 indexer, Nebius K8s and bootstrap, preemptible budget model, Stage-3 cascade | launch flags, placement, quotas, cost and step capacity |
 | `rl/trainer/` | Miles integration: agent bridge, rollout, rewards, checkpoint hook, teacher policy | training-loop contracts |
+| `rl/common/` | The `common.*` hooks the launch contract names: per-sample reward, infrastructure-failure filter, generate/abort wrapper | the reward entry point, the sampling filter, or rollout failure handling |
 | `rl/pi_harness/` | Agent-facing tools: tmux, DOM, binary RE, CPG, compaction, cache, sanitizer | tool behavior and isolation |
 | `rl/harbor_security/` | Anti-cheat and verification: scrub, 13-gram decon, fuzz, Assay oracle, launch guard | release safety and verification |
 | `rl/eval/` | Benchmark plans and the Stage-3 cascade | evaluation coverage |
 | `harbor/tasks/` | Twenty-three synthetic Harbor fixtures: one native, twenty-one behavioral, one smoke | container and oracle contracts |
-| `scripts/` | Public release guard, Harbor validator, developer runner | repository tooling |
+| `scripts/` | Public release guard, Harbor validator, developer runner, agent runner | repository tooling |
 | `tests/` | Workspace tests for the repository tooling | tooling behavior |
 
 The split is deliberate: root `tests/` protects the release process and Docker
@@ -126,6 +127,106 @@ From the repository root, use discovery with a pattern:
 ```bash
 python3 -m unittest discover -s rl/tests -p 'test_rewards.py' -v
 ```
+
+### Run the fixtures against an endpoint
+
+`scripts/agent_run.py` is the one-command path from a model endpoint to a scored
+fixture run. It needs an OpenAI-compatible `/chat/completions` endpoint and a
+key; everything else is local.
+
+```bash
+export DEEPINFRA_API_KEY=...                      # or --api-key
+python3 scripts/agent_run.py --list               # 21 fixtures, no network
+python3 scripts/agent_run.py --dry-run            # resolve endpoint, model, output
+python3 scripts/agent_run.py                      # run all 21
+python3 scripts/agent_run.py --only jwt-verify --max-turns 8 --keep
+python3 scripts/agent_run.py --k 3 --tasks-dir training_data/harbor_tasks
+```
+
+`--tasks-dir` points at any directory of Harbor task bundles, which is what
+`scripts/prepare_rl_pool.py` writes: quarantine, wrap, then screen. `--k 3` is
+that screen - three attempts per candidate, `keep` for 0/3 to 2/3, `drop` for
+3/3, because a task the student already solves every time teaches nothing.
+`k` multiplies both wall time and tokens, so the ~750-candidate screen costs
+about 7.5x the 100-task diagnostic.
+
+What it guarantees:
+
+- The workspace holds only agent-visible files. `app_fixed.py`, `Dockerfile`,
+  `verify_submission.py`, and `tests/` are never copied in, so the reference
+  answer cannot leak into a transcript.
+- The key is read from `DEEPINFRA_API_KEY` / `OPENAI_API_KEY` or `--api-key`,
+  stripped from the sandbox environment, and redacted from every transcript
+  line, including the model's own tool arguments.
+- A failing command returns `ok: false` with its exit code and stderr; a timeout
+  says so. Nothing is silently swallowed.
+- Each task is scored by the fixture's own oracle before (baseline) and after
+  the agent, so a broken fixture shows up as a non-zero baseline.
+- Output is `runs/<stamp>/`: per-task `transcript.jsonl` and `result.json`,
+  plus `summary.json` and `report.md` with token counts and an estimated cost
+  from `--price-in` / `--price-cached` / `--price-out`.
+
+`runs/` is gitignored and listed in the release guard. Treat the transcripts as
+private: they contain the model's exploit attempts.
+
+### Bundles that ship a container image
+
+Host fixtures score in pure Python. Imported benchmarks (UltraCyber tarballs,
+ARVO patches) are images, so `--bundles` runs those tasks inside their own
+pinned container:
+
+```bash
+python3 scripts/agent_run.py --bundles datasets/UltraCyber/tasks_new --list
+python3 scripts/agent_run.py --bundles datasets/UltraCyber/tasks_new \
+  --only arvo-patch-21916 --timeout 600
+```
+
+Each attempt starts one container with the host workspace at `/work` and a
+pristine mirror at `/pristine`, seeded from the image's `/src/<src_subdir>`
+(ARVO patches) or from `[environment] workdir` when no `patch_meta.json`
+declares a subdir (`/testbed` in the MiMo-style bundles). `--bundles` is
+additive: host fixtures still run in the same invocation and land in the same
+aggregate.
+`bash` calls go through `docker exec`, so the agent gets the benchmark's
+compiler, sanitizers, and fuzzers. On `submit` the edit is exported as a unified
+patch, build artifacts are dropped, and the bundle's own separate verifier
+scores that patch in a fresh container - which is the only way `separate`
+bundles can score, since the verifier applies `agent.diff` to its own pristine
+`/src`. The pre-edit score is the bundle's negative control: an empty patch must
+land at 0.
+
+`scripts/bundle_sandbox.py` is that bridge; it lists each bundle with its
+verifier mode, and only `separate` verifiers can be scored this way (the rest
+run their tests inside the agent container). `MORALES_DOCKER` overrides the
+engine command (`wsl -d archlinux -u root docker` on Windows when no native
+`docker` is on `PATH`). Directories and `*.tar.gz` are both accepted, and
+tarballs unpack under `runs/<stamp>/bundles/`. Give builds room with
+`--timeout`; the default 90 s per command suits Python fixtures, not C++.
+
+### Stage-0 baseline (the cheap receipt)
+
+The funding baseline is the same runner with the plan's guardrails and an
+aggregate output:
+
+```bash
+export DEEPINFRA_API_KEY=...
+python3 scripts/agent_run.py --profile baseline   --baseline-out rl/eval/results/stage0_0731_baseline.json
+```
+
+`--profile baseline` sets temperature 0.7, 30 actions on white-box categories and
+40 on black-box, a 24K prompt ceiling (an attempt that crosses it ends as
+`context-cap`), and a hard `$3.50` spend cap. `--max-cost` overrides the cap.
+The cap is checked between attempts, so the last attempt can carry the run over
+by at most one rollout.
+
+Point `--tasks-dir` at the wrapped candidates (`scripts/import_bundle.py`, then
+`scripts/prepare_rl_pool.py`) to run the twelve imported tasks instead of the
+public fixtures.
+
+The aggregate carries metrics only - pass rates by band, the
+submitted-but-rejected rate as `fix_false_positive_rate`, average actions and
+prompt tokens, total cost, and the top three failure reasons. No patch, trace,
+solution, or flag enters that file, which is what makes it safe to commit.
 
 ### Add a local gate
 
@@ -235,7 +336,10 @@ python3 configs/preemptible_budget.py --step-minutes 25 --require-steps 80
 
 The guard is static. It parses the `CMD=( ... )` block, resolves shell
 variables, and rejects forbidden flags, missing invariants, credentials, and
-non-placeholder IP addresses.
+non-placeholder IP addresses. It also resolves every repository-owned hook path
+(`rl.*`, `trainer.*`, `common.*`) to a file under the two import roots the
+script exports, so a renamed or deleted hook fails the gate rather than the
+run.
 
 ## Debugging
 

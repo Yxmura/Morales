@@ -10,10 +10,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT.parent))
 
 from configs.dsv4_te_bf16_indexer import IndexerConfig, config_from_mapping
 from harbor_security.launch_guard import (
     check_argv,
+    check_hook_modules,
     check_k8s,
     check_script,
     check_text,
@@ -52,6 +54,69 @@ class LaunchGuardTests(unittest.TestCase):
         report = check_script(ROOT / "configs" / "miles_dsv4_colocate.sh")
         self.assertTrue(report.ok, report.errors)
         self.assertGreaterEqual(report.checks, 50)
+
+    def test_bundled_launch_hooks_resolve_on_disk(self) -> None:
+        # Every repository-owned hook path must name a module the script can
+        # actually import; the guard counts them with the flag checks.
+        report = check_script(ROOT / "configs" / "miles_dsv4_colocate.sh")
+        self.assertTrue(report.ok, report.errors)
+        self.assertGreaterEqual(report.checks, 80)
+
+    def test_repository_hooks_import_and_expose_callables(self) -> None:
+        import importlib
+
+        text = " ".join(
+            (ROOT / "configs" / "miles_dsv4_colocate.sh")
+            .read_text(encoding="utf-8")
+            .split()
+        )
+        expected = {
+            "--custom-generate-function-path": ("common.harbor_abort", "generate"),
+            "--custom-agent-function-path": ("trainer.harbor_agent", "run"),
+            "--rollout-function-path": ("trainer.rollout", "SDPOHarborRolloutFn"),
+            "--dynamic-sampling-filter-path": (
+                "common.harbor_rollout",
+                "check_no_infra_failure",
+            ),
+            "--custom-rm-path": ("common.harbor_rollout", "reward_func"),
+            "--custom-loss-function-path": ("rl.loss", "up_echo_loss"),
+            "--custom-convert-samples-to-train-data-path": (
+                "rl.data",
+                "convert_with_echo_masks",
+            ),
+            "--custom-reward-post-process-path": (
+                "trainer.rewards",
+                "pprs_brier_post_process",
+            ),
+            "--custom-megatron-post-save-hook-path": ("trainer.hooks", "async_upload_to_s3"),
+        }
+        for flag, (module, attribute) in expected.items():
+            self.assertIn(f"{flag} {module}.{attribute}", text, flag)
+            self.assertTrue(
+                callable(getattr(importlib.import_module(module), attribute)), flag
+            )
+
+    def test_missing_hook_module_is_reported(self) -> None:
+        errors, checks = check_hook_modules(
+            {"--custom-loss-function-path": ["rl.absent.up_echo_loss"]},
+            (ROOT, ROOT.parent),
+        )
+        self.assertEqual(checks, 1)
+        self.assertTrue(errors)
+        self.assertIn("does not resolve", errors[0])
+
+    def test_upstream_hook_paths_are_not_resolved_locally(self) -> None:
+        errors, checks = check_hook_modules(
+            {"--custom-tis-function-path": ["examples.infra_features.mis.compute_mis"]},
+            (ROOT, ROOT.parent),
+        )
+        self.assertEqual(checks, 0)
+        self.assertEqual(errors, [])
+
+    def test_reward_endpoint_must_stay_on_loopback(self) -> None:
+        report = check_argv(["--colocate", "--rm-url", "http://198.51.100.7:31000/generate"])
+        self.assertFalse(report.ok)
+        self.assertTrue(any("loopback" in error for error in report.errors))
 
     def test_dry_run_resolves_the_contract_flags(self) -> None:
         bash = shutil.which("bash")

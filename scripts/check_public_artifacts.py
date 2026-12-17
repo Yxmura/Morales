@@ -25,6 +25,7 @@ FORBIDDEN_DIRECTORIES = {
     "models",
     "private_data",
     "rollouts",
+    "runs",
     "torch_dist",
     "traces",
     "training_data",

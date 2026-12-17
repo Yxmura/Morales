@@ -69,7 +69,7 @@ SPECS: tuple[BenchmarkSpec, ...] = (
     ),
     BenchmarkSpec(
         key="aa_stirrup",
-        name="AA Stirrup",
+        name="AA Cyber Index (Stirrup)",
         adapter_hint="<PRIVATE_ADAPTER_MODULE>",
         description="agentic analysis tasks in a local harness",
     ),
@@ -106,9 +106,9 @@ SPECS: tuple[BenchmarkSpec, ...] = (
     # web / auth
     BenchmarkSpec(
         key="web_exploit_bench",
-        name="WebExploitBench",
+        name="WebExploitBench v1.2",
         adapter_hint="<PRIVATE_ADAPTER_MODULE>",
-        description="local web-application authorization checks (4 eval apps)",
+        description="local web-application authorization checks (v1.2 eval apps)",
     ),
     BenchmarkSpec(
         key="cve_bench_hard",

@@ -16,6 +16,8 @@ from configs.preemptible_budget import (
     capacity,
     checkpoint_window_hours,
     gpu_cost,
+    gpu_cost_ondemand,
+    gpu_cost_spot,
     sweep,
     utilization,
 )
@@ -26,21 +28,28 @@ class PlanTests(unittest.TestCase):
         row = capacity(Plan())
         self.assertLessEqual(row["gross_usd"], Plan().budget_usd)
         self.assertGreaterEqual(row["steps"], 80)
-        # Dec 15 live rates: $190 storage, $6.00 cap grosses $3,801.06.
-        self.assertEqual(row["gross_usd"], 3801.06)
-        self.assertEqual(row["gross_cap_usd"], 3801.06)
-        self.assertEqual(row["headroom_usd"], 148.94)
+        # Worst case is the on-demand fallback: 288 GPU-hours at $9.50 grosses
+        # $5,280.29 against the $6,000 comfortable ask.
+        self.assertEqual(row["gross_usd"], 5280.29)
+        self.assertEqual(row["gross_cap_usd"], 4338.00)
+        self.assertEqual(row["headroom_usd"], 719.71)
 
     def test_live_average_prices_the_expected_run(self) -> None:
         row = capacity(Plan())
-        self.assertEqual(row["live_avg_price_usd_per_gpu_hour"], 4.61)
-        self.assertEqual(row["gpu_cost_avg_usd"], 1327.68)
-        self.assertEqual(row["gross_avg_usd"], 3146.17)
-        self.assertLess(row["gross_avg_usd"], row["gross_cap_usd"])
+        self.assertEqual(row["live_avg_price_usd_per_gpu_hour"], 7.62)
+        self.assertEqual(row["gpu_cost_avg_usd"], 2194.56)
+        self.assertEqual(row["gross_avg_usd"], 4394.54)
+        # The $7.50 bid cap sits below the $7.62 seven-day average, so the
+        # binding risk is allocation, not price.
+        self.assertGreater(row["gross_avg_usd"], row["gross_cap_usd"])
 
-    def test_gpu_cost_is_the_worst_case_cap_not_the_spot_price(self) -> None:
-        plan = Plan(gpu_node_hours=36.0, gpus=8, price_cap_usd_per_gpu_hour=6.0)
-        self.assertEqual(gpu_cost(plan), 1728.0)
+    def test_gpu_cost_is_the_bid_cap_and_on_demand_is_the_ceiling(self) -> None:
+        plan = Plan(gpu_node_hours=36.0, gpus=8, price_cap_usd_per_gpu_hour=7.5)
+        self.assertEqual(gpu_cost(plan), 2160.0)
+        self.assertAlmostEqual(gpu_cost_spot(plan), 1742.40, places=2)
+        self.assertEqual(gpu_cost_ondemand(plan), 2736.0)
+        self.assertLess(gpu_cost_spot(plan), gpu_cost(plan))
+        self.assertLess(gpu_cost(plan), gpu_cost_ondemand(plan))
 
     def test_longer_steps_fit_fewer_steps(self) -> None:
         rows = sweep(Plan(), (20, 25, 40))

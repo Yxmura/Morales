@@ -2,7 +2,7 @@
 
 The policy replaces an extra SFT stage with a two-tier escalation:
 
-* Tier 1 - DeepSeek-V4.1-Flash-1017 (MIT, DeepInfra) handles white-box and
+* Tier 1 - DeepSeek-V4.1-Flash-1214 (MIT, DeepInfra) handles white-box and
   code misses that lack a patch.
 * Tier 2 - amazon/ergo-1.0 via OpenRouter (never AWS Bedrock, ToS section 50)
   handles only 0/8 blind web / auth / SSRF / supply-chain tasks that both the
@@ -94,16 +94,23 @@ class TeacherModel:
 
 
 TIER1_MODEL = TeacherModel(
-    key="deepseek-v4.1-flash-1017",
-    display_name="DeepSeek-V4.1-Flash-1017",
+    key="deepseek-v4.1-flash-1214",
+    display_name="DeepSeek-V4.1-Flash-1214",
     provider="deepinfra",
     license_id="MIT",
+    # Conservative list figures: the provider listing moves, and a budget guard
+    # must not under-price the hints. Refresh against the provider before a run.
     input_usd_per_mtok=0.30,
     output_usd_per_mtok=1.20,
     runtime="deepinfra-openai-compatible",
     reasoning_effort=None,
-    max_context_tokens=131_072,
-    notes="Tier 1: white-box and code misses that lack a patch.",
+    max_context_tokens=1_048_576,
+    notes=(
+        "Tier 1: white-box and code misses that lack a patch. The 1214 build "
+        "replaces 1017 on long-horizon agentic work (Terminal-Bench and OSWorld "
+        "gains, 37/100 on BB Arena); the Stage-0 smoke receipt stays 1017 "
+        "because that is the build it ran on."
+    ),
 )
 
 TIER2_MODEL = TeacherModel(

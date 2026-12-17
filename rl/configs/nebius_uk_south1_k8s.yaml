@@ -45,7 +45,7 @@ data:
   CPU_PRESET: "64vcpu-256gb"
   LOCAL_SSD_COUNT: "6"
   LOCAL_SSD_TB_EACH: "3.84"
-  SPOT_MAX_PRICE_USD_PER_GPU_HOUR: "6.00"
+  SPOT_MAX_PRICE_USD_PER_GPU_HOUR: "7.50"
   SPOT_PRICING_POLICY_ID: "<PRICING_POLICY_ID>"
   GPU_DRIVERS_PRESET: "<GPU_DRIVERS_PRESET>"
   AGENT_SERVER_URL: "http://<CPU_D3_INTERNAL_IP>:11000"
@@ -75,7 +75,7 @@ data:
       --parent-id <PROJECT_ID> \
       --name cyber-rl-b300-cap \
       --compute-instance-spec-v1-platform gpu-b300-sxm \
-      --pricing-max-price-v1-max-price 6.00
+      --pricing-max-price-v1-max-price 7.50
 
     # 3. GPU node group: preemptible, local SSD as kubelet ephemeral storage.
     nebius mk8s node-group create \

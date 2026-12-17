@@ -11,7 +11,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
 
 # --- Runtime paths (private content is mounted here, never committed) ---------
-export PYTHONPATH="${MILES_SRC:-/mnt/shared_fs/src}:${MILES_SETA_SCRIPTS:-/mnt/shared_fs/seta/scripts/miles}${PYTHONPATH:+:${PYTHONPATH}}"
+# Both repository roots must be importable before Miles is: `rl.loss` and
+# `rl.data` resolve from the repository root, while `trainer.*` and `common.*`
+# resolve from `rl/`. Without them the dotted hook paths below would fail at
+# import time, after the process already owns the GPUs.
+MORALES_ROOT="${MORALES_ROOT:-$(dirname "$REPO_ROOT")}"
+export PYTHONPATH="${MORALES_ROOT}:${REPO_ROOT}:${MILES_SRC:-/mnt/shared_fs/src}:${MILES_SETA_SCRIPTS:-/mnt/shared_fs/seta/scripts/miles}${PYTHONPATH:+:${PYTHONPATH}}"
 export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
 export TMPDIR="${TMPDIR:-/scratch/tmp}"
 export AGENT_SERVER_URL="${AGENT_SERVER_URL:-http://<CPU_D3_INTERNAL_IP>:11000}"

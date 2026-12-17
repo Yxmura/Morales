@@ -27,7 +27,7 @@ class TeacherPolicyTests(unittest.TestCase):
     def test_code_miss_uses_tier_one(self) -> None:
         decision = select_teacher(EscalationSignal("c", TaskFamily.CODE, passes=0))
         self.assertEqual(decision.tier, TeacherTier.TIER1)
-        self.assertEqual(decision.model.key, "deepseek-v4.1-flash-1017")
+        self.assertEqual(decision.model.key, "deepseek-v4.1-flash-1214")
 
     def test_blind_ssrf_requires_both_failures_for_tier_two(self) -> None:
         blocked = select_teacher(EscalationSignal("b", TaskFamily.SSRF, passes=0))

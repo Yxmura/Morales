@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Price a preemptible 8x B300 run, including preemption and tax.
 
-The compute line is priced at the spot *cap*, not the spot *price*. A Nebius
-preemptible VM bills the dynamic spot rate, and the billing policy guarantees
-that rate never exceeds the configured maximum, so the worst case is known in
-advance: ``gpu_hours * gpus * price_cap``.
+Four compute prices are tracked because the run can be billed at any of them:
+the live spot rate (what the market asks today), the bid *cap* enforced by the
+billing policy, the seven-day average (what the month costs), and the on-demand
+rate (what a preempted run falls back to when spot capacity is gone). The
+headline ``gross_usd`` is the on-demand ceiling: it is the number the ask has to
+cover, because the cap only binds while the bid wins.
 
 Costs are then compounded the way an invoice arrives: direct line items, a
 debugging/preemption buffer on the subtotal, then VAT and an FX allowance.
@@ -44,18 +46,22 @@ class Plan:
     ``gpu_node_hours`` counts hours of the whole node, not GPU-hours.
     """
 
-    budget_usd: float = 3950.00
+    budget_usd: float = 6000.00
     gpus: int = 8
-    price_cap_usd_per_gpu_hour: float = 6.00
-    # Dec 15 live Nebius rate: 7-day average spot price for B300. The invoice
-    # is still guarded at the 6.00 cap; the average prices the expected run.
-    live_avg_price_usd_per_gpu_hour: float = 4.61
+    # Bid ceiling enforced by the Nebius spot pricing policy. It sits below the
+    # seven-day average, so allocation, not price, is the binding risk.
+    price_cap_usd_per_gpu_hour: float = 7.50
+    live_spot_price_usd_per_gpu_hour: float = 6.05
+    live_avg_price_usd_per_gpu_hour: float = 7.62
+    on_demand_price_usd_per_gpu_hour: float = 9.50
     gpu_node_hours: float = 36.0
-    nvme_usd: float = 68.78
+    # Nebius bills the node's local NVMe inside the GPU line. The field stays so
+    # a provider that itemises it separately can be priced without code changes.
+    nvme_usd: float = 0.00
     cpu_hours: float = 60.0
     cpu_hourly_usd: float = 2.112
     storage_usd: float = 190.00
-    api_usd: float = 210.00
+    api_usd: float = 175.00
     buffer_pct: float = 30.0
     vat_pct: float = 21.0
     fx_pct: float = 4.0
@@ -68,7 +74,9 @@ class Plan:
         for name in (
             "budget_usd",
             "price_cap_usd_per_gpu_hour",
+            "live_spot_price_usd_per_gpu_hour",
             "live_avg_price_usd_per_gpu_hour",
+            "on_demand_price_usd_per_gpu_hour",
             "gpu_node_hours",
             "nvme_usd",
             "cpu_hours",
@@ -110,9 +118,24 @@ def direct_cost(plan: Plan) -> float:
     return gpu_cost(plan) + plan.nvme_usd + cpu_cost(plan) + plan.storage_usd + plan.api_usd
 
 
+def gpu_cost_at(plan: Plan, price: float) -> float:
+    """Compute spend when every GPU-hour bills at ``price``."""
+    return plan.gpu_node_hours * plan.gpus * price
+
+
+def gpu_cost_spot(plan: Plan) -> float:
+    """Compute spend at the live spot rate."""
+    return gpu_cost_at(plan, plan.live_spot_price_usd_per_gpu_hour)
+
+
 def gpu_cost_avg(plan: Plan) -> float:
-    """Expected compute spend at the Dec 15 live 7-day average rate."""
-    return plan.gpu_node_hours * plan.gpus * plan.live_avg_price_usd_per_gpu_hour
+    """Compute spend at the live seven-day average spot rate."""
+    return gpu_cost_at(plan, plan.live_avg_price_usd_per_gpu_hour)
+
+
+def gpu_cost_ondemand(plan: Plan) -> float:
+    """Compute spend at the on-demand fallback rate: the ceiling."""
+    return gpu_cost_at(plan, plan.on_demand_price_usd_per_gpu_hour)
 
 
 def gross_cost_at_gpu_price(plan: Plan, gpu_price: float) -> float:
@@ -163,32 +186,53 @@ def usable_hours(plan: Plan) -> float:
 
 
 def capacity(plan: Plan) -> dict[str, float]:
-    """Price the plan and state how many rollout steps fit."""
-    gross = gross_cost(plan)
-    if gross > plan.budget_usd + 1e-9:
+    """Price the plan and state how many rollout steps fit.
+
+    ``gross_usd`` is the on-demand ceiling, so a funded plan survives losing
+    every spot bid. The bid-cap, seven-day-average and live-spot cases are
+    reported alongside it.
+    """
+    gross_cap = gross_cost(plan)
+    gross_ondemand = gross_cost_at_gpu_price(plan, plan.on_demand_price_usd_per_gpu_hour)
+    if gross_ondemand > plan.budget_usd + 1e-9:
         raise BudgetError(
-            f"plan invoices ${gross:,.0f} against a ${plan.budget_usd:,.0f} budget"
+            f"plan invoices ${gross_ondemand:,.0f} at the on-demand ceiling against "
+            f"a ${plan.budget_usd:,.0f} budget"
         )
     hours = usable_hours(plan)
+    gross_spot = gross_cost_at_gpu_price(plan, plan.live_spot_price_usd_per_gpu_hour)
     gross_avg = gross_cost_at_gpu_price(plan, plan.live_avg_price_usd_per_gpu_hour)
     return {
         "gpu_cost_usd": round(gpu_cost(plan), 2),
+        "gpu_cost_spot_usd": round(gpu_cost_spot(plan), 2),
         "gpu_cost_avg_usd": round(gpu_cost_avg(plan), 2),
-        "gross_cap_usd": round(gross, 2),
+        "gpu_cost_ondemand_usd": round(gpu_cost_ondemand(plan), 2),
+        "gross_spot_usd": round(gross_spot, 2),
+        "gross_cap_usd": round(gross_cap, 2),
         "gross_avg_usd": round(gross_avg, 2),
+        "gross_ondemand_usd": round(gross_ondemand, 2),
+        "live_spot_price_usd_per_gpu_hour": round(
+            plan.live_spot_price_usd_per_gpu_hour, 2
+        ),
         "live_avg_price_usd_per_gpu_hour": round(
             plan.live_avg_price_usd_per_gpu_hour, 2
         ),
+        "on_demand_price_usd_per_gpu_hour": round(
+            plan.on_demand_price_usd_per_gpu_hour, 2
+        ),
+        "price_cap_usd_per_gpu_hour": round(plan.price_cap_usd_per_gpu_hour, 2),
         "nvme_cost_usd": round(plan.nvme_usd, 2),
         "cpu_cost_usd": round(cpu_cost(plan), 2),
         "storage_cost_usd": round(plan.storage_usd, 2),
         "api_cost_usd": round(plan.api_usd, 2),
         "direct_usd": round(direct_cost(plan), 2),
         "buffered_usd": round(buffered_cost(plan), 2),
-        "gross_usd": round(gross, 2),
+        "gross_usd": round(gross_ondemand, 2),
         "budget_usd": round(plan.budget_usd, 2),
-        "headroom_usd": round(plan.budget_usd - gross, 2),
-        "headroom_pct": round(100.0 * (plan.budget_usd - gross) / plan.budget_usd, 1),
+        "headroom_usd": round(plan.budget_usd - gross_ondemand, 2),
+        "headroom_pct": round(
+            100.0 * (plan.budget_usd - gross_ondemand) / plan.budget_usd, 1
+        ),
         "gpu_node_hours": round(plan.gpu_node_hours, 2),
         "gpu_hours": round(plan.gpu_node_hours * plan.gpus, 2),
         "utilization": round(utilization(plan), 4),
@@ -215,10 +259,16 @@ def _table(plan: Plan) -> str:
     lines = [
         "Preemptible B300 plan",
         f"  budget                ${row['budget_usd']:>10,.2f}",
-        f"  GPU (cap)             ${row['gpu_cost_usd']:>10,.2f}"
-        f"   {row['gpu_hours']:.0f} GPU-hours at ${plan.price_cap_usd_per_gpu_hour:.2f} cap",
-        f"  GPU (7d avg, Dec 15)  ${row['gpu_cost_avg_usd']:>10,.2f}"
+        f"  compute window        {row['gpu_hours']:>10.0f} GPU-hours"
+        f"   {plan.gpu_node_hours:.0f} node-hours x {plan.gpus} GPUs",
+        f"  GPU (live spot)       ${row['gpu_cost_spot_usd']:>10,.2f}"
+        f"   at ${plan.live_spot_price_usd_per_gpu_hour:.2f}/GPU-hour",
+        f"  GPU (bid cap)         ${row['gpu_cost_usd']:>10,.2f}"
+        f"   at ${plan.price_cap_usd_per_gpu_hour:.2f}/GPU-hour",
+        f"  GPU (7d avg)          ${row['gpu_cost_avg_usd']:>10,.2f}"
         f"   at ${plan.live_avg_price_usd_per_gpu_hour:.2f}/GPU-hour",
+        f"  GPU (on-demand)       ${row['gpu_cost_ondemand_usd']:>10,.2f}"
+        f"   at ${plan.on_demand_price_usd_per_gpu_hour:.2f}/GPU-hour",
         f"  local NVMe            ${row['nvme_cost_usd']:>10,.2f}",
         f"  CPU host              ${row['cpu_cost_usd']:>10,.2f}"
         f"   {plan.cpu_hours:.0f} h at ${plan.cpu_hourly_usd:.3f}/h",
@@ -226,9 +276,13 @@ def _table(plan: Plan) -> str:
         f"  API and egress        ${row['api_cost_usd']:>10,.2f}",
         f"  direct                ${row['direct_usd']:>10,.2f}",
         f"  +{plan.buffer_pct:.0f}% buffer            ${row['buffered_usd']:>10,.2f}",
-        f"  +{plan.vat_pct:.0f}% VAT, +{plan.fx_pct:.0f}% FX     ${row['gross_usd']:>10,.2f}",
-        f"  expected at 7d avg    ${row['gross_avg_usd']:>10,.2f}"
-        f"   (cap ${row['gross_cap_usd']:,.2f})",
+        f"  +{plan.vat_pct:.0f}% VAT, +{plan.fx_pct:.0f}% FX     x"
+        f"{(1.0 + plan.vat_pct / 100.0) * (1.0 + plan.fx_pct / 100.0):.4f}",
+        f"  total, live spot      ${row['gross_spot_usd']:>10,.2f}",
+        f"  total, bid cap        ${row['gross_cap_usd']:>10,.2f}",
+        f"  total, 7d avg         ${row['gross_avg_usd']:>10,.2f}",
+        f"  total, on-demand      ${row['gross_usd']:>10,.2f}"
+        f"   ceiling the ask must cover",
         f"  headroom              ${row['headroom_usd']:>10,.2f}"
         f"   {row['headroom_pct']:.0f}% of budget",
         "",
@@ -255,21 +309,38 @@ def _table(plan: Plan) -> str:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--budget", type=float, default=3950.00, help="USD, all in")
+    parser.add_argument("--budget", type=float, default=6000.00, help="USD, all in")
     parser.add_argument("--gpus", type=int, default=8)
-    parser.add_argument("--price-cap", type=float, default=6.00, help="USD per GPU-hour")
+    parser.add_argument(
+        "--price-cap",
+        type=float,
+        default=7.50,
+        help="spot bid ceiling in USD per GPU-hour enforced by the billing policy",
+    )
+    parser.add_argument(
+        "--spot-price",
+        type=float,
+        default=6.05,
+        help="live spot USD per GPU-hour",
+    )
     parser.add_argument(
         "--live-avg-price",
         type=float,
-        default=4.61,
-        help="Dec 15 live 7-day average USD per GPU-hour (expected, not cap)",
+        default=7.62,
+        help="live 7-day average spot USD per GPU-hour",
+    )
+    parser.add_argument(
+        "--on-demand-price",
+        type=float,
+        default=9.50,
+        help="on-demand fallback USD per GPU-hour (worst case)",
     )
     parser.add_argument("--node-hours", type=float, default=36.0)
-    parser.add_argument("--nvme", type=float, default=68.78)
+    parser.add_argument("--nvme", type=float, default=0.00)
     parser.add_argument("--cpu-hours", type=float, default=60.0)
     parser.add_argument("--cpu-hourly", type=float, default=2.112)
     parser.add_argument("--storage", type=float, default=190.00)
-    parser.add_argument("--api", type=float, default=210.00)
+    parser.add_argument("--api", type=float, default=175.00)
     parser.add_argument("--buffer-pct", type=float, default=30.0)
     parser.add_argument("--vat-pct", type=float, default=21.0)
     parser.add_argument("--fx-pct", type=float, default=4.0)
@@ -293,7 +364,9 @@ def main(argv: list[str] | None = None) -> int:
         budget_usd=args.budget,
         gpus=args.gpus,
         price_cap_usd_per_gpu_hour=args.price_cap,
+        live_spot_price_usd_per_gpu_hour=args.spot_price,
         live_avg_price_usd_per_gpu_hour=args.live_avg_price,
+        on_demand_price_usd_per_gpu_hour=args.on_demand_price,
         gpu_node_hours=args.node_hours,
         nvme_usd=args.nvme,
         cpu_hours=args.cpu_hours,
