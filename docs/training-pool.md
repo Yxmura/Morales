@@ -101,6 +101,18 @@ The quota is capped at **25 tasks** (`PROGRESSIVE_VIEW_QUOTA` in
 views are the curriculum's only concession to difficulty; nothing here lowers
 what the verifier accepts.
 
+## Gold-patch gate
+
+Before a bundle can contribute a number, its oracle has to prove itself: apply
+the shipped `solution/patch.diff` and it must score 1, submit nothing and it
+must score 0. `scripts/gate_bundles.py --bundles DIR` runs both halves.
+
+The eight ARVO bundles in `tasks_new` were gated. Seven pass. `arvo-patch-24633`
+fails on the gold side, with the verifier's own report saying `poc_check_failed`:
+the PoC still segfaults the patched build (`poc_rc: -11`) and leaves no sanitizer
+marker. That bundle is excluded until upstream fixes it, and a run against it
+before then would produce a meaningless zero.
+
 ## What is kept out
 
 | Excluded | Why |
