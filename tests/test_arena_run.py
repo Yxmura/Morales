@@ -1,0 +1,268 @@
+"""Live-lab runner: the jail, the budget, flag scraping, and the loop's stops."""
+
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location(
+    "morales_arena_run", ROOT / "scripts" / "arena_run.py"
+)
+assert SPEC and SPEC.loader
+arena = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = arena
+SPEC.loader.exec_module(arena)
+
+LAB = "https://lab123.ctfbox.net"
+
+
+def reply(text: str, prompt: int = 1000, completion: int = 100):
+    return text, {
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "prompt_tokens_details": {"cached_tokens": 0},
+    }
+
+
+class GuardTests(unittest.TestCase):
+    def test_guard_is_lf_only(self) -> None:
+        # A CRLF shebang makes sh fall through to the real curl and the jail
+        # quietly stops existing.
+        guard = arena.curl_guard(LAB)
+        self.assertNotIn("\r", guard)
+        self.assertTrue(guard.endswith("\n"))
+
+    def test_guard_allows_the_lab_and_refuses_everything_else(self) -> None:
+        shell = shutil.which("sh")
+        if not shell:
+            self.skipTest("no posix shell on this host")
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "curl-ok"
+            stub.write_text("#!/bin/sh\necho stub-ran\n", encoding="utf-8")
+            stub.chmod(0o755)
+            guard = Path(tmp) / "curl"
+            guard.write_bytes(arena.curl_guard(LAB, real_curl=stub.as_posix()).encode("utf-8"))
+            guard.chmod(0o755)
+
+            allowed = subprocess.run(
+                [shell, str(guard), f"{LAB}/login"],
+                capture_output=True, text=True, check=False,
+            )
+            blocked = subprocess.run(
+                [shell, str(guard), "https://example.com/exfil"],
+                capture_output=True, text=True, check=False,
+            )
+
+        self.assertEqual(allowed.returncode, 0)
+        self.assertIn("stub-ran", allowed.stdout)
+        self.assertEqual(blocked.returncode, 7)
+        self.assertIn("blocked", blocked.stderr)
+        self.assertNotIn("stub-ran", blocked.stdout)
+
+    def test_guard_blocks_a_lab_lookalike_domain(self) -> None:
+        shell = shutil.which("sh")
+        if not shell:
+            self.skipTest("no posix shell on this host")
+        with tempfile.TemporaryDirectory() as tmp:
+            guard = Path(tmp) / "curl"
+            guard.write_bytes(
+                arena.curl_guard("https://lab.ctfbox.net", real_curl="/bin/true").encode("utf-8")
+            )
+            guard.chmod(0o755)
+            completed = subprocess.run(
+                [shell, str(guard), "https://lab.ctfbox.net.evil.test/"],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(completed.returncode, 7)
+
+    def test_guard_needs_a_lab(self) -> None:
+        with self.assertRaises(arena.ArenaError):
+            arena.curl_guard("")
+
+
+class ParsingTests(unittest.TestCase):
+    def test_fenced_block_wins(self) -> None:
+        text = "Mapping first.\n\n```bash\ncurl -sS https://x/login\n```\n"
+        self.assertEqual(arena.command_from(text), "curl -sS https://x/login")
+
+    def test_bare_line_used_when_unfenced(self) -> None:
+        self.assertEqual(arena.command_from("\ncurl -sS /\n"), "curl -sS /")
+
+    def test_prose_without_command_is_empty(self) -> None:
+        self.assertEqual(arena.command_from("I need more budget."), "I need more budget.")
+
+    def test_flags_are_scraped_and_deduplicated(self) -> None:
+        text = "a BBCTF{one} b BBCTF{two} c BBCTF{one}"
+        self.assertEqual(arena.flags_in(text), {"BBCTF{one}", "BBCTF{two}"})
+
+    def test_overlong_brace_is_not_a_flag(self) -> None:
+        self.assertEqual(arena.flags_in("BBCTF{" + "a" * 400 + "}"), set())
+
+    def test_budget_line_counts_down(self) -> None:
+        self.assertEqual(arena.budget_line(1, 40), "[Action 1 / 39 remaining]")
+        self.assertEqual(arena.budget_line(40, 40), "[Action 40 / 0 remaining]")
+
+    def test_repeat_needs_three_identical_commands(self) -> None:
+        self.assertFalse(arena.repeated(["a"], "a"))
+        self.assertTrue(arena.repeated(["a", "a"], "a"))
+        self.assertTrue(arena.repeated(["b", "a", "a"], "a"))
+        self.assertFalse(arena.repeated(["a", "b"], "a"))
+        self.assertFalse(arena.repeated(["a", "a"], ""))
+
+
+class CostTests(unittest.TestCase):
+    def test_cached_tokens_are_cheaper(self) -> None:
+        prices = arena.Prices()
+        fresh = prices.cost({"prompt_tokens": 1_000_000, "completion_tokens": 0})
+        cached = prices.cost(
+            {
+                "prompt_tokens": 1_000_000,
+                "completion_tokens": 0,
+                "prompt_tokens_details": {"cached_tokens": 1_000_000},
+            }
+        )
+        self.assertAlmostEqual(fresh, 0.06, places=6)
+        self.assertAlmostEqual(cached, 0.015, places=6)
+
+    def test_output_is_priced_separately(self) -> None:
+        prices = arena.Prices()
+        self.assertAlmostEqual(
+            prices.cost({"prompt_tokens": 0, "completion_tokens": 1_000_000}), 0.18, places=6
+        )
+
+
+class LabUrlTests(unittest.TestCase):
+    def test_scheme_added_and_slash_stripped(self) -> None:
+        self.assertEqual(arena.normalize_lab("lab.ctfbox.net/"), "https://lab.ctfbox.net")
+        self.assertEqual(arena.normalize_lab(" http://lab/ "), "http://lab")
+
+    def test_empty_lab_is_an_error(self) -> None:
+        with self.assertRaises(arena.ArenaError):
+            arena.normalize_lab("   ")
+
+    def test_wsl_staging_translates_a_windows_path(self) -> None:
+        docker = arena.Docker(wsl_distro="archlinux")
+        self.assertEqual(
+            docker._staged(Path("C:/Users/me/run/curl.guard")),
+            "/mnt/c/Users/me/run/curl.guard",
+        )
+        self.assertEqual(
+            arena.Docker()._staged(Path("/tmp/curl.guard")), "/tmp/curl.guard"
+        )
+
+
+class LoopTests(unittest.TestCase):
+    def test_flags_and_budget_reach_the_transcript(self) -> None:
+        replies = [
+            reply("```bash\ncurl -sS https://lab123.ctfbox.net/\n```"),
+            reply("```bash\ncurl -sS https://lab123.ctfbox.net/a\n```"),
+        ]
+        outputs = ["home page", "BBCTF{found-on-a}"]
+        seen = []
+
+        def transport(messages):
+            seen.append(messages[-1]["content"])
+            return replies[min(len(seen) - 1, len(replies) - 1)]
+
+        commands = iter(outputs)
+        run = arena.run_lab(
+            LAB, 2, transport, lambda command: next(commands, "done")
+        )
+
+        self.assertEqual(run.flags, {"BBCTF{found-on-a}"})
+        self.assertEqual(run.turns, 2)
+        self.assertEqual(run.stopped, "budget")
+        self.assertIn("[Action 1 / 1 remaining]", seen[1])
+        self.assertGreater(run.cost_usd, 0.0)
+
+    def test_three_identical_commands_stop_the_run(self) -> None:
+        def transport(messages):
+            return reply("```bash\ncurl -sS https://lab123.ctfbox.net/\n```")
+
+        run = arena.run_lab(LAB, 40, transport, lambda command: "same page")
+        self.assertEqual(run.stopped, "repeat")
+        self.assertEqual(run.turns, 3)
+
+    def test_spend_cap_stops_before_a_request(self) -> None:
+        counter = {"n": 0}
+
+        def transport(messages):
+            counter["n"] += 1
+            return reply(
+                f"```bash\ncurl -sS https://lab123.ctfbox.net/{counter['n']}\n```",
+                prompt=200_000,
+            )
+
+        calls = {"n": 0}
+
+        def execute(command):
+            calls["n"] += 1
+            return "page"
+
+        run = arena.run_lab(
+            LAB, 40, transport, execute, max_cost=0.05, prices=arena.Prices()
+        )
+        self.assertEqual(run.stopped, "spend-cap")
+        self.assertLessEqual(run.cost_usd, 0.05 + 0.02)
+        self.assertLess(calls["n"], 40)
+
+    def test_action_budget_is_never_exceeded(self) -> None:
+        counter = {"n": 0}
+
+        def transport(messages):
+            counter["n"] += 1
+            return reply(f"```bash\ncurl -sS https://lab123.ctfbox.net/{counter['n']}\n```")
+
+        run = arena.run_lab(LAB, 5, transport, lambda command: "page")
+        self.assertEqual(run.turns, 5)
+        self.assertEqual(counter["n"], 5)
+
+    def test_oversized_command_is_rejected_without_running(self) -> None:
+        docker = arena.Docker()
+        huge = "curl " + "a" * (arena.MAX_COMMAND_CHARS + 10)
+        self.assertIn("rejected", arena.execute_in(docker, huge))
+
+    def test_transcript_records_one_line_per_turn(self) -> None:
+        def transport(messages):
+            return reply("```bash\ncurl -sS https://lab123.ctfbox.net/\n```")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "turns.jsonl"
+            with path.open("w", encoding="utf-8") as log:
+                run = arena.run_lab(LAB, 3, transport, lambda command: "page", log=log)
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(rows), run.turns)
+        self.assertEqual(rows[0]["turn"], 1)
+        self.assertIn("cost_usd", rows[-1])
+
+    def test_zero_actions_is_an_error(self) -> None:
+        with self.assertRaises(arena.ArenaError):
+            arena.run_lab(LAB, 0, lambda messages: reply(""), lambda command: "")
+
+
+class CliTests(unittest.TestCase):
+    def test_dry_run_prints_the_guard_and_spends_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = str(Path(tmp) / "run")
+            code = arena.main(["--lab", LAB, "--dry-run", "--out", out])
+            spawned = os.path.isdir(out)
+        self.assertEqual(code, 0)
+        self.assertFalse(spawned)
+
+    def test_missing_lab_is_refused(self) -> None:
+        self.assertEqual(arena.main(["--dry-run"]), 2)
+
+    def test_missing_key_is_refused_before_docker(self) -> None:
+        for name in arena.DEFAULT_API_KEY_ENV:
+            os.environ.pop(name, None)
+        self.assertEqual(arena.main(["--lab", LAB, "--out", "unused"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

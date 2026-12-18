@@ -42,13 +42,14 @@ false-positive "fixes", and fabricated PoCs.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 436 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
+| `make check` | 462 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the twenty-one behavioral fixtures before and after the fix | Python, ~12 s |
 | `python3 scripts/import_bundle.py --source BUNDLE --dest OUT --run` | imports a vul/fix tree as a task, then proves 0 unpatched and 1 patched | Docker, ~2 min |
 | `python3 scripts/agent_run.py` | drives every fixture through one model endpoint, scores each with its oracle, writes transcripts | an API key |
 | `python3 scripts/agent_run.py --bundles DIR` | same loop, but each task runs inside its pinned image | an API key and Docker |
+| `python3 scripts/arena_run.py --lab URL` | one live web lab, one host reachable, 40 actions, transcripts private | an API key and Docker |
 | `python3 rl/configs/preemptible_budget.py` | prices a spot run, reports step capacity | Python |
 
 ## Run the fixtures against a model
@@ -70,6 +71,19 @@ python3 scripts/agent_run.py --profile baseline   --baseline-out rl/eval/results
 
 # imported benchmarks run inside their own pinned image instead
 python3 scripts/agent_run.py --bundles datasets/UltraCyber/tasks_new --only arvo-patch-21916
+```
+
+A live lab is the same loop without a workspace: the model emits one shell
+command per turn inside a container whose `curl` is a wrapper that refuses every
+host except the lab, plus the flags that redirect curl (`-x`, `--proxy`,
+`--resolve`, `--connect-to`, `--config`). The host is compared whole, so
+`<lab>.evil.test` is refused too. The run is anonymous - it never signs up or
+submits - and flags found in a transcript are left for the operator to paste.
+
+```bash
+export DEEPINFRA_API_KEY=...
+python3 scripts/arena_run.py --lab https://<lab>.ctfbox.net/ --actions 40
+python3 scripts/arena_run.py --lab ... --dry-run   # print the jail, spend nothing
 ```
 
 Each task gets a temporary workspace holding only the files an agent should see
@@ -187,7 +201,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 135 tests, no network, no GPU.
+# 161 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 301 tests covering every contract below.
@@ -295,7 +309,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty-two security fixtures, 436 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-two security fixtures, 462 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | Sec-ACE, PatchEval, deepcve-public, AA Cyber Index, WebExploitBench v1.2 |
@@ -316,7 +330,7 @@ Morales/
 │   └── ...                      twenty-one behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 135 tests, no network
+├── tests/                 161 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── trainer/          hooks, agent bridge, rollout, rewards, teacher
