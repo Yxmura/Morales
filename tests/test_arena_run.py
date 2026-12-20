@@ -294,6 +294,47 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual(len(output), arena.MAX_OUTPUT_CHARS + len("\n... [50 chars clipped]"))
 
 
+class StdinBytesTests(unittest.TestCase):
+    """Scripts must cross the docker boundary without CRLF conversion."""
+
+    def test_script_is_piped_as_bytes_without_carriage_returns(self) -> None:
+        captured = {}
+
+        class Done:
+            stdout = b"ok"
+            stderr = b""
+
+        def fake_run(argv, **kwargs):
+            captured["argv"] = argv
+            captured.update(kwargs)
+            return Done()
+
+        original = arena.subprocess.run
+        arena.subprocess.run = fake_run
+        try:
+            output = arena.Docker(wsl_distro="archlinux").script('B=https://lab\ncurl -sk "$B"')
+        finally:
+            arena.subprocess.run = original
+
+        self.assertEqual(output, "ok")
+        self.assertIsInstance(captured["input"], bytes)
+        self.assertNotIn(b"\r", captured["input"])
+        self.assertNotIn("text", captured)
+
+    def test_output_is_decoded_from_bytes(self) -> None:
+        class Done:
+            stdout = "already decoded".encode()
+            stderr = "warn".encode()
+
+        original = arena.subprocess.run
+        arena.subprocess.run = lambda argv, **kwargs: Done()
+        try:
+            output = arena.Docker().call("docker ps")
+        finally:
+            arena.subprocess.run = original
+        self.assertEqual(output, "already decodedwarn")
+
+
 class KeylessTests(unittest.TestCase):
     def test_a_key_adds_a_bearer_header(self) -> None:
         headers = arena.auth_headers("sk-test")

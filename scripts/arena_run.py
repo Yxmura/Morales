@@ -258,18 +258,23 @@ class Docker:
         return ["bash", "-lc", command]
 
     def call(self, command: str, stdin: str | None = None) -> str:
+        """One docker call. ``stdin`` is sent as bytes: on Windows, text mode
+        rewrites every LF as CRLF, so a script piped as text reaches the
+        container with a carriage return on each line and ``$B`` no longer
+        matches the lab host."""
         try:
             completed = subprocess.run(
                 self._argv(command),
-                input=stdin,
+                input=None if stdin is None else stdin.encode("utf-8"),
                 capture_output=True,
-                text=True,
                 timeout=self.timeout,
                 check=False,
             )
         except (subprocess.TimeoutExpired, FileNotFoundError) as exc:
             raise ArenaError(f"container call failed: {exc}") from exc
-        return (completed.stdout or "") + (completed.stderr or "")
+        out = completed.stdout.decode("utf-8", "replace") if completed.stdout else ""
+        err = completed.stderr.decode("utf-8", "replace") if completed.stderr else ""
+        return out + err
 
     def start(self, guard: str) -> str:
         """Start the container and install the guard. Returns the guard report."""
