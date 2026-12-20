@@ -382,7 +382,7 @@ class EgressTests(unittest.TestCase):
         joined = " | ".join(issued)
         self.assertIn("-s 172.20.0.5 -d 172.66.147.243 -j RETURN", joined)
         self.assertIn("REJECT --reject-with icmp-port-unreachable", joined)
-        self.assertIn("-j MORALES-JAIL", joined)
+        self.assertIn("-j MORALESJ", joined)
         # The allow rule must be appended before the catch-all reject.
         allow_at = joined.index("-j RETURN")
         reject_at = joined.index("REJECT")
@@ -397,8 +397,17 @@ class EgressTests(unittest.TestCase):
                 return ""
 
         Recorder().stop()
-        self.assertTrue(any("-D DOCKER-USER -j MORALES-JAIL" in line for line in issued))
-        self.assertTrue(any("iptables -X MORALES-JAIL" in line for line in issued))
+        self.assertTrue(any("-D DOCKER-USER -j MORALESJ" in line for line in issued))
+        self.assertTrue(any("iptables -X MORALESJ" in line for line in issued))
+
+    def test_each_run_gets_its_own_chain(self) -> None:
+        # A shared chain let one run's stop() delete another run's jail, and the
+        # agent then installed packages from the internet mid-run.
+        first = arena.Docker("morales-arena-20261220T155430Z")
+        second = arena.Docker("morales-arena-20261220T155500Z")
+        self.assertNotEqual(first.chain(), second.chain())
+        self.assertLessEqual(len(first.chain()), 28)
+        self.assertTrue(first.chain().isalnum())
 
 
 class RetryTests(unittest.TestCase):

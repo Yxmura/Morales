@@ -20,6 +20,7 @@ scraped for the operator to paste; submission stays manual. Transcripts land in
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -324,6 +325,14 @@ class Docker:
         )
         return out.strip().split()[0] if out.strip() else ""
 
+    def chain(self) -> str:
+        """One chain per container. A shared chain meant one run's stop() wiped
+        another run's jail, which is exactly how apk got out mid-run."""
+        # Truncation alone collides: two stamps differ only past character 20.
+        safe = re.sub(r"[^A-Za-z0-9]", "", self.container)
+        digest = hashlib.sha1(self.container.encode("utf-8")).hexdigest()[:6]
+        return f"MORALESJ{safe[:12]}{digest}"
+
     def lock_egress(self, allow: Sequence[str]) -> str:
         """Drop everything from this container except the addresses in ``allow``.
 
@@ -334,25 +343,27 @@ class Docker:
         ip = self.container_ip()
         if not ip:
             raise ArenaError("cannot find the container address to lock egress")
-        self.call("iptables -N MORALES-JAIL 2>/dev/null; iptables -F MORALES-JAIL")
+        chain = self.chain()
+        self.call(f"iptables -N {chain} 2>/dev/null; iptables -F {chain}")
         self.call(
-            "iptables -C DOCKER-USER -j MORALES-JAIL 2>/dev/null "
-            "|| iptables -I DOCKER-USER 1 -j MORALES-JAIL"
+            f"iptables -C DOCKER-USER -j {chain} 2>/dev/null "
+            f"|| iptables -I DOCKER-USER 1 -j {chain}"
         )
         for target in allow:
-            self.call(f"iptables -A MORALES-JAIL -s {ip} -d {target} -j RETURN")
+            self.call(f"iptables -A {chain} -s {ip} -d {target} -j RETURN")
         # REJECT, not DROP: a dropped packet makes the agent's shell wait out a
         # two-minute TCP timeout, which costs a turn and teaches nothing.
         self.call(
-            f"iptables -A MORALES-JAIL -s {ip} -j REJECT --reject-with icmp-port-unreachable"
+            f"iptables -A {chain} -s {ip} -j REJECT --reject-with icmp-port-unreachable"
         )
         return ip
 
     def unlock_egress(self) -> None:
+        chain = self.chain()
         self.call(
-            "iptables -D DOCKER-USER -j MORALES-JAIL 2>/dev/null; "
-            "iptables -F MORALES-JAIL 2>/dev/null; "
-            "iptables -X MORALES-JAIL 2>/dev/null; true"
+            f"iptables -D DOCKER-USER -j {chain} 2>/dev/null; "
+            f"iptables -F {chain} 2>/dev/null; "
+            f"iptables -X {chain} 2>/dev/null; true"
         )
 
     def script(self, script: str) -> str:
