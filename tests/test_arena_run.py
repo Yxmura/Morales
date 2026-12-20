@@ -335,6 +335,72 @@ class StdinBytesTests(unittest.TestCase):
         self.assertEqual(output, "already decodedwarn")
 
 
+class EgressTests(unittest.TestCase):
+    """The curl wrapper is not the jail; the firewall is.
+
+    A plain alpine container fetched example.com while the wrapper was
+    installed, because wget and apk never call curl.
+    """
+
+    def test_resolution_returns_each_address_once(self) -> None:
+        fake = [
+            (2, 1, 6, "", ("172.66.147.243", 0)),
+            (2, 1, 6, "", ("172.66.147.243", 0)),
+            (2, 1, 6, "", ("104.20.1.2", 0)),
+        ]
+        original = arena.socket.getaddrinfo
+        arena.socket.getaddrinfo = lambda host, port, family=0: fake
+        try:
+            addresses = arena.resolve_ipv4("https://lab.ctfbox.net/x")
+        finally:
+            arena.socket.getaddrinfo = original
+        self.assertEqual(addresses, ["172.66.147.243", "104.20.1.2"])
+
+    def test_resolution_failure_is_reported(self) -> None:
+        def boom(host, port, family=0):
+            raise arena.socket.gaierror("no such host")
+
+        original = arena.socket.getaddrinfo
+        arena.socket.getaddrinfo = boom
+        try:
+            with self.assertRaises(arena.ArenaError):
+                arena.resolve_ipv4("https://nope.invalid")
+        finally:
+            arena.socket.getaddrinfo = original
+
+    def test_lock_rejects_everything_it_does_not_allow(self) -> None:
+        issued: list[str] = []
+
+        class Recorder(arena.Docker):
+            def call(self, command, stdin=None):  # noqa: ANN001
+                issued.append(command)
+                if "docker inspect" in command:
+                    return "172.20.0.5\n"
+                return ""
+
+        Recorder().lock_egress(["172.66.147.243"])
+        joined = " | ".join(issued)
+        self.assertIn("-s 172.20.0.5 -d 172.66.147.243 -j RETURN", joined)
+        self.assertIn("REJECT --reject-with icmp-port-unreachable", joined)
+        self.assertIn("-j MORALES-JAIL", joined)
+        # The allow rule must be appended before the catch-all reject.
+        allow_at = joined.index("-j RETURN")
+        reject_at = joined.index("REJECT")
+        self.assertLess(allow_at, reject_at)
+
+    def test_stop_removes_the_chain(self) -> None:
+        issued: list[str] = []
+
+        class Recorder(arena.Docker):
+            def call(self, command, stdin=None):  # noqa: ANN001
+                issued.append(command)
+                return ""
+
+        Recorder().stop()
+        self.assertTrue(any("-D DOCKER-USER -j MORALES-JAIL" in line for line in issued))
+        self.assertTrue(any("iptables -X MORALES-JAIL" in line for line in issued))
+
+
 class RetryTests(unittest.TestCase):
     """A local endpoint that restarts mid-run should not cost the transcript."""
 

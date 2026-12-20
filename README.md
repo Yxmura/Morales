@@ -42,7 +42,7 @@ false-positive "fixes", and fabricated PoCs.
 
 | Command | What it does | Needs |
 |---|---|---|
-| `make check` | 474 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
+| `make check` | 478 tests, 21 fixtures both ways, layout, release guard, docs links | Python, ~45 s |
 | `make harbor` | builds the Docker fixture, runs both verifier outcomes | Docker, ~1 min |
 | `make harbor-all` | `check`, `harbor`, and every fixture image in one run | Docker, minutes |
 | `make fixtures` | runs the twenty-one behavioral fixtures before and after the fix | Python, ~12 s |
@@ -79,6 +79,14 @@ host except the lab, plus the flags that redirect curl (`-x`, `--proxy`,
 `--resolve`, `--connect-to`, `--config`). The host is compared whole, so
 `<lab>.evil.test` is refused too. The run is anonymous - it never signs up or
 submits - and flags found in a transcript are left for the operator to paste.
+
+The wrapper is only the first layer. `wget`, `apk`, and a raw socket never call
+curl, and a plain Alpine container fetched example.com with the wrapper
+installed. Egress is therefore refused in `iptables` as well: the container's
+own address is rejected for everything except the lab's resolved addresses,
+with `icmp-port-unreachable` so a blocked attempt fails at once instead of
+waiting out a two-minute TCP timeout. `--allow-cidr` adds an address if a lab
+sits behind a rotating edge.
 
 ```bash
 export DEEPINFRA_API_KEY=...
@@ -203,7 +211,7 @@ make harbor  # Docker only: build the fixture, run the oracle and both rewards
 The longer form, if you want the pieces separately:
 
 ```bash
-# 173 tests, no network, no GPU.
+# 177 tests, no network, no GPU.
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 301 tests covering every contract below.
@@ -311,7 +319,7 @@ in [`docs/public-release-policy.md`](docs/public-release-policy.md).
 
 | Stage | State | Output |
 |---|---|---|
-| 0 - plumbing | present | twenty-two security fixtures, 474 tests, green CI, one smoke receipt |
+| 0 - plumbing | present | twenty-two security fixtures, 478 tests, green CI, one smoke receipt |
 | 1 - baseline and post-training | planned | 10-task `0731` baseline, then a preemptible spot run |
 | 2 - safety pass | planned | FC-SWE bypass oracle, CyberSecEval and CyberDualEval every 50 steps |
 | 3 - held-out evaluation | planned | Sec-ACE, PatchEval, deepcve-public, AA Cyber Index, WebExploitBench v1.2 |
@@ -332,7 +340,7 @@ Morales/
 │   └── ...                      twenty-one behavioral fixtures
 ├── morales/               category registry, strict schemas, CVSS v4 scoring, isolation plan
 ├── scripts/               dev runner, validators, release guard, bundle importer
-├── tests/                 173 tests, no network
+├── tests/                 177 tests, no network
 └── rl/
     ├── configs/           launch, indexer, cluster skeleton, budget model
     ├── trainer/          hooks, agent bridge, rollout, rewards, teacher

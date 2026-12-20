@@ -134,7 +134,16 @@ container:
 
 Verified in a real container against a placeholder lab: the lab host reached the
 real curl, `example.com` and the lookalike were both blocked, and the proxy form
-was blocked. There is no DNS path to anything else, because curl never runs.
+was blocked.
+
+The wrapper alone is not enough, and a live run proved it: the agent ran
+`apk add python3` and apk fetched indexes from the internet, because apk, wget,
+and raw sockets never call curl. Egress is now refused in `iptables`, scoped to
+the container's own address and allowing only the lab's resolved addresses, with
+`icmp-port-unreachable` so the block fails fast rather than stalling a turn.
+Checked in the same container: the lab still answered 200, `wget example.com`
+was refused in two seconds, `apk add jq` found no package, and the model server
+on the local network stayed blocked.
 
 The runner is anonymous - signup and flag submission stay with the operator. A
 flag that appears in a transcript is scraped into `summary.json`; nothing is

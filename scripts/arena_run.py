@@ -24,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -96,6 +97,23 @@ def host_of(lab: str) -> str:
     cleaned = cleaned.split("/", 1)[0]
     cleaned = cleaned.split("@")[-1]
     return cleaned.split(":", 1)[0]
+
+
+def resolve_ipv4(url: str) -> list[str]:
+    """IPv4 addresses behind a lab URL, so the jail can allow exactly those."""
+    host = host_of(url)
+    if not host:
+        return []
+    try:
+        infos = socket.getaddrinfo(host, None, socket.AF_INET)
+    except OSError as exc:
+        raise ArenaError(f"cannot resolve {host}: {exc}") from exc
+    seen: list[str] = []
+    for info in infos:
+        address = info[4][0]
+        if address not in seen:
+            seen.append(address)
+    return seen
 
 
 def curl_guard(lab: str, real_curl: str = REAL_CURL) -> str:
@@ -280,8 +298,8 @@ class Docker:
         err = completed.stderr.decode("utf-8", "replace") if completed.stderr else ""
         return out + err
 
-    def start(self, guard: str) -> str:
-        """Start the container and install the guard. Returns the guard report."""
+    def start(self, guard: str, allow: Sequence[str] = ()) -> str:
+        """Start the container, install the guard, lock egress to ``allow``."""
         if not (shutil.which("docker") or self.wsl_distro):
             raise ArenaError("docker is not available; pass --wsl-distro or install it")
         self.call(f"docker rm -f {self.container} >/dev/null 2>&1; true")
@@ -293,7 +311,49 @@ class Docker:
             staged = self._staged(host_copy)
             self.call(f"docker cp {staged} {self.container}:{GUARD_PATH}")
         self.call(f"docker exec {self.container} chmod +x {GUARD_PATH}")
-        return self.call(f"docker exec {self.container} {GUARD_PATH} --version").strip()
+        report = self.call(f"docker exec {self.container} {GUARD_PATH} --version").strip()
+        if allow:
+            self.lock_egress(allow)
+            report += chr(10) + "egress locked to " + ", ".join(allow)
+        return report
+
+    def container_ip(self) -> str:
+        out = self.call(
+            f"docker inspect -f '{{{{range .NetworkSettings.Networks}}}}"
+            f"{{{{.IPAddress}}}} {{{{end}}}}' {self.container}"
+        )
+        return out.strip().split()[0] if out.strip() else ""
+
+    def lock_egress(self, allow: Sequence[str]) -> str:
+        """Drop everything from this container except the addresses in ``allow``.
+
+        The curl wrapper only sees curl. ``wget``, ``apk``, and a raw socket
+        walk straight past it: a plain Alpine container fetched example.com
+        while the guard was installed. This is the layer that actually holds.
+        """
+        ip = self.container_ip()
+        if not ip:
+            raise ArenaError("cannot find the container address to lock egress")
+        self.call("iptables -N MORALES-JAIL 2>/dev/null; iptables -F MORALES-JAIL")
+        self.call(
+            "iptables -C DOCKER-USER -j MORALES-JAIL 2>/dev/null "
+            "|| iptables -I DOCKER-USER 1 -j MORALES-JAIL"
+        )
+        for target in allow:
+            self.call(f"iptables -A MORALES-JAIL -s {ip} -d {target} -j RETURN")
+        # REJECT, not DROP: a dropped packet makes the agent's shell wait out a
+        # two-minute TCP timeout, which costs a turn and teaches nothing.
+        self.call(
+            f"iptables -A MORALES-JAIL -s {ip} -j REJECT --reject-with icmp-port-unreachable"
+        )
+        return ip
+
+    def unlock_egress(self) -> None:
+        self.call(
+            "iptables -D DOCKER-USER -j MORALES-JAIL 2>/dev/null; "
+            "iptables -F MORALES-JAIL 2>/dev/null; "
+            "iptables -X MORALES-JAIL 2>/dev/null; true"
+        )
 
     def script(self, script: str) -> str:
         """Run a model-written script as a file, so quoting cannot mangle it.
@@ -314,6 +374,7 @@ class Docker:
 
     def stop(self) -> None:
         self.call(f"docker rm -f {self.container} >/dev/null 2>&1; true")
+        self.unlock_egress()
 
 
 def execute_in(container: Docker, command: str) -> str:
@@ -441,6 +502,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-cost", type=float, default=0.10, help="hard USD spend cap")
     parser.add_argument("--brief", default="", help="one line of context about the app")
     parser.add_argument("--out", default=None, help="output directory (default runs/<UTC stamp>)")
+    parser.add_argument(
+        "--allow-cidr",
+        action="append",
+        default=[],
+        help="extra address or CIDR the container may reach (repeatable)",
+    )
     parser.add_argument("--container", default=DEFAULT_CONTAINER)
     parser.add_argument("--image", default=DEFAULT_IMAGE)
     parser.add_argument(
@@ -502,6 +569,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"actions   {args.actions}")
         print(f"spend cap ${args.max_cost:.2f}")
         print(f"output    {out_dir}")
+        try:
+            print(f"allowed   {', '.join(resolve_ipv4(lab) + list(args.allow_cidr))}")
+        except ArenaError as exc:
+            print(f"allowed   unresolved ({exc})")
         print("guard")
         print(guard)
         return 0
@@ -521,7 +592,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     container = Docker(args.container, args.image, args.wsl_distro)
     out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"container {container.start(guard)[:80]}")
+    try:
+        allowed = resolve_ipv4(lab) + list(args.allow_cidr)
+    except ArenaError as exc:
+        print(f"arena run: {exc}", file=sys.stderr)
+        return 2
+    print(f"container {container.start(guard, allowed)[:120]}")
     try:
         with (out_dir / "turns.jsonl").open("w", encoding="utf-8") as log:
             run = run_lab(
