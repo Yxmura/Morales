@@ -200,7 +200,7 @@ def chat_transport(
     api_key: str,
     *,
     temperature: float = 0.3,
-    max_tokens: int = 1500,
+    max_tokens: int = 3000,
     timeout: float = 180.0,
     attempts: int = 6,
     backoff: float = 15.0,
@@ -508,7 +508,7 @@ def _parser() -> argparse.ArgumentParser:
         default=[],
         help="extra address or CIDR the container may reach (repeatable)",
     )
-    parser.add_argument("--container", default=DEFAULT_CONTAINER)
+    parser.add_argument("--container", default="", help="container name (default: per run)")
     parser.add_argument("--image", default=DEFAULT_IMAGE)
     parser.add_argument(
         "--wsl-distro",
@@ -523,7 +523,7 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="send no Authorization header (local llama.cpp and friends)",
     )
-    parser.add_argument("--max-tokens", type=int, default=1500)
+    parser.add_argument("--max-tokens", type=int, default=3000)
     parser.add_argument(
         "--retry-attempts",
         type=int,
@@ -590,7 +590,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         max_tokens=args.max_tokens,
         attempts=args.retry_attempts,
     )
-    container = Docker(args.container, args.image, args.wsl_distro)
+    name = args.container or f"{DEFAULT_CONTAINER}-{_stamp()}"
+    container = Docker(name, args.image, args.wsl_distro)
     out_dir.mkdir(parents=True, exist_ok=True)
     try:
         allowed = resolve_ipv4(lab) + list(args.allow_cidr)
