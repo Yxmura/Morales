@@ -335,6 +335,54 @@ class StdinBytesTests(unittest.TestCase):
         self.assertEqual(output, "already decodedwarn")
 
 
+class RetryTests(unittest.TestCase):
+    """A local endpoint that restarts mid-run should not cost the transcript."""
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        @staticmethod
+        def read() -> bytes:
+            return b'{"choices":[{"message":{"content":"ok"}}],"usage":{}}'
+
+    def _run(self, failures: int, attempts: int):
+        calls = {"n": 0}
+
+        def flaky(request, timeout=None):
+            calls["n"] += 1
+            if calls["n"] <= failures:
+                raise arena.urllib.error.URLError("connection refused")
+            return self.Response()
+
+        original_open = arena.urllib.request.urlopen
+        original_sleep = arena.time.sleep
+        arena.urllib.request.urlopen = flaky
+        arena.time.sleep = lambda seconds: None
+        try:
+            transport = arena.chat_transport(
+                "http://127.0.0.1:8080/v1", "m", "", attempts=attempts
+            )
+            return transport([]), calls["n"]
+        finally:
+            arena.urllib.request.urlopen = original_open
+            arena.time.sleep = original_sleep
+
+    def test_a_refused_connection_is_retried(self) -> None:
+        (text, usage), calls = self._run(failures=2, attempts=6)
+        self.assertEqual(text, "ok")
+        self.assertEqual(usage, {})
+        self.assertEqual(calls, 3)
+
+    def test_exhausted_attempts_report_the_count(self) -> None:
+        with self.assertRaises(arena.ArenaError) as caught:
+            self._run(failures=99, attempts=2)
+        self.assertIn("after 2 attempts", str(caught.exception))
+
+
 class KeylessTests(unittest.TestCase):
     def test_a_key_adds_a_bearer_header(self) -> None:
         headers = arena.auth_headers("sk-test")

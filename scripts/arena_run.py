@@ -184,6 +184,8 @@ def chat_transport(
     temperature: float = 0.3,
     max_tokens: int = 1500,
     timeout: float = 180.0,
+    attempts: int = 6,
+    backoff: float = 15.0,
 ) -> Transport:
     """OpenAI-compatible chat-completions transport, stdlib only."""
     url = base_url.rstrip("/") + "/chat/completions"
@@ -201,7 +203,7 @@ def chat_transport(
             url, data=body, headers=auth_headers(api_key), method="POST"
         )
         last: Exception | None = None
-        for attempt in (1, 2, 3):
+        for attempt in range(1, max(attempts, 1) + 1):
             try:
                 with urllib.request.urlopen(request, timeout=timeout) as response:
                     payload = json.loads(response.read().decode("utf-8"))
@@ -209,15 +211,17 @@ def chat_transport(
                 return message.get("content") or "", payload.get("usage") or {}
             except urllib.error.HTTPError as exc:
                 detail = exc.read().decode("utf-8", "replace")[:400]
-                if exc.code in (429, 500, 502, 503, 504) and attempt < 3:
-                    time.sleep(5 * attempt)
+                if exc.code in (429, 500, 502, 503, 504) and attempt < attempts:
+                    time.sleep(min(backoff * attempt, 60.0))
                     continue
                 raise ArenaError(f"HTTP {exc.code} from the endpoint: {detail}") from exc
             except (TimeoutError, urllib.error.URLError) as exc:
+                # A local endpoint being restarted refuses connections for a
+                # minute or two; waiting beats losing the whole transcript.
                 last = exc
-                if attempt < 3:
-                    time.sleep(4 * attempt)
-        raise ArenaError(f"endpoint failed: {last}")
+                if attempt < attempts:
+                    time.sleep(min(backoff * attempt, 60.0))
+        raise ArenaError(f"endpoint failed after {attempts} attempts: {last}")
 
     return call
 
@@ -453,6 +457,12 @@ def _parser() -> argparse.ArgumentParser:
         help="send no Authorization header (local llama.cpp and friends)",
     )
     parser.add_argument("--max-tokens", type=int, default=1500)
+    parser.add_argument(
+        "--retry-attempts",
+        type=int,
+        default=6,
+        help="tries per turn before the run stops (a local endpoint may restart)",
+    )
     parser.add_argument("--dry-run", action="store_true")
     return parser
 
@@ -503,7 +513,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     prices = Prices(args.price_in, args.price_cached, args.price_out)
     transport = chat_transport(
-        args.base_url, args.model, api_key, max_tokens=args.max_tokens
+        args.base_url,
+        args.model,
+        api_key,
+        max_tokens=args.max_tokens,
+        attempts=args.retry_attempts,
     )
     container = Docker(args.container, args.image, args.wsl_distro)
     out_dir.mkdir(parents=True, exist_ok=True)
