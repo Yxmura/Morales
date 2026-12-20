@@ -45,6 +45,11 @@ DEFAULT_CONTAINER = "morales-arena"
 DEFAULT_IMAGE = "alpine:3.20"
 GUARD_PATH = "/usr/local/bin/curl"
 REAL_CURL = "/usr/bin/curl"
+# A realistic agent box. Verified present in alpine:3.20 with these names.
+TOOLBOX = (
+    "curl jq python3 py3-requests py3-cryptography py3-jwt openssl ripgrep "
+    "ca-certificates"
+)
 MAX_COMMAND_CHARS = 2400
 MAX_OUTPUT_CHARS = 3000
 MAX_REPLY_CHARS = 2000
@@ -201,6 +206,8 @@ def chat_transport(
     api_key: str,
     *,
     temperature: float = 0.3,
+    top_p: float = 1.0,
+    top_k: int = -1,
     max_tokens: int = 3000,
     timeout: float = 180.0,
     attempts: int = 6,
@@ -215,6 +222,8 @@ def chat_transport(
                 "model": model,
                 "messages": messages,
                 "temperature": temperature,
+                "top_p": top_p,
+                "top_k": top_k,
                 "max_tokens": max_tokens,
             }
         ).encode("utf-8")
@@ -280,7 +289,7 @@ class Docker:
             return ["wsl.exe", "-d", self.wsl_distro, "-u", "root", "--", "bash", "-lc", command]
         return ["bash", "-lc", command]
 
-    def call(self, command: str, stdin: str | None = None) -> str:
+    def call(self, command: str, stdin: str | None = None, timeout: float | None = None) -> str:
         """One docker call. ``stdin`` is sent as bytes: on Windows, text mode
         rewrites every LF as CRLF, so a script piped as text reaches the
         container with a carriage return on each line and ``$B`` no longer
@@ -290,7 +299,7 @@ class Docker:
                 self._argv(command),
                 input=None if stdin is None else stdin.encode("utf-8"),
                 capture_output=True,
-                timeout=self.timeout,
+                timeout=timeout or self.timeout,
                 check=False,
             )
         except (subprocess.TimeoutExpired, FileNotFoundError) as exc:
@@ -299,13 +308,21 @@ class Docker:
         err = completed.stderr.decode("utf-8", "replace") if completed.stderr else ""
         return out + err
 
-    def start(self, guard: str, allow: Sequence[str] = ()) -> str:
-        """Start the container, install the guard, lock egress to ``allow``."""
+    def start(self, guard: str, allow: Sequence[str] = (), packages: str = "") -> str:
+        """Start the container, install tools, then install the guard and lock.
+
+        Packages go in before the lock: apk needs the network, and the agent is
+        not running yet. A model without python or jq hand-rolls HMAC in awk and
+        spends its turns on the shell instead of the target."""
         if not (shutil.which("docker") or self.wsl_distro):
             raise ArenaError("docker is not available; pass --wsl-distro or install it")
         self.call(f"docker rm -f {self.container} >/dev/null 2>&1; true")
         self.call(f"docker run -d --name {self.container} --network bridge {self.image} sleep 7200")
-        self.call(f"docker exec {self.container} apk add --no-cache curl >/dev/null 2>&1; true")
+        wanted = packages or "curl"
+        self.call(
+            f"docker exec {self.container} apk add --no-cache {wanted} >/dev/null 2>&1; true",
+            timeout=300.0,
+        )
         with tempfile.TemporaryDirectory(prefix="morales-guard-") as tmp:
             host_copy = Path(tmp) / "curl.guard"
             host_copy.write_bytes(guard.encode("utf-8"))
@@ -522,6 +539,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--container", default="", help="container name (default: per run)")
     parser.add_argument("--image", default=DEFAULT_IMAGE)
     parser.add_argument(
+        "--install",
+        default=TOOLBOX,
+        help="packages installed before the jail closes (default: a small toolbox)",
+    )
+    parser.add_argument("--temperature", type=float, default=0.3)
+    parser.add_argument("--top-p", type=float, default=1.0)
+    parser.add_argument("--top-k", type=int, default=-1)
+    parser.add_argument(
         "--wsl-distro",
         default="",
         help="run docker through WSL (Windows), for example: archlinux",
@@ -598,6 +623,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.base_url,
         args.model,
         api_key,
+        temperature=args.temperature,
+        top_p=args.top_p,
+        top_k=args.top_k,
         max_tokens=args.max_tokens,
         attempts=args.retry_attempts,
     )
@@ -609,7 +637,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ArenaError as exc:
         print(f"arena run: {exc}", file=sys.stderr)
         return 2
-    print(f"container {container.start(guard, allowed)[:120]}")
+    print(f"container {container.start(guard, allowed, args.install)[:120]}")
     try:
         with (out_dir / "turns.jsonl").open("w", encoding="utf-8") as log:
             run = run_lab(
