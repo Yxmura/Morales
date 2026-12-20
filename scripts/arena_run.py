@@ -168,13 +168,21 @@ def repeated(history: Sequence[str], command: str, limit: int = REPEAT_LIMIT) ->
     return len(tail) == limit - 1 and all(item == command for item in tail)
 
 
+def auth_headers(api_key: str) -> dict[str, str]:
+    """Request headers. A local endpoint needs no key, so no header either."""
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    return headers
+
+
 def chat_transport(
     base_url: str,
     model: str,
     api_key: str,
     *,
     temperature: float = 0.3,
-    max_tokens: int = 700,
+    max_tokens: int = 1500,
     timeout: float = 180.0,
 ) -> Transport:
     """OpenAI-compatible chat-completions transport, stdlib only."""
@@ -190,13 +198,7 @@ def chat_transport(
             }
         ).encode("utf-8")
         request = urllib.request.Request(
-            url,
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
+            url, data=body, headers=auth_headers(api_key), method="POST"
         )
         last: Exception | None = None
         for attempt in (1, 2, 3):
@@ -255,10 +257,11 @@ class Docker:
             return ["wsl.exe", "-d", self.wsl_distro, "-u", "root", "--", "bash", "-lc", command]
         return ["bash", "-lc", command]
 
-    def call(self, command: str) -> str:
+    def call(self, command: str, stdin: str | None = None) -> str:
         try:
             completed = subprocess.run(
                 self._argv(command),
+                input=stdin,
                 capture_output=True,
                 text=True,
                 timeout=self.timeout,
@@ -283,6 +286,23 @@ class Docker:
         self.call(f"docker exec {self.container} chmod +x {GUARD_PATH}")
         return self.call(f"docker exec {self.container} {GUARD_PATH} --version").strip()
 
+    def script(self, script: str) -> str:
+        """Run a model-written script as a file, so quoting cannot mangle it.
+
+        Passing the text through ``sh -c "<json>"`` loses every newline: bash
+        keeps ``
+`` literal inside double quotes, so ``sh`` sees one line and
+        the second command's flags become a command name. Writing the script to
+        a file and running that file keeps it verbatim.
+        """
+        staged = self.call(
+            f"docker exec -i {self.container} sh -c 'cat > /tmp/morales-turn.sh'",
+            stdin=script,
+        )
+        if staged.strip():
+            return staged
+        return self.call(f"docker exec {self.container} sh /tmp/morales-turn.sh")
+
     def stop(self) -> None:
         self.call(f"docker rm -f {self.container} >/dev/null 2>&1; true")
 
@@ -293,7 +313,7 @@ def execute_in(container: Docker, command: str) -> str:
         return "empty command"
     if len(command) > MAX_COMMAND_CHARS:
         return f"rejected: command longer than {MAX_COMMAND_CHARS} chars"
-    output = container.call(f"docker exec {container.container} sh -c {json.dumps(command)}")
+    output = container.script(command)
     if len(output) > MAX_OUTPUT_CHARS:
         return output[:MAX_OUTPUT_CHARS] + f"\n... [{len(output) - MAX_OUTPUT_CHARS} chars clipped]"
     return output
@@ -422,13 +442,22 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--price-in", type=float, default=0.06)
     parser.add_argument("--price-cached", type=float, default=0.015)
     parser.add_argument("--price-out", type=float, default=0.18)
+    parser.add_argument(
+        "--no-key",
+        action="store_true",
+        help="send no Authorization header (local llama.cpp and friends)",
+    )
+    parser.add_argument("--max-tokens", type=int, default=1500)
     parser.add_argument("--dry-run", action="store_true")
     return parser
 
 
-def load_api_key(explicit: str | None = None) -> str:
-    if explicit:
+def load_api_key(explicit: str | None = None, allow_missing: bool = False) -> str:
+    """The key, or an empty string when the endpoint is local and needs none."""
+    if explicit is not None and (explicit or allow_missing):
         return explicit
+    if allow_missing:
+        return ""
     for name in DEFAULT_API_KEY_ENV:
         value = os.environ.get(name)
         if value:
@@ -462,13 +491,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(guard)
         return 0
     try:
-        api_key = load_api_key(args.api_key)
+        api_key = load_api_key(args.api_key, allow_missing=args.no_key)
     except ArenaError as exc:
         print(f"arena run: {exc}", file=sys.stderr)
         return 2
 
     prices = Prices(args.price_in, args.price_cached, args.price_out)
-    transport = chat_transport(args.base_url, args.model, api_key)
+    transport = chat_transport(
+        args.base_url, args.model, api_key, max_tokens=args.max_tokens
+    )
     container = Docker(args.container, args.image, args.wsl_distro)
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"container {container.start(guard)[:80]}")

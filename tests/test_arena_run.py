@@ -246,6 +246,74 @@ class LoopTests(unittest.TestCase):
             arena.run_lab(LAB, 0, lambda messages: reply(""), lambda command: "")
 
 
+class ExecutorTests(unittest.TestCase):
+    """The shell must receive the model's text verbatim, newlines included."""
+
+    class Recorder:
+        container = "recorder"
+
+        def __init__(self) -> None:
+            self.scripts: list[str] = []
+
+        def script(self, text: str) -> str:
+            self.scripts.append(text)
+            return "ok"
+
+    def test_multiline_command_arrives_unchanged(self) -> None:
+        # Regression: passing this through sh -c "<json>" turned `curl -sk`
+        # into `sh: -sk: not found`, because bash keeps \n literal in quotes.
+        command = 'B=https://lab\nT=abc\ncurl -sk "$B/api/v1/me" -H "Cookie: session=$T"'
+        recorder = self.Recorder()
+        arena.execute_in(recorder, command)
+        self.assertEqual(recorder.scripts, [command])
+
+    def test_single_quotes_and_dollars_survive(self) -> None:
+        command = "echo 'a b' | sed \"s/a/$HOME/\""
+        recorder = self.Recorder()
+        arena.execute_in(recorder, command)
+        self.assertEqual(recorder.scripts, [command])
+
+    def test_empty_command_never_reaches_the_container(self) -> None:
+        recorder = self.Recorder()
+        self.assertEqual(arena.execute_in(recorder, "   "), "empty command")
+        self.assertEqual(recorder.scripts, [])
+
+    def test_oversized_command_never_reaches_the_container(self) -> None:
+        recorder = self.Recorder()
+        too_long = "x" * (arena.MAX_COMMAND_CHARS + 1)
+        self.assertIn("rejected", arena.execute_in(recorder, too_long))
+        self.assertEqual(recorder.scripts, [])
+
+    def test_output_is_clipped(self) -> None:
+        class Noisy(self.Recorder):
+            def script(self, text: str) -> str:
+                return "y" * (arena.MAX_OUTPUT_CHARS + 50)
+
+        output = arena.execute_in(Noisy(), "ls")
+        self.assertIn("chars clipped", output)
+        self.assertEqual(len(output), arena.MAX_OUTPUT_CHARS + len("\n... [50 chars clipped]"))
+
+
+class KeylessTests(unittest.TestCase):
+    def test_a_key_adds_a_bearer_header(self) -> None:
+        headers = arena.auth_headers("sk-test")
+        self.assertEqual(headers["Authorization"], "Bearer sk-test")
+
+    def test_no_key_sends_no_authorization_header(self) -> None:
+        # A local llama.cpp endpoint needs no credential, and sending an empty
+        # Bearer would be a lie about what the request carries.
+        headers = arena.auth_headers("")
+        self.assertNotIn("Authorization", headers)
+        self.assertEqual(headers["Content-Type"], "application/json")
+
+    def test_no_key_opt_in_returns_an_empty_string(self) -> None:
+        for name in arena.DEFAULT_API_KEY_ENV:
+            os.environ.pop(name, None)
+        self.assertEqual(arena.load_api_key(None, allow_missing=True), "")
+        with self.assertRaises(arena.ArenaError):
+            arena.load_api_key(None)
+
+
 class CliTests(unittest.TestCase):
     def test_dry_run_prints_the_guard_and_spends_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
